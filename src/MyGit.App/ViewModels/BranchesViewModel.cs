@@ -9,9 +9,19 @@ using MyGit.Core.History;
 namespace MyGit.App.ViewModels;
 
 /// <summary>A local branch row in the Branch dropdown. Its commands call back into <see cref="BranchesViewModel"/>.</summary>
-public sealed partial class LocalBranchItemViewModel(LocalBranch branch, BranchesViewModel owner)
+public sealed partial class LocalBranchItemViewModel(LocalBranch branch, BranchesViewModel owner) : ObservableObject
 {
     public LocalBranch Branch { get; } = branch;
+
+    /// <summary>Clicked: its actions (Switch, New branch from it, …) show under it.</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [RelayCommand]
+    private void Select() => owner.Select(this);
+
+    [RelayCommand]
+    private Task NewBranchFromAsync() => owner.NewBranchFromAsync(Name, Name);
 
     [RelayCommand]
     private Task SwitchAsync() => owner.SwitchAsync(this);
@@ -76,12 +86,22 @@ public sealed partial class LocalBranchItemViewModel(LocalBranch branch, Branche
 }
 
 /// <summary>A remote branch nobody tracks here yet.</summary>
-public sealed partial class RemoteBranchItemViewModel(RemoteBranch branch, BranchesViewModel owner)
+public sealed partial class RemoteBranchItemViewModel(RemoteBranch branch, BranchesViewModel owner) : ObservableObject
 {
     public RemoteBranch Branch { get; } = branch;
 
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    [RelayCommand]
+    private void Select() => owner.Select(this);
+
     [RelayCommand]
     private Task CheckoutAsync() => owner.CheckoutRemoteAsync(this);
+
+    /// <summary>A new local branch starting where this GitHub branch is (without checking this one out).</summary>
+    [RelayCommand]
+    private Task NewBranchFromAsync() => owner.NewBranchFromAsync(Branch.Name, Branch.Name);
 
     public string Name => Branch.Name;
 }
@@ -188,7 +208,11 @@ public sealed partial class BranchesViewModel : ObservableObject
         SwitchWithAsync(item.Branch.LocalName, stash => _branches.CheckoutRemoteAsync(_repositoryPath!, item.Branch, stash));
 
     [RelayCommand]
-    private async Task NewBranchAsync()
+    private Task NewBranchAsync() =>
+        NewBranchFromAsync("HEAD", _all.Local.FirstOrDefault(b => b.IsCurrent)?.Name ?? "the current commit");
+
+    /// <summary>"New branch from it": a new branch starting at <paramref name="startPoint"/> (a branch, or HEAD).</summary>
+    public async Task NewBranchFromAsync(string startPoint, string label)
     {
         if (_repositoryPath is not { } repository)
         {
@@ -196,11 +220,12 @@ public sealed partial class BranchesViewModel : ObservableObject
         }
 
         CloseRequested?.Invoke();
-        var current = _all.Local.FirstOrDefault(b => b.IsCurrent)?.Name ?? "the current commit";
 
         var answer = await _dialogs.AskNameAsync(new NameDialogOptions(
             "New branch",
-            $"Starts from {current}. Your uncommitted changes come along.",
+            startPoint == "HEAD"
+                ? $"Starts from {label}. Your uncommitted changes come along."
+                : $"Starts from {label}. Your uncommitted changes come along if you switch to it.",
             "feature/my-change",
             "Create branch",
             name => _history.ValidateBranchNameAsync(repository, name),
@@ -209,9 +234,46 @@ public sealed partial class BranchesViewModel : ObservableObject
 
         if (answer is not null)
         {
-            await RunAsync(() => _history.CreateBranchAsync(repository, answer.Name, "HEAD", answer.IsChecked));
+            await RunAsync(() => _history.CreateBranchAsync(repository, answer.Name, startPoint, answer.IsChecked));
         }
     }
+
+    /// <summary>Selects a row (one at a time); clicking the selected row again unselects it.</summary>
+    public void Select(object row)
+    {
+        var wasSelected = row is LocalBranchItemViewModel { IsSelected: true } or RemoteBranchItemViewModel { IsSelected: true };
+        foreach (var item in Local)
+        {
+            item.IsSelected = false;
+        }
+
+        foreach (var item in Remote)
+        {
+            item.IsSelected = false;
+        }
+
+        switch (row)
+        {
+            case LocalBranchItemViewModel local when !wasSelected:
+                local.IsSelected = true;
+                break;
+            case RemoteBranchItemViewModel remote when !wasSelected:
+                remote.IsSelected = true;
+                break;
+        }
+    }
+
+    /// <summary>Double-click or Enter: switch to a local branch, check out a GitHub one.</summary>
+    public Task RunPrimaryAsync(object row) => row switch
+    {
+        LocalBranchItemViewModel { IsCurrent: false } local => SwitchAsync(local),
+        RemoteBranchItemViewModel remote => CheckoutRemoteAsync(remote),
+        _ => Task.CompletedTask,
+    };
+
+    /// <summary>The selected row, for Enter.</summary>
+    public object? SelectedRow =>
+        (object?)Local.FirstOrDefault(item => item.IsSelected) ?? Remote.FirstOrDefault(item => item.IsSelected);
 
     public async Task FastForwardAsync(LocalBranchItemViewModel item)
     {
@@ -351,30 +413,44 @@ public sealed partial class BranchesViewModel : ObservableObject
             });
         }
 
-        // Big repositories can have thousands of GitHub branches (9,000+ in some); a row each would eat memory
-        // every time the dropdown opens. Show the first ones; typing a filter searches all of them.
-        var matching = _all.Remote.Where(b => Matches(b.Name)).ToList();
+        // GitHub branches only while searching (some repositories have 9,000+), and at most 50 rows of them:
+        // a row each would eat memory every time the dropdown opens.
+        var searching = FilterText.Trim().Length > 0;
+        var matching = searching ? _all.Remote.Where(b => Matches(b.Name)).ToList() : [];
         foreach (var branch in matching.Take(MaxRemoteShown))
         {
             Remote.Add(new RemoteBranchItemViewModel(branch, this));
         }
 
-        RemoteMoreText = matching.Count > MaxRemoteShown
-            ? $"Showing {MaxRemoteShown} of {matching.Count:N0}. Type to filter."
-            : string.Empty;
+        RemoteCaption = !searching ? string.Empty
+            : matching.Count == 0 ? "On GitHub · no match"
+            : matching.Count > MaxRemoteShown ? $"On GitHub · {matching.Count:N0} match, showing {MaxRemoteShown}. Type more to narrow."
+            : $"On GitHub · {matching.Count:N0} of {_all.Remote.Count:N0}";
+        RemoteHint = searching || _all.Remote.Count == 0 ? string.Empty
+            : $"Type to search the {_all.Remote.Count:N0} branches on GitHub.";
 
         OnPropertyChanged(nameof(HasRemote));
-        OnPropertyChanged(nameof(HasMoreRemote));
+        OnPropertyChanged(nameof(IsSearching));
+        OnPropertyChanged(nameof(HasRemoteHint));
+        OnPropertyChanged(nameof(HasNoLocalMatch));
     }
 
     /// <summary>How many GitHub branches the dropdown lists at most (the filter searches them all).</summary>
     private const int MaxRemoteShown = 50;
 
-    /// <summary>e.g. "Showing 50 of 9,398. Type to filter."; empty when they all fit.</summary>
+    /// <summary>Above the GitHub results, e.g. "On GitHub · 12 of 9,394".</summary>
     [ObservableProperty]
-    public partial string RemoteMoreText { get; set; } = string.Empty;
+    public partial string RemoteCaption { get; set; } = string.Empty;
 
-    public bool HasMoreRemote => RemoteMoreText.Length > 0;
+    /// <summary>Before searching: "Type to search the 9,394 branches on GitHub."</summary>
+    [ObservableProperty]
+    public partial string RemoteHint { get; set; } = string.Empty;
+
+    public bool IsSearching => FilterText.Trim().Length > 0;
+
+    public bool HasRemoteHint => RemoteHint.Length > 0;
+
+    public bool HasNoLocalMatch => IsSearching && Local.Count == 0;
 
     /// <summary>Every GitHub branch not checked out here, for the command palette (which shows only the matches).</summary>
     public IEnumerable<RemoteBranchItemViewModel> AllRemote => _all.Remote.Select(branch => new RemoteBranchItemViewModel(branch, this));

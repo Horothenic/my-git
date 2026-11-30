@@ -263,7 +263,7 @@
               <Flyout Placement="BottomEdgeAlignedLeft">
                 <StackPanel x:DataType="vm:MainWindowViewModel" Width="360" Spacing="6">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBox Grid.Column="0" PlaceholderText="Filter branches" Text="{Binding Branches.FilterText}" />
+                    <TextBox Grid.Column="0" PlaceholderText="Search branches (also on GitHub)" Text="{Binding Branches.FilterText}" />
                     <Button Grid.Column="1" Command="{Binding Branches.NewBranchCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <mi:MaterialIcon Kind="SourceBranchPlus" Width="16" Height="16" />
@@ -272,58 +272,89 @@
                     </Button>
                   </Grid>
 
-                  <ScrollViewer MaxHeight="420">
+                  <!-- Your branches first; GitHub ones while searching. Click a row to see what you can do with it. -->
+                  <ScrollViewer x:Name="BranchList" MaxHeight="440">
                     <StackPanel Spacing="2">
-                      <TextBlock Classes="caption" Text="Local" Margin="6,4,0,2" />
+                      <TextBlock Classes="caption" Text="Your branches" Margin="6,4,0,2" />
+                      <TextBlock Classes="caption" Text="No local branch matches" Margin="8,2,0,4" IsVisible="{Binding Branches.HasNoLocalMatch}" />
                       <ItemsControl ItemsSource="{Binding Branches.Local}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:LocalBranchItemViewModel">
-                            <Button Classes="list-row" Classes.current="{Binding IsCurrent}" Command="{Binding SwitchCommand}"
-                                    ToolTip.Tip="Click to switch. Right-click for more.">
-                              <Button.ContextMenu>
-                                <ContextMenu>
-                                  <MenuItem Header="Switch to this branch" Command="{Binding SwitchCommand}" IsEnabled="{Binding IsNotCurrent}" />
-                                  <MenuItem Header="{Binding RebaseText}" Command="{Binding RebaseOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
-                                  <MenuItem Header="{Binding InteractiveRebaseText}" Command="{Binding RebaseInteractivelyOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
-                                  <MenuItem Header="Stack a new branch on top…" Command="{Binding StackOnTopCommand}" IsVisible="{Binding IsCurrent}" />
-                                  <MenuItem Header="{Binding FastForwardText}" Command="{Binding FastForwardCommand}" IsVisible="{Binding CanFastForward}" />
-                                  <Separator />
-                                  <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
-                                  <MenuItem Header="Delete…" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsNotCurrent}" />
-                                </ContextMenu>
-                              </Button.ContextMenu>
-                              <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
-                                <Panel Grid.Column="0" Width="16">
-                                  <mi:MaterialIcon Kind="Check" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" />
-                                  <mi:MaterialIcon Kind="SourceBranch" Width="16" Height="16" IsVisible="{Binding IsNotCurrent}" />
-                                </Panel>
-                                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                <Border Grid.Column="2" Classes="pr-badge" IsVisible="{Binding HasPullRequest}"
-                                        Classes.open="{Binding IsPullRequestOpen}" Classes.draft="{Binding IsPullRequestDraft}"
-                                        Classes.merged="{Binding IsPullRequestMerged}" Classes.closed="{Binding IsPullRequestClosed}">
-                                  <TextBlock Text="{Binding PullRequestBadge}" />
-                                </Border>
-                                <TextBlock Grid.Column="3" Classes="caption" Text="{Binding TrackingText}" VerticalAlignment="Center" />
-                              </Grid>
-                            </Button>
+                            <StackPanel>
+                              <Button Classes="list-row" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}"
+                                      Command="{Binding SelectCommand}" ToolTip.Tip="Click for actions. Double-click to switch.">
+                                <Button.ContextMenu>
+                                  <ContextMenu>
+                                    <MenuItem Header="Switch to this branch" Command="{Binding SwitchCommand}" IsEnabled="{Binding IsNotCurrent}" />
+                                    <MenuItem Header="New branch from it…" Command="{Binding NewBranchFromCommand}" />
+                                    <MenuItem Header="{Binding RebaseText}" Command="{Binding RebaseOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
+                                    <MenuItem Header="{Binding InteractiveRebaseText}" Command="{Binding RebaseInteractivelyOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
+                                    <MenuItem Header="Stack a new branch on top…" Command="{Binding StackOnTopCommand}" IsVisible="{Binding IsCurrent}" />
+                                    <MenuItem Header="{Binding FastForwardText}" Command="{Binding FastForwardCommand}" IsVisible="{Binding CanFastForward}" />
+                                    <Separator />
+                                    <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
+                                    <MenuItem Header="Delete…" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsNotCurrent}" />
+                                  </ContextMenu>
+                                </Button.ContextMenu>
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                                  <Panel Grid.Column="0" Width="16">
+                                    <mi:MaterialIcon Kind="Check" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" />
+                                    <mi:MaterialIcon Kind="SourceBranch" Width="16" Height="16" IsVisible="{Binding IsNotCurrent}" />
+                                  </Panel>
+                                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                  <Border Grid.Column="2" Classes="pr-badge" IsVisible="{Binding HasPullRequest}"
+                                          Classes.open="{Binding IsPullRequestOpen}" Classes.draft="{Binding IsPullRequestDraft}"
+                                          Classes.merged="{Binding IsPullRequestMerged}" Classes.closed="{Binding IsPullRequestClosed}">
+                                    <TextBlock Text="{Binding PullRequestBadge}" />
+                                  </Border>
+                                  <TextBlock Grid.Column="3" Classes="caption" Text="{Binding TrackingText}" VerticalAlignment="Center" />
+                                </Grid>
+                              </Button>
+
+                              <!-- Selected: what you can do with it -->
+                              <StackPanel Orientation="Horizontal" Spacing="6" Margin="30,2,0,6" IsVisible="{Binding IsSelected}">
+                                <Button Classes="accent row-action" Content="Switch to it" Command="{Binding SwitchCommand}" IsVisible="{Binding IsNotCurrent}" />
+                                <Button Classes="row-action" Content="New branch from it…" Command="{Binding NewBranchFromCommand}" />
+                                <Button Classes="row-action" Content="Stack on top…" Command="{Binding StackOnTopCommand}" IsVisible="{Binding IsCurrent}" />
+                                <Button Classes="row-action" Content="⋯" ToolTip.Tip="Rebase onto it, fast-forward, rename, delete">
+                                  <Button.Flyout>
+                                    <MenuFlyout>
+                                          <MenuItem Header="{Binding RebaseText}" Command="{Binding RebaseOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
+                                          <MenuItem Header="{Binding InteractiveRebaseText}" Command="{Binding RebaseInteractivelyOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
+                                          <MenuItem Header="{Binding FastForwardText}" Command="{Binding FastForwardCommand}" IsVisible="{Binding CanFastForward}" />
+                                          <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
+                                          <MenuItem Header="Delete…" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsNotCurrent}" />
+                                        </MenuFlyout>
+                                  </Button.Flyout>
+                                </Button>
+                              </StackPanel>
+                            </StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
 
-                      <TextBlock Classes="caption" Text="On GitHub (not checked out here)" Margin="6,10,0,2"
-                                 IsVisible="{Binding Branches.HasRemote}" />
-                      <TextBlock Classes="caption" Text="{Binding Branches.RemoteMoreText}" Margin="6,0,0,4"
-                                 IsVisible="{Binding Branches.HasMoreRemote}" />
+                      <TextBlock Classes="caption" Text="{Binding Branches.RemoteHint}" Margin="8,8,0,2" TextWrapping="Wrap"
+                                 IsVisible="{Binding Branches.HasRemoteHint}" />
+                      <TextBlock Classes="caption" Text="{Binding Branches.RemoteCaption}" Margin="6,10,0,2" TextWrapping="Wrap"
+                                 IsVisible="{Binding Branches.IsSearching}" />
                       <ItemsControl ItemsSource="{Binding Branches.Remote}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:RemoteBranchItemViewModel">
-                            <Button Classes="list-row" Command="{Binding CheckoutCommand}"
-                                    ToolTip.Tip="Check it out as a local branch that tracks it">
-                              <StackPanel Orientation="Horizontal" Spacing="8">
-                                <mi:MaterialIcon Kind="CloudOutline" Width="16" Height="16" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <StackPanel>
+                              <Button Classes="list-row" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                                      ToolTip.Tip="Click for actions. Double-click to check it out.">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                  <mi:MaterialIcon Kind="CloudOutline" Width="16" Height="16" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                  <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </StackPanel>
+                              </Button>
+                              <StackPanel Orientation="Horizontal" Spacing="6" Margin="30,2,0,6" IsVisible="{Binding IsSelected}">
+                                <Button Classes="accent row-action" Content="Check it out" Command="{Binding CheckoutCommand}"
+                                        ToolTip.Tip="A local branch that tracks it, and switch to it" />
+                                <Button Classes="row-action" Content="New branch from it…" Command="{Binding NewBranchFromCommand}"
+                                        ToolTip.Tip="A new branch starting where it is (it isn't checked out)" />
                               </StackPanel>
-                            </Button>
+                            </StackPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>

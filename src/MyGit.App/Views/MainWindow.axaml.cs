@@ -56,6 +56,27 @@ public sealed partial class MainWindow : Window
 
             AddShortcuts(ViewModel);
 
+            // Branch dropdown: double-click a row (or Enter on the selected one) to switch to it / check it out.
+            if (BranchButton.Flyout is Flyout { Content: Control branchList })
+            {
+                branchList.AddHandler(DoubleTappedEvent, (_, args) =>
+                {
+                    var row = (args.Source as Control)?.DataContext;
+                    if (row is LocalBranchItemViewModel or RemoteBranchItemViewModel)
+                    {
+                        _ = ViewModel.Branches.RunPrimaryAsync(row);
+                    }
+                }, RoutingStrategies.Bubble);
+                branchList.AddHandler(KeyDownEvent, (_, args) =>
+                {
+                    if (args.Key == Key.Enter && args.KeyModifiers == KeyModifiers.None && ViewModel.Branches.SelectedRow is { } selected)
+                    {
+                        args.Handled = true;
+                        _ = ViewModel.Branches.RunPrimaryAsync(selected);
+                    }
+                }, RoutingStrategies.Tunnel);
+            }
+
             ViewModel.Palette.PropertyChanged += (_, args) =>
             {
                 if (args.PropertyName == nameof(CommandPaletteViewModel.IsOpen) && ViewModel.Palette.IsOpen)

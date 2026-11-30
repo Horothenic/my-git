@@ -324,6 +324,16 @@
     <Setter Property="Padding" Value="12,6" />
   </Style>
 
+  <!-- Branch dropdown: the selected row, and the small buttons under it -->
+  <Style Selector="Button.list-row.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+  </Style>
+  <Style Selector="Button.row-action">
+    <Setter Property="Padding" Value="9,2" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
   <!-- Command palette -->
   <Style Selector="Border.palette">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
