@@ -10,6 +10,14 @@ public sealed record LocalBranch(string Name, string? Upstream, int Ahead, int B
 {
     /// <summary>Can be updated without switching to it: tracks something, is behind, and has nothing of its own.</summary>
     public bool CanFastForward => !IsCurrent && Upstream is not null && !UpstreamGone && Behind > 0 && Ahead == 0;
+
+    /// <summary>Its last commit's first line, e.g. "Fake medium shader: second pass".</summary>
+    public string LastCommit { get; init; } = string.Empty;
+
+    public string LastAuthor { get; init; } = string.Empty;
+
+    /// <summary>How long ago it was committed, e.g. "2 hours ago".</summary>
+    public string LastCommitWhen { get; init; } = string.Empty;
 }
 
 /// <summary>A branch on a remote that has no local branch tracking it yet.</summary>

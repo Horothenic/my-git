@@ -339,6 +339,22 @@
     <Setter Property="FontSize" Value="12" />
   </Style>
 
+  <!-- Branch picker rows: room for long names (they wrap instead of being cut) -->
+  <Style Selector="Button.picker-row">
+    <Setter Property="Padding" Value="10,7" />
+  </Style>
+  <!-- In the picker the checkmark marks the branch you're on, so only the selected row is highlighted. -->
+  <Style Selector="Button.picker-row.current">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.picker-row.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+  </Style>
+  <Style Selector="TextBlock.branch-name">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
   <!-- Command palette -->
   <Style Selector="Border.palette">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />

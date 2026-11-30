@@ -83,6 +83,9 @@ public sealed partial class LocalBranchItemViewModel(LocalBranch branch, Branche
         Branch.Upstream is null ? "not published" :
         Branch.UpstreamGone ? "deleted on GitHub" :
         string.Join(" ", new[] { Branch.Ahead > 0 ? $"↑{Branch.Ahead}" : null, Branch.Behind > 0 ? $"↓{Branch.Behind}" : null }.Where(part => part is not null));
+
+    /// <summary>Under the name: "Fake medium shader: second pass · Ivan · 2 hours ago".</summary>
+    public string LastCommitText => string.Join(" · ", new[] { Branch.LastCommit, Branch.LastAuthor, Branch.LastCommitWhen }.Where(part => part.Length > 0));
 }
 
 /// <summary>A remote branch nobody tracks here yet.</summary>
@@ -135,7 +138,7 @@ public sealed partial class BranchesViewModel : ObservableObject
 
     public void RequestRebase(LocalBranchItemViewModel item)
     {
-        CloseRequested?.Invoke();
+        ClosePicker();
         _ = RebaseRequested?.Invoke(item.Name, item.Name);
     }
 
@@ -144,12 +147,67 @@ public sealed partial class BranchesViewModel : ObservableObject
 
     public void RequestInteractiveRebase(LocalBranchItemViewModel item)
     {
-        CloseRequested?.Invoke();
+        ClosePicker();
         _ = InteractiveRebaseRequested?.Invoke(item.Name);
     }
 
-    /// <summary>Raised so the view can close the dropdown before a dialog or after switching.</summary>
+    /// <summary>Raised when the picker closes (before a dialog, or after switching).</summary>
     public event Action? CloseRequested;
+
+    /// <summary>The branch picker: a large panel over the app (the Branch button, Ctrl+B).</summary>
+    [ObservableProperty]
+    public partial bool IsPickerOpen { get; set; }
+
+    /// <summary>Opens the picker: what's loaded shows right away, a fresh list a moment later.</summary>
+    [RelayCommand]
+    private void OpenPicker()
+    {
+        if (_repositoryPath is null)
+        {
+            return;
+        }
+
+        IsPickerOpen = true;
+        _ = LoadAsync(_repositoryPath);
+    }
+
+    [RelayCommand]
+    private void ClosePicker()
+    {
+        IsPickerOpen = false;
+        CloseRequested?.Invoke();
+    }
+
+    /// <summary>The selected local branch, for the actions at the bottom of the picker.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedLocal), nameof(HasNoSelection))]
+    public partial LocalBranchItemViewModel? SelectedLocal { get; set; }
+
+    /// <summary>The selected GitHub branch, for the actions at the bottom of the picker.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedRemote), nameof(HasNoSelection))]
+    public partial RemoteBranchItemViewModel? SelectedRemote { get; set; }
+
+    public bool HasSelectedLocal => SelectedLocal is not null;
+
+    public bool HasSelectedRemote => SelectedRemote is not null;
+
+    public bool HasNoSelection => SelectedLocal is null && SelectedRemote is null;
+
+    /// <summary>↑ / ↓: moves the selection through your branches, then the GitHub ones.</summary>
+    public object? MoveSelection(int by)
+    {
+        List<object> rows = [.. Local, .. Remote];
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        var index = SelectedRow is { } selected ? rows.IndexOf(selected) : -1;
+        var next = rows[Math.Clamp(index < 0 && by < 0 ? rows.Count - 1 : index + by, 0, rows.Count - 1)];
+        Select(next);
+        return next;
+    }
 
     public ObservableCollection<LocalBranchItemViewModel> Local { get; } = [];
 
@@ -218,7 +276,7 @@ public sealed partial class BranchesViewModel : ObservableObject
 
     public void RequestStackOnTop()
     {
-        CloseRequested?.Invoke();
+        ClosePicker();
         _ = StackOnTopRequested?.Invoke();
     }
 
@@ -237,7 +295,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        CloseRequested?.Invoke();
+        ClosePicker();
 
         var answer = await _dialogs.AskNameAsync(new NameDialogOptions(
             "New branch",
@@ -256,29 +314,21 @@ public sealed partial class BranchesViewModel : ObservableObject
         }
     }
 
-    /// <summary>Selects a row (one at a time); clicking the selected row again unselects it.</summary>
+    /// <summary>Selects a row (one at a time); its actions show at the bottom of the picker.</summary>
     public void Select(object row)
     {
-        var wasSelected = row is LocalBranchItemViewModel { IsSelected: true } or RemoteBranchItemViewModel { IsSelected: true };
         foreach (var item in Local)
         {
-            item.IsSelected = false;
+            item.IsSelected = ReferenceEquals(item, row);
         }
 
         foreach (var item in Remote)
         {
-            item.IsSelected = false;
+            item.IsSelected = ReferenceEquals(item, row);
         }
 
-        switch (row)
-        {
-            case LocalBranchItemViewModel local when !wasSelected:
-                local.IsSelected = true;
-                break;
-            case RemoteBranchItemViewModel remote when !wasSelected:
-                remote.IsSelected = true;
-                break;
-        }
+        SelectedLocal = row as LocalBranchItemViewModel;
+        SelectedRemote = row as RemoteBranchItemViewModel;
     }
 
     /// <summary>Double-click or Enter: switch to a local branch, check out a GitHub one.</summary>
@@ -300,7 +350,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        CloseRequested?.Invoke();
+        ClosePicker();
         await RunAsync(async () =>
         {
             if (await _branches.FastForwardAsync(repository, item.Branch) == FastForwardOutcome.Diverged)
@@ -317,7 +367,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        CloseRequested?.Invoke();
+        ClosePicker();
         var note = item.Branch.Upstream is { } upstream
             ? $"Renames it here only. It stays linked to {upstream} on GitHub."
             : "Renames it here only.";
@@ -342,7 +392,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        CloseRequested?.Invoke();
+        ClosePicker();
         if (!await _dialogs.ConfirmAsync(
                 $"Delete branch {item.Name}?",
                 "This deletes it here only, not on GitHub.",
@@ -376,7 +426,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        CloseRequested?.Invoke();
+        ClosePicker();
 
         await RunAsync(async () =>
         {
@@ -419,6 +469,8 @@ public sealed partial class BranchesViewModel : ObservableObject
     {
         Local.Clear();
         Remote.Clear();
+        SelectedLocal = null;
+        SelectedRemote = null;
 
         foreach (var branch in _all.Local.Where(b => Matches(b.Name)))
         {

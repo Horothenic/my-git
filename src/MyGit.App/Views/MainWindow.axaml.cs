@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
@@ -10,8 +9,8 @@ using MyGit.App.ViewModels;
 namespace MyGit.App.Views;
 
 /// <summary>
-/// The main window. Besides the toolbar wiring: the command palette's keys (↑ ↓ Enter Esc),
-/// and Ctrl+B / Ctrl+R to open the Branch and Repository dropdowns with their filter focused.
+/// The main window. Besides the toolbar wiring: the command palette's and branch picker's keys (↑ ↓ Enter Esc),
+/// Ctrl+B for the branch picker, and Ctrl+R for the Repository dropdown with its filter focused.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -35,6 +34,24 @@ public sealed partial class MainWindow : Window
                 ViewModel?.Palette.Close();
             }
         };
+
+        // The branch picker: a click outside closes it; double-click a branch to switch to it (or check it out).
+        BranchPickerOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == BranchPickerOverlay)
+            {
+                ViewModel?.Branches.ClosePickerCommand.Execute(null);
+            }
+        };
+        BranchPickerOverlay.AddHandler(DoubleTappedEvent, (_, e) =>
+        {
+            var row = (e.Source as Control)?.DataContext;
+            if (ViewModel is { } viewModel && row is LocalBranchItemViewModel or RemoteBranchItemViewModel)
+            {
+                _ = viewModel.Branches.RunPrimaryAsync(row);
+            }
+        }, RoutingStrategies.Bubble);
+        BranchPickerOverlay.AddHandler(KeyDownEvent, OnBranchPickerKeyDown, RoutingStrategies.Tunnel);
     }
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
@@ -46,36 +63,18 @@ public sealed partial class MainWindow : Window
         if (ViewModel is not null)
         {
             ViewModel.RepositoryPicker.CloseRequested += () => RepositoryButton.Flyout?.Hide();
-            ViewModel.Branches.CloseRequested += () => BranchButton.Flyout?.Hide();
-            if (BranchButton.Flyout is PopupFlyoutBase branchFlyout)
-            {
-                branchFlyout.Opening += (_, _) => _ = ViewModel.Branches.LoadAsync(ViewModel.CurrentRepository?.Path);
-            }
             ViewModel.DialogOpening += () => RepositoryButton.Flyout?.Hide();
             ViewModel.Account.DialogOpening += () => AccountButton.Flyout?.Hide();
 
             AddShortcuts(ViewModel);
 
-            // Branch dropdown: double-click a row (or Enter on the selected one) to switch to it / check it out.
-            if (BranchButton.Flyout is Flyout { Content: Control branchList })
+            ViewModel.Branches.PropertyChanged += (_, args) =>
             {
-                branchList.AddHandler(DoubleTappedEvent, (_, args) =>
+                if (args.PropertyName == nameof(BranchesViewModel.IsPickerOpen) && ViewModel.Branches.IsPickerOpen)
                 {
-                    var row = (args.Source as Control)?.DataContext;
-                    if (row is LocalBranchItemViewModel or RemoteBranchItemViewModel)
-                    {
-                        _ = ViewModel.Branches.RunPrimaryAsync(row);
-                    }
-                }, RoutingStrategies.Bubble);
-                branchList.AddHandler(KeyDownEvent, (_, args) =>
-                {
-                    if (args.Key == Key.Enter && args.KeyModifiers == KeyModifiers.None && ViewModel.Branches.SelectedRow is { } selected)
-                    {
-                        args.Handled = true;
-                        _ = ViewModel.Branches.RunPrimaryAsync(selected);
-                    }
-                }, RoutingStrategies.Tunnel);
-            }
+                    Dispatcher.UIThread.Post(() => BranchSearchBox.Focus(), DispatcherPriority.Input);
+                }
+            };
 
             ViewModel.Palette.PropertyChanged += (_, args) =>
             {
@@ -117,29 +116,57 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // Ctrl+B / Ctrl+R (⌘B / ⌘R): the Branch / Repository dropdown, ready to type a filter.
+    // Ctrl+B (⌘B): the branch picker. Ctrl+R (⌘R): the Repository dropdown, ready to type a filter.
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers != Hotkeys.Command || ViewModel is not { HasRepository: true } && e.Key == Key.B)
+        if (e.KeyModifiers != Hotkeys.Command || ViewModel is not { } viewModel)
         {
             return;
         }
 
-        var button = e.Key switch
+        if (e.Key == Key.B && viewModel.HasRepository)
         {
-            Key.B => BranchButton,
-            Key.R => RepositoryButton,
-            _ => null,
-        };
+            e.Handled = true;
+            viewModel.Branches.OpenPickerCommand.Execute(null);
+            return;
+        }
 
-        if (button?.Flyout is not Flyout { Content: Control content } flyout)
+        if (e.Key == Key.R && RepositoryButton.Flyout is Flyout { Content: Control content } flyout)
+        {
+            e.Handled = true;
+            flyout.ShowAt(RepositoryButton);
+            Dispatcher.UIThread.Post(() => content.GetLogicalDescendants().OfType<TextBox>().FirstOrDefault()?.Focus(), DispatcherPriority.Input);
+        }
+    }
+
+    // In the branch picker: ↑ ↓ move through the branches, Enter switches (or checks out), Esc closes.
+    private void OnBranchPickerKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel?.Branches is not { } branches || e.KeyModifiers != KeyModifiers.None)
         {
             return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+                branches.ClosePickerCommand.Execute(null);
+                break;
+            case Key.Enter when branches.SelectedRow is { } selected:
+                _ = branches.RunPrimaryAsync(selected);
+                break;
+            case Key.Down or Key.Up:
+                if (branches.MoveSelection(e.Key == Key.Down ? +1 : -1) is { } row)
+                {
+                    (LocalBranchRows.ContainerFromItem(row) ?? RemoteBranchRows.ContainerFromItem(row))?.BringIntoView();
+                }
+
+                break;
+            default:
+                return;
         }
 
         e.Handled = true;
-        flyout.ShowAt(button);
-        Dispatcher.UIThread.Post(() => content.GetLogicalDescendants().OfType<TextBox>().FirstOrDefault()?.Focus(), DispatcherPriority.Input);
     }
 
     private void OnPaletteKeyDown(object? sender, KeyEventArgs e)
