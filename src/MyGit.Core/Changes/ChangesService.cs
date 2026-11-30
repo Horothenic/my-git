@@ -26,13 +26,36 @@ public sealed class ChangesService
     public async Task<WorkingTreeStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken = default)
     {
         // --no-optional-locks: a background refresh must never block git running elsewhere (IDE, Unity).
-        var result = await _git.RunCheckedAsync(
-            repositoryPath,
-            ["--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all"],
-            cancellationToken: cancellationToken);
+        string[] arguments = ["--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=all"];
 
-        return StatusParser.Parse(result.StandardOutput);
+        // A status that runs while files are being rewritten (a branch switch, Unity importing) can fail for a moment.
+        // Try again shortly instead of showing that as an error.
+        for (var attempt = 1; ; attempt++)
+        {
+            var result = await _git.RunAsync(repositoryPath, arguments, cancellationToken: cancellationToken);
+            if (result.Succeeded)
+            {
+                return StatusParser.Parse(result.StandardOutput);
+            }
+
+            if (attempt >= 3 || !IsTransientFailure(result))
+            {
+                throw new GitCommandException(arguments, result);
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(250 * attempt), cancellationToken);
+        }
     }
+
+    /// <summary>
+    /// A failure that goes away on its own: git crashed (a negative exit code, e.g. an access violation while files
+    /// changed under it), or it read a file while it was being written ("short read", a busy index).
+    /// </summary>
+    public static bool IsTransientFailure(GitResult result) =>
+        result.ExitCode < 0 ||
+        result.StandardError.Contains("short read", StringComparison.OrdinalIgnoreCase) ||
+        result.StandardError.Contains("index.lock", StringComparison.OrdinalIgnoreCase) ||
+        result.StandardError.Contains("unable to read", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Stages files: new, modified and deleted ones alike.</summary>
     public Task StageAsync(string repositoryPath, IReadOnlyCollection<string> paths, CancellationToken cancellationToken = default) =>

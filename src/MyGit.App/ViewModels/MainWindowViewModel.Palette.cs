@@ -204,7 +204,7 @@ public sealed partial class MainWindowViewModel
         // Branches to switch to, and repositories to open.
         items.AddRange(Branches.Local.Where(branch => !branch.IsCurrent)
             .Select(branch => new PaletteItem($"Switch to {branch.Name}", MaterialIconKind.SourceBranch, branch.SwitchCommand, Hint: "branch")));
-        items.AddRange(Branches.Remote
+        items.AddRange(Branches.AllRemote
             .Select(branch => new PaletteItem($"Check out {branch.Name}", MaterialIconKind.CloudOutline, branch.CheckoutCommand, Hint: "GitHub branch")));
         items.AddRange(RepositoryPicker.Items.Where(repository => !repository.IsCurrent)
             .Select(repository => new PaletteItem($"Open repository {repository.Name}", MaterialIconKind.FolderOutline, repository.OpenCommand, Hint: "repository")));

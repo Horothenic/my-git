@@ -39,6 +39,11 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
+  <!-- Branch names get long (team-ticket-what-it-does): twice the room for the branch. -->
+  <Style Selector="Button.toolbar-dropdown.branch">
+    <Setter Property="Width" Value="460" />
+  </Style>
+
   <!-- Toolbar: square icon buttons (Fetch, Pull, Push) -->
   <Style Selector="Button.toolbar-icon">
     <Setter Property="Width" Value="46" />
@@ -322,6 +327,32 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="12,6" />
+  </Style>
+
+  <!-- Branch dropdown: the selected row, and the small buttons under it -->
+  <Style Selector="Button.list-row.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+  </Style>
+  <Style Selector="Button.row-action">
+    <Setter Property="Padding" Value="9,2" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <!-- Branch picker rows: room for long names (they wrap instead of being cut) -->
+  <Style Selector="Button.picker-row">
+    <Setter Property="Padding" Value="10,7" />
+  </Style>
+  <!-- In the picker the checkmark marks the branch you're on, so only the selected row is highlighted. -->
+  <Style Selector="Button.picker-row.current">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.picker-row.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+  </Style>
+  <Style Selector="TextBlock.branch-name">
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <!-- Command palette -->

@@ -72,6 +72,9 @@ public sealed class BranchServiceTests : IAsyncLifetime
 
         var current = list.Local[0];
         Assert.Equal(("experiment", true, (string?)null), (current.Name, current.IsCurrent, current.Upstream));
+        Assert.Equal("Test", current.LastAuthor);
+        Assert.False(string.IsNullOrEmpty(current.LastCommit));
+        Assert.Contains("ago", current.LastCommitWhen);
 
         var main = list.Local.Single(b => b.Name == "main");
         Assert.Equal(("origin/main", 0, 1), (main.Upstream, main.Ahead, main.Behind));

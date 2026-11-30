@@ -164,4 +164,14 @@ public sealed class ChangesServiceTests
         Assert.False(File.Exists(Path.Combine(repository.Path, "folder", "untracked.txt")));
         Assert.Equal("2", (await repository.RunAsync("rev-list", "--count", "HEAD")).StandardOutput.Trim());
     }
+
+    [Theory]
+    [InlineData(-1073741819, "error: short read while indexing Assets/Scripts/A.cs", true)]  // git crashed mid-switch
+    [InlineData(128, "error: short read while indexing Assets/Scripts/A.cs", true)]
+    [InlineData(128, "fatal: Unable to create 'C:/repo/.git/index.lock': File exists.", true)]
+    [InlineData(128, "fatal: not a git repository (or any of the parent directories): .git", false)]
+    public void IsTransientFailure_TellsPassingHiccupsFromRealErrors(int exitCode, string error, bool transient)
+    {
+        Assert.Equal(transient, ChangesService.IsTransientFailure(new GitResult(exitCode, string.Empty, error)));
+    }
 }
