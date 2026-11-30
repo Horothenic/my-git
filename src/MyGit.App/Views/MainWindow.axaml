@@ -312,6 +312,8 @@
 
                       <TextBlock Classes="caption" Text="On GitHub (not checked out here)" Margin="6,10,0,2"
                                  IsVisible="{Binding Branches.HasRemote}" />
+                      <TextBlock Classes="caption" Text="{Binding Branches.RemoteMoreText}" Margin="6,0,0,4"
+                                 IsVisible="{Binding Branches.HasMoreRemote}" />
                       <ItemsControl ItemsSource="{Binding Branches.Remote}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:RemoteBranchItemViewModel">

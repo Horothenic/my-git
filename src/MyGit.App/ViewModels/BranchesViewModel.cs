@@ -351,13 +351,33 @@ public sealed partial class BranchesViewModel : ObservableObject
             });
         }
 
-        foreach (var branch in _all.Remote.Where(b => Matches(b.Name)))
+        // Big repositories can have thousands of GitHub branches (9,000+ in some); a row each would eat memory
+        // every time the dropdown opens. Show the first ones; typing a filter searches all of them.
+        var matching = _all.Remote.Where(b => Matches(b.Name)).ToList();
+        foreach (var branch in matching.Take(MaxRemoteShown))
         {
             Remote.Add(new RemoteBranchItemViewModel(branch, this));
         }
 
+        RemoteMoreText = matching.Count > MaxRemoteShown
+            ? $"Showing {MaxRemoteShown} of {matching.Count:N0}. Type to filter."
+            : string.Empty;
+
         OnPropertyChanged(nameof(HasRemote));
+        OnPropertyChanged(nameof(HasMoreRemote));
     }
+
+    /// <summary>How many GitHub branches the dropdown lists at most (the filter searches them all).</summary>
+    private const int MaxRemoteShown = 50;
+
+    /// <summary>e.g. "Showing 50 of 9,398. Type to filter."; empty when they all fit.</summary>
+    [ObservableProperty]
+    public partial string RemoteMoreText { get; set; } = string.Empty;
+
+    public bool HasMoreRemote => RemoteMoreText.Length > 0;
+
+    /// <summary>Every GitHub branch not checked out here, for the command palette (which shows only the matches).</summary>
+    public IEnumerable<RemoteBranchItemViewModel> AllRemote => _all.Remote.Select(branch => new RemoteBranchItemViewModel(branch, this));
 
     private bool Matches(string name) => FilterText.Length == 0 || name.Contains(FilterText, StringComparison.OrdinalIgnoreCase);
 
