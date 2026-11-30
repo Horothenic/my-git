@@ -161,21 +161,36 @@ public sealed partial class BranchesViewModel : ObservableObject
     public partial string FilterText { get; set; } = string.Empty;
 
     /// <summary>Call when the dropdown opens.</summary>
+    /// <summary>
+    /// Reloads the branches. What's already loaded for this repository shows right away (the dropdown opens full);
+    /// the fresh list replaces it a moment later. Also called when a repository opens, so the first open isn't empty.
+    /// </summary>
     public async Task LoadAsync(string? repositoryPath)
     {
+        var sameRepository = repositoryPath == _repositoryPath;
         _repositoryPath = repositoryPath;
         FilterText = string.Empty;
 
-        if (repositoryPath is null)
+        if (!sameRepository || repositoryPath is null)
         {
             _all = new BranchList([], []);
-            ApplyFilter();
+        }
+
+        ApplyFilter();
+        if (repositoryPath is null)
+        {
             return;
         }
 
         try
         {
-            _all = await _branches.ListAsync(repositoryPath);
+            var loaded = await _branches.ListAsync(repositoryPath);
+            if (repositoryPath != _repositoryPath)
+            {
+                return; // another repository was opened meanwhile
+            }
+
+            _all = loaded;
         }
         catch (GitCommandException exception)
         {
@@ -187,6 +202,9 @@ public sealed partial class BranchesViewModel : ObservableObject
     }
 
     partial void OnFilterTextChanged(string value) => ApplyFilter();
+
+    /// <summary>The repository whose branches are loaded (to load them ahead when another one opens).</summary>
+    public string? LoadedRepository => _repositoryPath;
 
     public Task SwitchAsync(LocalBranchItemViewModel item) =>
         item.IsCurrent ? Task.CompletedTask : SwitchWithAsync(item.Name, stash => _branches.SwitchAsync(_repositoryPath!, item.Name, stash));

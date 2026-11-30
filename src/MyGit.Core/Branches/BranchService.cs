@@ -24,7 +24,7 @@ public sealed partial class BranchService
     {
         var local = await _git.RunCheckedAsync(
             repositoryPath,
-            ["for-each-ref", "--format=%(refname:short)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(HEAD)", "refs/heads"],
+            ["for-each-ref", "--format=%(refname:lstrip=2)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(HEAD)", "refs/heads"],
             cancellationToken: cancellationToken);
 
         var branches = new List<LocalBranch>();
@@ -44,16 +44,16 @@ public sealed partial class BranchService
         var tracked = branches.Where(b => b.Upstream is not null).Select(b => b.Upstream!).ToHashSet(StringComparer.Ordinal);
         var localNames = branches.Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
 
+        // "lstrip=2" ("origin/feature/x") and not ":short": short names are checked against every other ref for
+        // ambiguity, which takes seconds with thousands of GitHub branches (2.3 s against 0.1 s for 9,398 of them).
         var remote = await _git.RunCheckedAsync(
             repositoryPath,
-            ["for-each-ref", "--format=%(refname:short)%00%(refname:lstrip=2)", "refs/remotes"],
+            ["for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes"],
             cancellationToken: cancellationToken);
 
         var remotes = new List<RemoteBranch>();
-        foreach (var line in remote.OutputLines)
+        foreach (var name in remote.OutputLines)
         {
-            var fields = line.Split('\0');
-            var name = fields[0];
             var slash = name.IndexOf('/', StringComparison.Ordinal);
 
             // Skip "origin/HEAD" (a pointer, not a branch), and branches already tracked or checked out here.

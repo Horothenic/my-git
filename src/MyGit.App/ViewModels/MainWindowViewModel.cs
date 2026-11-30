@@ -18,6 +18,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly ThemeService _themeService;
     private readonly IDialogService _dialogs;
 
+    // The branch the Branch dropdown's list was loaded on (reloaded ahead after a switch).
+    private string? _branchesLoadedFor;
+
     // Switch to the Changes tab once per stop, so you can still look elsewhere while resolving.
     private bool _conflictsShown;
 
@@ -238,6 +241,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
             }
             Operation.ConflictCount = Changes.ConflictCount;
             History.CurrentBranch = branch;
+
+            // Load the branch list ahead (in the background), so the Branch dropdown opens full.
+            if (Branches.LoadedRepository != CurrentRepository.Path || branch != _branchesLoadedFor)
+            {
+                _branchesLoadedFor = branch;
+                _ = Branches.LoadAsync(CurrentRepository.Path);
+            }
             await PullRequests.RefreshAsync(CurrentRepository.Path, branch, askGitHub: branch != PullRequests.Branch);
             await Changes.RefreshAsync();
             await Stacks.RefreshAsync(CurrentRepository.Path, branch, Operation.IsActive);

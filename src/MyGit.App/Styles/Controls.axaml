@@ -39,6 +39,11 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
+  <!-- Branch names get long (team-ticket-what-it-does): twice the room for the branch. -->
+  <Style Selector="Button.toolbar-dropdown.branch">
+    <Setter Property="Width" Value="460" />
+  </Style>
+
   <!-- Toolbar: square icon buttons (Fetch, Pull, Push) -->
   <Style Selector="Button.toolbar-icon">
     <Setter Property="Width" Value="46" />

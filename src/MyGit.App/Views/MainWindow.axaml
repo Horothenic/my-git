@@ -250,7 +250,7 @@
           </Button>
 
           <!-- Branch dropdown: switch, new, fast-forward, rename, delete -->
-          <Button x:Name="BranchButton" Classes="toolbar-dropdown" IsEnabled="{Binding HasRepository}">
+          <Button x:Name="BranchButton" Classes="toolbar-dropdown branch" IsEnabled="{Binding HasRepository}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <mi:MaterialIcon Grid.Column="0" Kind="SourceBranch" Width="18" Height="18" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -261,7 +261,7 @@
             </Grid>
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedLeft">
-                <StackPanel x:DataType="vm:MainWindowViewModel" Width="360" Spacing="6">
+                <StackPanel x:DataType="vm:MainWindowViewModel" Width="720" Spacing="6">
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox Grid.Column="0" PlaceholderText="Search branches (also on GitHub)" Text="{Binding Branches.FilterText}" />
                     <Button Grid.Column="1" Command="{Binding Branches.NewBranchCommand}">
