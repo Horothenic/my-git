@@ -287,6 +287,25 @@ public sealed partial class DiffViewModel : ObservableObject
 
     private Func<CancellationToken, Task<FileDiff>>? _lastLoad;
 
+    /// <summary>Diffs with more changed lines than this wait for "Show diff anyway" (like big files).</summary>
+    public const int MaxChangedLines = 5000;
+
+    /// <summary>What the "too large" notice says, e.g. "Large change: 48,210 changed lines…".</summary>
+    [ObservableProperty]
+    public partial string LargeText { get; set; } = string.Empty;
+
+    /// <summary>The notice's Open in editor / Open in default app (true = the editor). The Changes tab opens the file.</summary>
+    public event Action<bool>? OpenFileRequested;
+
+    /// <summary>Only for working-copy files (not a commit's file in History).</summary>
+    public bool CanOpenFile => !IsReadOnly && Change is not null && Change.Kind != ChangeKind.Deleted;
+
+    [RelayCommand]
+    private void OpenInEditor() => OpenFileRequested?.Invoke(true);
+
+    [RelayCommand]
+    private void OpenInDefaultApp() => OpenFileRequested?.Invoke(false);
+
     private async Task LoadAsync(string repositoryPath, FileChange? change, bool staged, bool forceLarge, Func<CancellationToken, Task<FileDiff>> load)
     {
         _lastLoad = load;
@@ -302,6 +321,7 @@ public sealed partial class DiffViewModel : ObservableObject
         Change = change;
         IsStaged = staged;
         OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(CanOpenFile));
         OnPropertyChanged(nameof(NoTextChangesText));
 
         if (change is null)
@@ -314,6 +334,8 @@ public sealed partial class DiffViewModel : ObservableObject
         if (!forceLarge && change.Kind != ChangeKind.Deleted && DiffService.IsLarge(repositoryPath, change.Path))
         {
             SetRows(null, []);
+            var bytes = new FileInfo(Path.Combine(repositoryPath, change.Path.Replace('/', Path.DirectorySeparatorChar))).Length;
+            LargeText = $"Large file: {bytes / 1048576.0:0.0} MB. Showing its diff may take a moment.";
             State = DiffState.TooLarge;
             return;
         }
@@ -327,14 +349,34 @@ public sealed partial class DiffViewModel : ObservableObject
 
         try
         {
-            var diff = await load(token);
+            // Reading, parsing and pairing the lines happen in the background: a huge diff never freezes the window.
+            var previous = CurrentDiff?.RawText;
+            var (diff, rows, changedLines) = await Task.Run(async () =>
+            {
+                var loaded = await load(token);
+                var changed = loaded.Hunks.Sum(hunk => hunk.Lines.Count(line => line.Kind != DiffLineKind.Context));
+                if (loaded.IsBinary || (isReload && loaded.RawText == previous) || (!forceLarge && changed > MaxChangedLines))
+                {
+                    return (loaded, (List<DiffRowViewModel>)[], changed);
+                }
+
+                return (loaded, SideBySide.Build(loaded).Select(row => new DiffRowViewModel(row)).ToList(), changed);
+            }, token);
+
             indicator.Cancel();
-            if (token.IsCancellationRequested || (isReload && diff.RawText == CurrentDiff?.RawText))
+            if (token.IsCancellationRequested || (isReload && diff.RawText == previous))
             {
                 return;
             }
 
-            var rows = diff.IsBinary ? [] : SideBySide.Build(diff).Select(row => new DiffRowViewModel(row)).ToList();
+            if (!forceLarge && !diff.IsBinary && changedLines > MaxChangedLines)
+            {
+                SetRows(null, []);
+                LargeText = $"Large change: {changedLines:N0} changed lines. Showing them may take a moment.";
+                State = DiffState.TooLarge;
+                return;
+            }
+
             SetRows(diff, rows);
             State = diff.IsBinary ? DiffState.Binary : rows.Count == 0 ? DiffState.NoTextChanges : DiffState.Lines;
             OnPropertyChanged(nameof(CanEditLines));
