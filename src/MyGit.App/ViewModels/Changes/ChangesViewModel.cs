@@ -67,6 +67,21 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         _shell = shell;
 
         Diff = new DiffViewModel(diffs);
+        Diff.OpenFileRequested += inEditor =>
+        {
+            if (RepositoryPath is { } repository && Diff.Change is { } file)
+            {
+                var path = Path.Combine(repository, file.Path.Replace('/', Path.DirectorySeparatorChar));
+                if (inEditor)
+                {
+                    _shell.OpenInEditor(path);
+                }
+                else
+                {
+                    _shell.OpenFile(path);
+                }
+            }
+        };
         Diff.ActionRequested += (action, lines) => ApplyLinesAsync(lines, discard: action == DiffAction.Discard);
         IsFlat = settings.Settings.FlatFileList;
     }

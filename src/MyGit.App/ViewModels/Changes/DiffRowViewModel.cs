@@ -22,13 +22,13 @@ public sealed partial class DiffRowViewModel : ObservableObject
         HunkIndex = row.HunkIndex;
 
         LeftNumber = row.Left?.OldNumber?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-        LeftText = row.Left?.Text ?? string.Empty;
+        LeftText = Shorten(row.Left?.Text);
         IsLeftRemoved = row.Left?.Kind == DiffLineKind.Removed;
         IsLeftEmpty = row.Kind == SideBySideRowKind.Change && row.Left is null;
         LeftRef = IsLeftRemoved ? new DiffLineRef(row.HunkIndex, row.LeftIndex) : null;
 
         RightNumber = row.Right?.NewNumber?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
-        RightText = row.Right?.Text ?? string.Empty;
+        RightText = Shorten(row.Right?.Text);
         IsRightAdded = row.Right?.Kind == DiffLineKind.Added;
         IsRightEmpty = row.Kind == SideBySideRowKind.Change && row.Right is null;
         RightRef = IsRightAdded ? new DiffLineRef(row.HunkIndex, row.RightIndex) : null;
@@ -45,6 +45,15 @@ public sealed partial class DiffRowViewModel : ObservableObject
     public string LeftNumber { get; }
 
     public string LeftText { get; }
+
+    /// <summary>The most characters of one line that are shown (staging still uses the whole line).</summary>
+    public const int MaxShownCharacters = 400;
+
+    // Unity writes some assets (font atlases) as one line of millions of characters; laying that out freezes the view.
+    private static string Shorten(string? text) =>
+        text is null ? string.Empty
+        : text.Length <= MaxShownCharacters ? text
+        : $"{text[..MaxShownCharacters]} … (+{text.Length - MaxShownCharacters:N0} more characters)";
 
     public bool IsLeftRemoved { get; }
 

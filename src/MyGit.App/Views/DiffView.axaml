@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:services="using:MyGit.App.Services"
              xmlns:vm="using:MyGit.App.ViewModels.Changes"
+             xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="MyGit.App.Views.DiffView"
              x:DataType="vm:DiffViewModel">
 
@@ -20,9 +21,15 @@
                IsVisible="{Binding IsNoTextChanges}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     <TextBlock Foreground="{DynamicResource DangerBrush}" Text="{Binding ErrorText}" TextWrapping="Wrap"
                IsVisible="{Binding IsError}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" />
-    <StackPanel IsVisible="{Binding IsTooLarge}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-      <TextBlock Classes="caption" FontSize="13" Text="This file is large (over 2 MB). Showing its diff may take a moment." />
-      <Button HorizontalAlignment="Center" Content="Load diff anyway" Command="{Binding LoadAnywayCommand}" />
+    <!-- Big files and big diffs (Unity assets, generated fonts) wait for a click instead of opening by themselves -->
+    <StackPanel IsVisible="{Binding IsTooLarge}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="520">
+      <mi:MaterialIcon Kind="FileAlertOutline" Width="30" Height="30" Foreground="{DynamicResource TextMutedBrush}" />
+      <TextBlock Classes="caption" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding LargeText}" />
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+        <Button Classes="accent" Content="Show diff anyway" Command="{Binding LoadAnywayCommand}" />
+        <Button Content="Open in editor" Command="{Binding OpenInEditorCommand}" IsVisible="{Binding CanOpenFile}" />
+        <Button Content="Open in default app" Command="{Binding OpenInDefaultAppCommand}" IsVisible="{Binding CanOpenFile}" />
+      </StackPanel>
     </StackPanel>
 
     <DockPanel IsVisible="{Binding HasLines}">
