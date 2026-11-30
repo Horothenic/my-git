@@ -161,8 +161,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public Stacks.StacksViewModel Stacks { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(IsStatusBarVisible), nameof(IsNoticeShown), nameof(IsSuccessBar))]
+    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(IsStatusBarVisible), nameof(IsNoticeShown), nameof(IsSuccessBar), nameof(MessageLine))]
     public partial string? Message { get; set; }
+
+    /// <summary>The message's first line for the one-line bar ("…" when there's more; the rest is in its tooltip).</summary>
+    public string MessageLine => Message is not { } message ? string.Empty
+        : message.Trim().Split('\n') is { Length: > 1 } lines ? lines[0].TrimEnd() + " …" : message.Trim();
 
     public bool HasMessage => Message is not null;
 

@@ -381,8 +381,17 @@ public sealed partial class BranchesViewModel : ObservableObject
 
     private bool Matches(string name) => FilterText.Length == 0 || name.Contains(FilterText, StringComparison.OrdinalIgnoreCase);
 
+    // One branch action at a time: clicking again while a switch runs would start a second git on the same files.
+    private bool _running;
+
     private async Task RunAsync(Func<Task> action)
     {
+        if (_running)
+        {
+            return;
+        }
+
+        _running = true;
         try
         {
             await action();
@@ -391,6 +400,10 @@ public sealed partial class BranchesViewModel : ObservableObject
         {
             var error = exception is GitCommandException git ? git.Result.StandardError.Trim() : string.Empty;
             MessageRaised?.Invoke(error.Length > 0 ? error.Split('\n')[^1] : exception.Message);
+        }
+        finally
+        {
+            _running = false;
         }
 
         if (RepositoryChanged is { } handler)
