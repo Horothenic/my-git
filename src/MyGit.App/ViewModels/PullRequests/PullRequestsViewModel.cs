@@ -26,6 +26,9 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     private RepositoryBranches? _branches;
     private IReadOnlyDictionary<string, PullRequestInfo> _byBranch = new Dictionary<string, PullRequestInfo>();
 
+    // A PR handed over to GitHub's page ("Finish on GitHub"): GitHub is asked again on each refresh until it shows up.
+    private string? _finishingOnGitHub;
+
     public PullRequestsViewModel(
         PullRequestService pullRequests,
         PullRequestDraftService drafts,
@@ -105,6 +108,8 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     /// </summary>
     public async Task RefreshAsync(string? repositoryPath, string? branch, bool askGitHub = false)
     {
+        askGitHub |= branch is not null && branch == _finishingOnGitHub;
+
         if (repositoryPath != _repositoryPath)
         {
             _repositoryPath = repositoryPath;
@@ -131,6 +136,10 @@ public sealed partial class PullRequestsViewModel : ObservableObject
                 _branches = await _pullRequests.GetBranchesAsync(repository);
                 _byBranch = PullRequestService.ByBranch(await _pullRequests.ListAsync(repository));
                 PullRequestsChanged?.Invoke(_byBranch);
+                if (_finishingOnGitHub is { } finishing && _byBranch.ContainsKey(finishing))
+                {
+                    _finishingOnGitHub = null;
+                }
             }
             catch (Exception exception) when (_pullRequests.HandleRejected(exception))
             {
@@ -208,15 +217,39 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             // GitHub only uses the templates on the default branch, whichever branch the PR goes into.
             var templates = await _drafts.FindTemplatesAsync(repositoryPath, $"origin/{defaultBranch}");
 
+            var bodyLeftOut = false;
             var dialog = new CreatePullRequestViewModel(
                 head,
                 suggestions,
                 bases,
                 loadDraft: async @base => (await _drafts.GetCommitSubjectsAsync(repositoryPath, $"origin/{@base}"), templates),
-                create: (@base, title, body, draft) => _pullRequests.CreateAsync(repository, head, @base, title, body, draft));
+                create: (@base, title, body, draft) => _pullRequests.CreateAsync(repository, head, @base, title, body, draft))
+            {
+                FinishOnGitHub = async (@base, title, body) =>
+                {
+                    var link = PullRequestLinks.FinishOnGitHub(repository, @base, head, title, body);
+                    if (link.BodyLeftOut)
+                    {
+                        await _shell.CopyTextAsync(body); // too long for a link: pasted by hand on GitHub's page
+                    }
+
+                    bodyLeftOut = link.BodyLeftOut;
+                    _shell.OpenUrl(link.Url);
+                },
+            };
 
             await dialog.LoadAsync();
-            if (!await _dialogs.ShowCreatePullRequestAsync(dialog) || dialog.Created is not { } created)
+            var shown = await _dialogs.ShowCreatePullRequestAsync(dialog);
+            if (dialog.FinishedOnGitHub)
+            {
+                _finishingOnGitHub = head;
+                NoticeRaised?.Invoke(bodyLeftOut
+                    ? "Opened GitHub to finish the pull request. The description was too long for the link, so it's on your clipboard: paste it there."
+                    : "Opened GitHub to finish the pull request. Once it's created there, the pull request button shows it.");
+                return;
+            }
+
+            if (!shown || dialog.Created is not { } created)
             {
                 return;
             }

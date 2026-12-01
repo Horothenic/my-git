@@ -75,6 +75,13 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
         <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
         <Button Content="Skip" Command="{Binding SkipCommand}" IsVisible="{Binding CanSkip}" ToolTip.Tip="Don't create this one; go on to the next" />
+        <Button Command="{Binding FinishOnGitHubCommand}" IsVisible="{Binding CanFinishOnGitHub}"
+                ToolTip.Tip="Opens GitHub's pull request page with this filled in, to add images and create it there">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <mi:MaterialIcon Kind="OpenInNew" Width="14" Height="14" />
+            <TextBlock Text="Finish on GitHub" />
+          </StackPanel>
+        </Button>
         <Button Classes="accent" Content="Create pull request" Command="{Binding CreateCommand}" />
       </StackPanel>
       <CheckBox IsChecked="{Binding IsDraft}" Content="Create as draft" VerticalAlignment="Center" />

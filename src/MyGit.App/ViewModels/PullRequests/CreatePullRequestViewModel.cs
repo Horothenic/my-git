@@ -185,6 +185,17 @@ public sealed partial class CreatePullRequestViewModel : ObservableObject
     /// <summary>Creating a stack's PRs one by one: Skip goes on to the next one.</summary>
     public bool CanSkip { get; init; }
 
+    /// <summary>
+    /// Opens GitHub's own pull request page with this filled in: (base, title, description). Adding images and creating
+    /// the PR happen there (GitHub has no API to upload images). Null hides the button (a stack's PRs).
+    /// </summary>
+    public Func<string, string, string, Task>? FinishOnGitHub { get; init; }
+
+    public bool CanFinishOnGitHub => FinishOnGitHub is not null;
+
+    /// <summary>Set when "Finish on GitHub" handed the PR over to GitHub's page.</summary>
+    public bool FinishedOnGitHub { get; private set; }
+
     /// <summary>Set when Skip was pressed.</summary>
     public bool Skipped { get; private set; }
 
@@ -196,7 +207,7 @@ public sealed partial class CreatePullRequestViewModel : ObservableObject
     public partial string? SelectedBase { get; set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(FinishOnGitHubCommand))]
     public partial string Title { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -230,7 +241,7 @@ public sealed partial class CreatePullRequestViewModel : ObservableObject
     public bool HasError => ErrorText.Length > 0;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(FinishOnGitHubCommand))]
     public partial bool IsBusy { get; set; }
 
     /// <summary>Set once GitHub created the pull request.</summary>
@@ -326,6 +337,19 @@ public sealed partial class CreatePullRequestViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanCreate))]
+    private async Task FinishOnGitHubAsync()
+    {
+        if (SelectedBase is not { } @base || FinishOnGitHub is not { } finish)
+        {
+            return;
+        }
+
+        await finish(@base, Title.Trim(), Body);
+        FinishedOnGitHub = true;
+        Finished?.Invoke();
     }
 
     [RelayCommand]
