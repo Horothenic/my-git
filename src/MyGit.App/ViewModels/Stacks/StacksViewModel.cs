@@ -463,6 +463,7 @@ public sealed partial class StacksViewModel : ObservableObject
         var created = new Dictionary<string, PullRequestInfo>(StringComparer.Ordinal);
         var templates = await _drafts.FindTemplatesAsync(repository, $"origin/{_trunk}");
         var position = 0;
+        IReadOnlyList<MyGit.GitHub.PullRequests.ReviewerCandidate> keepReviewers = []; // the next PR starts with the last one's reviewers
 
         foreach (var branch in missing)
         {
@@ -481,11 +482,14 @@ public sealed partial class StacksViewModel : ObservableObject
                 CanSkip = missing.Count > 1,
             };
 
+            _pullRequests.PrepareAssignment(dialog, gitHub, keepReviewers);
             await dialog.LoadAsync();
             var made = await _dialogs.ShowCreatePullRequestAsync(dialog);
             if (made && dialog.Created is { } pullRequest)
             {
                 created[head] = pullRequest;
+                keepReviewers = dialog.Reviewers.Selected.ToList();
+                _pullRequests.ReportAssignmentProblems(pullRequest, await _pullRequests.ApplyAssignmentAsync(dialog, gitHub, pullRequest));
             }
             else if (!dialog.Skipped)
             {

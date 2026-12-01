@@ -20,6 +20,10 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     private readonly RepositoryService _repositories;
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
+    private readonly MyGit.Core.Settings.AppSettingsStore _settings;
+
+    // Who can review, per repository: asked once per run (it only changes when people join or leave).
+    private readonly Dictionary<GitHubRepositoryId, Task<IReadOnlyList<ReviewerCandidate>>> _reviewerCandidates = [];
 
     private string? _repositoryPath;
     private GitHubRepositoryId? _repository;
@@ -35,8 +39,10 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         BaseBranchFinder baseFinder,
         RepositoryService repositories,
         IDialogService dialogs,
-        IShellService shell)
+        IShellService shell,
+        MyGit.Core.Settings.AppSettingsStore settings)
     {
+        _settings = settings;
         _pullRequests = pullRequests;
         _drafts = drafts;
         _baseFinder = baseFinder;
@@ -179,6 +185,78 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Fills in the dialog's Assignee and Reviewers: "Assign to me" as last time, and who can review (loaded in the
+    /// background, the ones picked before in this repository first). Also used for a stack's PRs.
+    /// </summary>
+    public void PrepareAssignment(CreatePullRequestViewModel dialog, GitHubRepositoryId repository, IEnumerable<ReviewerCandidate>? keep = null)
+    {
+        dialog.AssignToMe = _settings.Settings.AssignPullRequestsToMe;
+        if (keep is not null)
+        {
+            dialog.Reviewers.Preselect(keep);
+        }
+
+        if (!_reviewerCandidates.TryGetValue(repository, out var candidates) || candidates.IsFaulted)
+        {
+            candidates = _reviewerCandidates[repository] = _pullRequests.GetReviewerCandidatesAsync(repository);
+        }
+
+        var recent = _settings.Settings.RecentReviewers.GetValueOrDefault(repository.ToString()) ?? [];
+        _ = dialog.Reviewers.LoadAsync(candidates, recent);
+    }
+
+    /// <summary>
+    /// After the PR is created: assigns you (when ticked) and asks the reviewers, and remembers both choices.
+    /// Returns what GitHub refused (the PR exists either way).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ApplyAssignmentAsync(CreatePullRequestViewModel dialog, GitHubRepositoryId repository, PullRequestInfo created)
+    {
+        var reviewers = dialog.Reviewers.Selected.ToList();
+        IReadOnlyList<string> assignees = dialog.AssignToMe && _pullRequests.CurrentLogin is { } me ? [me] : [];
+
+        _settings.Settings.AssignPullRequestsToMe = dialog.AssignToMe;
+        if (reviewers.Count > 0)
+        {
+            var key = repository.ToString();
+            var picked = reviewers.Select(ReviewerPickerViewModel.KeyFor).ToList();
+            var before = _settings.Settings.RecentReviewers.GetValueOrDefault(key) ?? [];
+            _settings.Settings.RecentReviewers[key] = [.. picked.Concat(before.Where(old => !picked.Contains(old))).Take(20)];
+        }
+
+        _settings.Save();
+        return assignees.Count == 0 && reviewers.Count == 0
+            ? []
+            : await _pullRequests.AssignAndRequestReviewsAsync(repository, created.Number, assignees, reviewers);
+    }
+
+    /// <summary>For the note: " (assigned to you, review requested from ana-dev and luis-m)".</summary>
+    public static string AssignmentNote(CreatePullRequestViewModel dialog)
+    {
+        var parts = new List<string>();
+        if (dialog.AssignToMe)
+        {
+            parts.Add("assigned to you");
+        }
+
+        var reviewers = dialog.Reviewers.Selected.Select(reviewer => reviewer.IsTeam ? $"@{reviewer.Login}" : reviewer.Login).ToList();
+        if (reviewers.Count > 0)
+        {
+            parts.Add($"review requested from {(reviewers.Count == 1 ? reviewers[0] : $"{string.Join(", ", reviewers[..^1])} and {reviewers[^1]}")}");
+        }
+
+        return parts.Count == 0 ? string.Empty : $" ({string.Join(", ", parts)})";
+    }
+
+    /// <summary>Shows what GitHub refused (the PR itself was created).</summary>
+    public void ReportAssignmentProblems(PullRequestInfo created, IReadOnlyList<string> problems)
+    {
+        if (problems.Count > 0)
+        {
+            MessageRaised?.Invoke($"Pull request #{created.Number} was created, but GitHub refused {string.Join("; ", problems)}");
+        }
+    }
+
     /// <summary>Also offered for a branch whose PR was merged or closed (right-click).</summary>
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task CreateAsync()
@@ -238,6 +316,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject
                 },
             };
 
+            PrepareAssignment(dialog, repository);
             await dialog.LoadAsync();
             var shown = await _dialogs.ShowCreatePullRequestAsync(dialog);
             if (dialog.FinishedOnGitHub)
@@ -254,7 +333,9 @@ public sealed partial class PullRequestsViewModel : ObservableObject
                 return;
             }
 
-            NoticeRaised?.Invoke($"Created pull request #{created.Number}. The pull request button opens it on GitHub.");
+            var problems = await ApplyAssignmentAsync(dialog, repository, created);
+            NoticeRaised?.Invoke($"Created pull request #{created.Number}{AssignmentNote(dialog)}. The pull request button opens it on GitHub.");
+            ReportAssignmentProblems(created, problems);
             await RefreshAsync(repositoryPath, head, askGitHub: true);
             Current ??= created; // GitHub's list can lag a moment behind
         }

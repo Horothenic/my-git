@@ -196,6 +196,13 @@ public sealed partial class CreatePullRequestViewModel : ObservableObject
     /// <summary>Set when "Finish on GitHub" handed the PR over to GitHub's page.</summary>
     public bool FinishedOnGitHub { get; private set; }
 
+    /// <summary>Assigns the new PR to you (starts as last time).</summary>
+    [ObservableProperty]
+    public partial bool AssignToMe { get; set; } = true;
+
+    /// <summary>Who's asked for a review once the PR is created.</summary>
+    public ReviewerPickerViewModel Reviewers { get; } = new();
+
     /// <summary>Set when Skip was pressed.</summary>
     public bool Skipped { get; private set; }
 

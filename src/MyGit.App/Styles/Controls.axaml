@@ -339,6 +339,41 @@
     <Setter Property="Padding" Value="8" />
   </Style>
 
+  <!-- Create pull request: the Reviewers field (chips and a search box that looks like part of it) -->
+  <Style Selector="Border.reviewer-field">
+    <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="4,2" />
+    <Setter Property="Cursor" Value="Ibeam" />
+  </Style>
+  <Style Selector="Border.reviewer-chip">
+    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="8,2,4,2" />
+    <Setter Property="Margin" Value="0,2,4,2" />
+    <Setter Property="Cursor" Value="Arrow" />
+  </Style>
+  <Style Selector="Button.chip-remove">
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="TextBox.reviewer-search">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="4,3" />
+  </Style>
+  <Style Selector="TextBox.reviewer-search:focus /template/ Border#PART_BorderElement,
+                   TextBox.reviewer-search:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <!-- Splitters: a quiet line you can still grab -->
   <Style Selector="GridSplitter.thin">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />

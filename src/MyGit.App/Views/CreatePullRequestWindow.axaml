@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MyGit.App.ViewModels.PullRequests"
+        xmlns:gh="using:MyGit.GitHub.PullRequests"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.CreatePullRequestWindow"
         x:DataType="vm:CreatePullRequestViewModel"
@@ -62,6 +63,63 @@
       <TextBlock Classes="caption" Text="Title" Margin="0,8,0,0" />
       <TextBox x:Name="TitleBox" Text="{Binding Title}" />
 
+      <!-- Assignee and reviewers: applied right after the PR is created -->
+      <Grid ColumnDefinitions="*,2*" ColumnSpacing="16" Margin="0,8,0,0">
+        <StackPanel Grid.Column="0" Spacing="6">
+          <TextBlock Classes="caption" Text="Assignee" />
+          <CheckBox IsChecked="{Binding AssignToMe}" Content="Assign to me" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Spacing="4" DataContext="{Binding Reviewers}" x:DataType="vm:ReviewerPickerViewModel">
+          <TextBlock Classes="caption" Text="Reviewers" />
+          <Border x:Name="ReviewerField" Classes="reviewer-field">
+            <WrapPanel>
+              <ItemsControl ItemsSource="{Binding Selected}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="gh:ReviewerCandidate">
+                    <Border Classes="reviewer-chip">
+                      <StackPanel Orientation="Horizontal" Spacing="4">
+                        <mi:MaterialIcon Kind="AccountGroup" Width="13" Height="13" IsVisible="{Binding IsTeam}" />
+                        <TextBlock Text="{Binding Login}" FontSize="12" VerticalAlignment="Center" />
+                        <Button Classes="chip-remove" Command="{Binding $parent[ItemsControl].((vm:ReviewerPickerViewModel)DataContext).RemoveCommand}"
+                                CommandParameter="{Binding}" ToolTip.Tip="Remove">
+                          <mi:MaterialIcon Kind="Close" Width="11" Height="11" />
+                        </Button>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBox x:Name="ReviewerBox" Classes="reviewer-search" Text="{Binding Query}" MinWidth="160"
+                       PlaceholderText="Add people or teams" />
+            </WrapPanel>
+          </Border>
+          <Border Classes="base-finder" IsVisible="{Binding IsListShown}">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="4,2,0,0" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <ListBox x:Name="ReviewerList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Focusable="False"
+                       MaxHeight="200" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ReviewerRow">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Detail}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                      <mi:MaterialIcon Kind="AccountGroup" Width="14" Height="14" Margin="0,0,6,0" IsVisible="{Binding IsTeam}" />
+                      <mi:MaterialIcon Kind="Account" Width="14" Height="14" Margin="0,0,6,0" IsVisible="{Binding !IsTeam}" />
+                      <TextBlock Text="{Binding Login}" FontSize="12" VerticalAlignment="Center" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+
       <DockPanel Margin="0,8,0,0">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasTemplateChoice}">
           <TextBlock Classes="caption" Text="Template" VerticalAlignment="Center" />
@@ -76,7 +134,7 @@
         <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
         <Button Content="Skip" Command="{Binding SkipCommand}" IsVisible="{Binding CanSkip}" ToolTip.Tip="Don't create this one; go on to the next" />
         <Button Command="{Binding FinishOnGitHubCommand}" IsVisible="{Binding CanFinishOnGitHub}"
-                ToolTip.Tip="Opens GitHub's pull request page with this filled in, to add images and create it there">
+                ToolTip.Tip="Opens GitHub's pull request page with the title and description filled in, to add images and create it there. Pick the assignee and reviewers on that page.">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <mi:MaterialIcon Kind="OpenInNew" Width="14" Height="14" />
             <TextBlock Text="Finish on GitHub" />
