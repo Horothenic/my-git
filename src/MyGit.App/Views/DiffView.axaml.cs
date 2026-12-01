@@ -1,21 +1,34 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using MyGit.App.Controls;
 using MyGit.App.ViewModels.Changes;
 
 namespace MyGit.App.Views;
 
 /// <summary>
-/// Mouse and keys for picking lines in the diff:
-/// click a red or green side to pick it, Shift+click for a range, Ctrl+click to add, drag to extend;
-/// Enter stages (or unstages), Del discards, Esc clears. Nothing happens when the diff is read-only.
+/// Mouse and keys in the diff.
+/// Text, like a read-only editor: drag over one side to select, double-click a word, triple-click a line, Shift+click to
+/// extend, Ctrl+A for the whole side, Ctrl+C copies (cut long lines are copied whole).
+/// Picking lines (the Changes tab): click a red or green line number, Shift+click for a range, Ctrl+click to add, drag to
+/// extend; Enter stages (or unstages), Del discards, Esc clears.
 /// </summary>
 public sealed partial class DiffView : UserControl
 {
-    // True while the mouse button is held after picking a line, so moving extends the range.
-    private bool _dragging;
+    private enum Drag
+    {
+        None,
+        Picking,
+        Selecting,
+    }
+
+    // How far (in pixels) past the top or bottom of the list a drag scrolls it each time the mouse moves.
+    private const double ScrollStep = 18;
+
+    private Drag _drag;
 
     public DiffView()
     {
@@ -24,61 +37,183 @@ public sealed partial class DiffView : UserControl
         // Tunnel, so the list doesn't treat the click as its own selection.
         DiffList.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         DiffList.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
-        DiffList.AddHandler(PointerReleasedEvent, (_, _) => _dragging = false, RoutingStrategies.Tunnel);
-        DiffList.KeyDown += OnKeyDown;
+        DiffList.AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            _drag = Drag.None;
+            e.Pointer.Capture(null);
+        }, RoutingStrategies.Tunnel);
+        DiffList.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
 
     private DiffViewModel? ViewModel => DataContext as DiffViewModel;
 
-    /// <summary>The red/green side under the pointer, with its row and which side it is.</summary>
-    private static (DiffRowViewModel Row, DiffSide Side)? SideAt(object? source)
+    /// <summary>The red/green side under the pointer, with its row, which side it is, and whether it's on the line number.</summary>
+    private static (DiffRowViewModel Row, DiffSide Side, bool OnNumber)? SideAt(object? source)
     {
+        var onNumber = false;
         for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
         {
+            if (visual is TextBlock { Classes: var classes } && classes.Contains("line-number"))
+            {
+                onNumber = true;
+            }
+
             if (visual is Border { Tag: string tag, DataContext: DiffRowViewModel row } border && border.Classes.Contains("diff-side"))
             {
-                return (row, tag == "Left" ? DiffSide.Left : DiffSide.Right);
+                return (row, tag == "Left" ? DiffSide.Left : DiffSide.Right, onNumber);
             }
         }
 
         return null;
     }
 
+    /// <summary>The text control of one side of the row under <paramref name="source"/> (or of a given row's container).</summary>
+    private static DiffCodeText? CodeTextOf(Visual? container, DiffSide side)
+    {
+        var tag = side == DiffSide.Left ? "Left" : "Right";
+        return container?.GetVisualDescendants().OfType<DiffCodeText>().FirstOrDefault(text => Equals(text.Tag, tag));
+    }
+
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ViewModel is not { CanEditLines: true } viewModel ||
-            !e.GetCurrentPoint(DiffList).Properties.IsLeftButtonPressed ||
-            SideAt(e.Source) is not { } hit)
+        if (ViewModel is not { } viewModel || !e.GetCurrentPoint(DiffList).Properties.IsLeftButtonPressed || SideAt(e.Source) is not { } hit)
         {
             return;
         }
 
         var ctrl = e.KeyModifiers.HasFlag(Services.Hotkeys.Command); // ⌘ on a Mac
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        viewModel.Pick(hit.Row, hit.Side, ctrl, shift);
-
-        _dragging = !ctrl && !shift && hit.Row.RefFor(hit.Side) is not null;
-        DiffList.Focus(); // so Enter / Del / Esc reach the diff
+        DiffList.Focus(); // so Ctrl+C / Enter / Del / Esc reach the diff
         e.Handled = true;
+
+        // A changed line's number picks it (to stage, unstage or discard just that line).
+        if (hit.OnNumber && viewModel.CanEditLines && hit.Row.RefFor(hit.Side) is not null)
+        {
+            viewModel.ClearTextSelection();
+            viewModel.Pick(hit.Row, hit.Side, ctrl, shift);
+            _drag = !ctrl && !shift ? Drag.Picking : Drag.None;
+            return;
+        }
+
+        // The text: select like an editor.
+        var container = DiffList.ContainerFromItem(hit.Row);
+        if (CodeTextOf(container, hit.Side) is not { } code)
+        {
+            return;
+        }
+
+        var position = code.CharacterAt(e.GetPosition(code));
+        switch (e.ClickCount)
+        {
+            case 2:
+                viewModel.SelectWord(hit.Row, hit.Side, position);
+                _drag = Drag.None;
+                break;
+            case >= 3:
+                viewModel.SelectLine(hit.Row, hit.Side);
+                _drag = Drag.None;
+                break;
+            default:
+                viewModel.BeginTextSelection(hit.Row, hit.Side, position, extend: shift);
+                _drag = Drag.Selecting;
+                e.Pointer.Capture(DiffList); // keep getting moves when the mouse leaves the list
+                break;
+        }
     }
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
-        if (!_dragging || ViewModel is not { } viewModel || !e.GetCurrentPoint(DiffList).Properties.IsLeftButtonPressed)
+        if (_drag == Drag.None || ViewModel is not { } viewModel || !e.GetCurrentPoint(DiffList).Properties.IsLeftButtonPressed)
         {
-            _dragging = false;
+            _drag = Drag.None;
             return;
         }
 
-        if (SideAt(DiffList.InputHitTest(e.GetPosition(DiffList))) is { } hit)
+        var point = e.GetPosition(DiffList);
+        if (_drag == Drag.Picking)
         {
-            viewModel.DragTo(hit.Row, hit.Side);
+            if (SideAt(DiffList.InputHitTest(point)) is { } hit)
+            {
+                viewModel.DragTo(hit.Row, hit.Side);
+            }
+
+            return;
+        }
+
+        // Past the top or bottom: scroll, and select up to the first or last line in view.
+        var scroller = DiffList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        if (scroller is not null && (point.Y < 0 || point.Y > DiffList.Bounds.Height))
+        {
+            var step = point.Y < 0 ? -ScrollStep : ScrollStep;
+            scroller.Offset = scroller.Offset.WithY(Math.Clamp(scroller.Offset.Y + step, 0, Math.Max(0, scroller.Extent.Height - scroller.Viewport.Height)));
+        }
+
+        var probe = new Point(Math.Clamp(point.X, 1, DiffList.Bounds.Width - 2), Math.Clamp(point.Y, 1, DiffList.Bounds.Height - 2));
+        var row = RowAt(DiffList.InputHitTest(probe));
+        if (row is null || !row.HasText(viewModel.TextSide))
+        {
+            return;
+        }
+
+        if (CodeTextOf(DiffList.ContainerFromItem(row), viewModel.TextSide) is { } code)
+        {
+            var local = e.GetPosition(code);
+            var position = point.Y < 0 ? 0
+                : point.Y > DiffList.Bounds.Height ? row.ShownText(viewModel.TextSide).Length
+                : code.CharacterAt(new Point(Math.Max(0, local.X), local.Y));
+            viewModel.ExtendTextSelection(row, position);
         }
     }
 
-    private void OnKeyDown(object? sender, KeyEventArgs e)
+    private static DiffRowViewModel? RowAt(object? source)
     {
-        if (ViewModel is not { HasSelection: true } viewModel || e.KeyModifiers != KeyModifiers.None)
+        for (var visual = source as Visual; visual is not null; visual = visual.GetVisualParent())
+        {
+            if (visual is Control { DataContext: DiffRowViewModel row })
+            {
+                return row;
+            }
+        }
+
+        return null;
+    }
+
+    private async void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        // Ctrl+C (⌘C) copies the selected text; Ctrl+A (⌘A) selects one whole side.
+        if (e.KeyModifiers == Services.Hotkeys.Command && e.Key is Key.C or Key.A)
+        {
+            e.Handled = true;
+            if (e.Key == Key.A)
+            {
+                viewModel.SelectAllText();
+            }
+            else if (viewModel.GetSelectedText() is { } text && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            {
+                await clipboard.SetTextAsync(text);
+            }
+
+            return;
+        }
+
+        if (e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        if (e.Key == Key.Escape && viewModel.HasTextSelection && !viewModel.HasSelection)
+        {
+            viewModel.ClearTextSelection();
+            e.Handled = true;
+            return;
+        }
+
+        if (!viewModel.HasSelection)
         {
             return;
         }
@@ -95,6 +230,7 @@ public sealed partial class DiffView : UserControl
                 break;
             case Key.Escape:
                 viewModel.ClearPickedCommand.Execute(null);
+                viewModel.ClearTextSelection();
                 e.Handled = true;
                 break;
         }

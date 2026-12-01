@@ -23,6 +23,37 @@ public sealed class ChangesService
         _deleteUntrackedFile = deleteUntrackedFile ?? Trash.Move;
     }
 
+    // git's empty tree: what "before the first commit" compares against.
+    private const string EmptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+    /// <summary>
+    /// What Staged compares against while amending: the commit before the last one (the empty tree for the first
+    /// commit), so the last commit's files show as staged, and the amended commit is exactly what's in Staged.
+    /// </summary>
+    public async Task<string> GetAmendBaseAsync(string repositoryPath, CancellationToken cancellationToken = default)
+    {
+        var parent = await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "--quiet", "HEAD~1"], cancellationToken: cancellationToken);
+        return parent.Succeeded ? parent.StandardOutput.Trim() : EmptyTree;
+    }
+
+    /// <param name="stagedAgainst">
+    /// Null: Staged is what's new since the last commit. While amending: <see cref="GetAmendBaseAsync"/>.
+    /// </param>
+    public async Task<WorkingTreeStatus> GetStatusAsync(string repositoryPath, string? stagedAgainst, CancellationToken cancellationToken = default)
+    {
+        var status = await GetStatusAsync(repositoryPath, cancellationToken);
+        if (stagedAgainst is null)
+        {
+            return status;
+        }
+
+        var staged = await _git.RunCheckedAsync(
+            repositoryPath,
+            ["--no-optional-locks", "diff", "--cached", "--name-status", "-z", "-M", stagedAgainst],
+            cancellationToken: cancellationToken);
+        return status with { Staged = [.. History.HistoryService.ParseNameStatus(staged.StandardOutput).OrderBy(change => change.Path, StringComparer.Ordinal)] };
+    }
+
     public async Task<WorkingTreeStatus> GetStatusAsync(string repositoryPath, CancellationToken cancellationToken = default)
     {
         // --no-optional-locks: a background refresh must never block git running elsewhere (IDE, Unity).
@@ -62,6 +93,22 @@ public sealed class ChangesService
         RunInBatchesAsync(repositoryPath, ["add", "--all"], paths, cancellationToken);
 
     /// <summary>Moves staged files back to Unstaged. Their changes stay in the working tree.</summary>
+    /// <param name="stagedAgainst">
+    /// While amending (<see cref="GetAmendBaseAsync"/>): the files go back to how they were before the last commit,
+    /// so they leave the amended commit (their content stays in the working tree).
+    /// </param>
+    public async Task UnstageAsync(string repositoryPath, IReadOnlyCollection<string> paths, string? stagedAgainst, CancellationToken cancellationToken = default)
+    {
+        if (stagedAgainst is null)
+        {
+            await UnstageAsync(repositoryPath, paths, cancellationToken);
+            return;
+        }
+
+        // A file that didn't exist before the last commit is removed from the index (it becomes untracked).
+        await RunInBatchesAsync(repositoryPath, ["restore", "--staged", $"--source={stagedAgainst}"], paths, cancellationToken);
+    }
+
     public async Task UnstageAsync(string repositoryPath, IReadOnlyCollection<string> paths, CancellationToken cancellationToken = default)
     {
         if (await HasCommitsAsync(repositoryPath, cancellationToken))

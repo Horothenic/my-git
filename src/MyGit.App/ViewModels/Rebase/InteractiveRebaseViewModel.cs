@@ -185,8 +185,15 @@ public sealed partial class InteractiveRebaseViewModel : ObservableObject
 
     private bool CanStart() => !HasError;
 
+    /// <summary>
+    /// An edit step stops in the project folder (that's where you change the commit), so uncommitted changes have to be
+    /// stashed. Without one the rebase runs in a side folder and never touches your files.
+    /// </summary>
+    public bool HasEditStep => Rows.Any(row => row.Action == RebaseAction.Edit);
+
     private void Validate()
     {
+        OnPropertyChanged(nameof(HasEditStep));
         var firstKept = Rows.FirstOrDefault(row => !row.IsDropped);
         if (firstKept is { IsJoined: true })
         {

@@ -27,7 +27,11 @@ public sealed class DiffService
     }
 
     /// <param name="staged">True for the Staged list (index vs HEAD), false for Unstaged (working tree vs index).</param>
-    public async Task<FileDiff> GetDiffAsync(string repositoryPath, FileChange change, bool staged, CancellationToken cancellationToken = default)
+    public Task<FileDiff> GetDiffAsync(string repositoryPath, FileChange change, bool staged, CancellationToken cancellationToken = default) =>
+        GetDiffAsync(repositoryPath, change, staged, stagedAgainst: null, cancellationToken);
+
+    /// <param name="stagedAgainst">While amending: the staged diff is against the commit before the last one.</param>
+    public async Task<FileDiff> GetDiffAsync(string repositoryPath, FileChange change, bool staged, string? stagedAgainst, CancellationToken cancellationToken = default)
     {
         if (!staged && change.Kind == ChangeKind.Untracked)
         {
@@ -39,6 +43,10 @@ public sealed class DiffService
         {
             arguments.Add("--cached");
             arguments.Add("-M"); // show renames as renames
+            if (stagedAgainst is not null)
+            {
+                arguments.Add(stagedAgainst);
+            }
         }
 
         arguments.Add("--");

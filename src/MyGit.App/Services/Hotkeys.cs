@@ -30,5 +30,5 @@ public static class Hotkeys
     public static string CommitTip => Show("Ctrl+Enter");
 
     /// <summary>The diff's line-picking hint.</summary>
-    public static string DiffPickTip => $"Shift+click for a range · {(IsMac ? "⌘" : "Ctrl+")}click to add or remove";
+    public static string DiffPickTip => $"Click line numbers to pick · Shift+click for a range · {(IsMac ? "⌘" : "Ctrl+")}click to add or remove";
 }

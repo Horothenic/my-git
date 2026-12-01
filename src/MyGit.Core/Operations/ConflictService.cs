@@ -38,11 +38,11 @@ public sealed class ConflictService
         if (sideHasFile)
         {
             await _git.RunCheckedAsync(repositoryPath, ["checkout", side == ConflictSide.Ours ? "--ours" : "--theirs", "--", path], cancellationToken: cancellationToken);
-            await _git.RunCheckedAsync(repositoryPath, ["add", "--", path], cancellationToken: cancellationToken);
+            await _git.RunCheckedAsync(repositoryPath, ["add", "--sparse", "--", path], cancellationToken: cancellationToken);
         }
         else
         {
-            await _git.RunCheckedAsync(repositoryPath, ["rm", "--quiet", "--", path], cancellationToken: cancellationToken);
+            await _git.RunCheckedAsync(repositoryPath, ["rm", "--quiet", "--sparse", "--", path], cancellationToken: cancellationToken);
         }
     }
 
@@ -51,8 +51,8 @@ public sealed class ConflictService
     {
         var exists = File.Exists(Path.Combine(repositoryPath, path.Replace('/', Path.DirectorySeparatorChar)));
         return exists
-            ? _git.RunCheckedAsync(repositoryPath, ["add", "--", path], cancellationToken: cancellationToken)
-            : _git.RunCheckedAsync(repositoryPath, ["rm", "--quiet", "--", path], cancellationToken: cancellationToken);
+            ? _git.RunCheckedAsync(repositoryPath, ["add", "--sparse", "--", path], cancellationToken: cancellationToken)
+            : _git.RunCheckedAsync(repositoryPath, ["rm", "--quiet", "--sparse", "--", path], cancellationToken: cancellationToken);
     }
 
     /// <summary>True when the file still contains conflict markers (&lt;&lt;&lt;&lt;&lt;&lt;&lt; … &gt;&gt;&gt;&gt;&gt;&gt;&gt;).</summary>

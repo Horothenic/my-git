@@ -13,6 +13,9 @@ public sealed class RepositoryWatcherTests
     [InlineData(".git/index.lock", false)]
     [InlineData(".git/logs/HEAD", false)]
     [InlineData(".gitignore", true)]
+    [InlineData(".git/mygit-side/Assets/Shared.cs", true)]
+    [InlineData(".git/worktrees/mygit-side/index", true)]
+    [InlineData(".git/worktrees/mygit-side/logs/HEAD", false)]
     public void Matters_FiltersGitInternals(string path, bool expected)
     {
         Assert.Equal(expected, RepositoryWatcher.Matters(path));

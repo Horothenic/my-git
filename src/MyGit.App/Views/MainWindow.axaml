@@ -615,5 +615,16 @@
         </DockPanel>
       </Border>
     </Border>
+
+    <!-- ===== While a rebase runs: nothing else can start (no cancel: stopping git midway would leave it half done) ===== -->
+    <Border x:Name="BusyOverlay" Background="#8C000000" IsVisible="{Binding IsBlocked}" Cursor="Wait">
+      <Border Classes="palette" Width="420" Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{Binding BlockedTitle}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+          <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+          <TextBlock Classes="caption" Text="{Binding BlockedDetail}" TextWrapping="Wrap" TextAlignment="Center" />
+        </StackPanel>
+      </Border>
+    </Border>
   </Panel>
 </Window>

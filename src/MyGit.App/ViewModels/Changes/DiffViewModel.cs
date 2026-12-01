@@ -130,7 +130,14 @@ public sealed partial class DiffViewModel : ObservableObject
     public string SelectionText => SelectedCount == 1 ? "1 line selected" : $"{SelectedCount} lines selected";
 
     /// <summary>Hunk and line buttons only make sense for plain text changes (not renames, conflicts...).</summary>
-    public bool CanEditLines => !IsReadOnly && State == DiffState.Lines && Change is { } change && PartialChangesService.Supports(change);
+    public bool CanEditLines => !IsReadOnly && State == DiffState.Lines && Change is { } change && PartialChangesService.Supports(change) &&
+        !(IsStaged && StagedAgainst is not null); // while amending, a staged file is unstaged whole
+
+    /// <summary>
+    /// While amending: the commit before the last one, which Staged compares against (so the last commit's files show).
+    /// Null otherwise.
+    /// </summary>
+    public string? StagedAgainst { get; set; }
 
     /// <summary>Click on a changed line. Ctrl adds or removes it, Shift selects the range from the last click.</summary>
     public void Pick(DiffRowViewModel row, DiffSide side, bool ctrl, bool shift)
@@ -282,7 +289,7 @@ public sealed partial class DiffViewModel : ObservableObject
     {
         IsReadOnly = false;
         return LoadAsync(repositoryPath, change, staged, forceLarge,
-            token => _diffService.GetDiffAsync(repositoryPath, change!, staged, token));
+            token => _diffService.GetDiffAsync(repositoryPath, change!, staged, staged ? StagedAgainst : null, token));
     }
 
     private Func<CancellationToken, Task<FileDiff>>? _lastLoad;
@@ -400,10 +407,224 @@ public sealed partial class DiffViewModel : ObservableObject
         }
     }
 
+    // ---- Text selection: drag across one side like a read-only editor, then copy ----
+
+    private DiffSide _textSide = DiffSide.Right;
+    private (int Row, int Char)? _textAnchor;
+    private (int Row, int Char) _textActive;
+    private (int From, int To)? _highlighted;
+
+    /// <summary>The side the text selection is on (dragging stays on it).</summary>
+    public DiffSide TextSide => _textSide;
+
+    public bool HasTextSelection => _textAnchor is { } anchor && anchor != _textActive;
+
+    /// <summary>A click in the text: starts a selection there (or, with Shift, extends the one there is).</summary>
+    public void BeginTextSelection(DiffRowViewModel row, DiffSide side, int position, bool extend)
+    {
+        var index = IndexOf(row);
+        if (index < 0 || !row.HasText(side))
+        {
+            return;
+        }
+
+        if (!extend || _textAnchor is null || side != _textSide)
+        {
+            _textSide = side;
+            _textAnchor = (index, position);
+        }
+
+        _textActive = (index, position);
+        ApplyTextSelection();
+    }
+
+    /// <summary>Dragging: the selection runs from where it started to here.</summary>
+    public void ExtendTextSelection(DiffRowViewModel row, int position)
+    {
+        var index = IndexOf(row);
+        if (_textAnchor is null || index < 0)
+        {
+            return;
+        }
+
+        _textActive = (index, position);
+        ApplyTextSelection();
+    }
+
+    /// <summary>Double-click: the word (or run of spaces, or of symbols) at <paramref name="position"/>.</summary>
+    public void SelectWord(DiffRowViewModel row, DiffSide side, int position)
+    {
+        var index = IndexOf(row);
+        if (index < 0 || !row.HasText(side))
+        {
+            return;
+        }
+
+        var (start, end) = WordAt(row.ShownText(side), position);
+        _textSide = side;
+        _textAnchor = (index, start);
+        _textActive = (index, end);
+        ApplyTextSelection();
+    }
+
+    /// <summary>Triple-click: the whole line, with its line break.</summary>
+    public void SelectLine(DiffRowViewModel row, DiffSide side)
+    {
+        var index = IndexOf(row);
+        if (index < 0 || !row.HasText(side))
+        {
+            return;
+        }
+
+        _textSide = side;
+        _textAnchor = (index, 0);
+        _textActive = (index, row.ShownText(side).Length + 1);
+        ApplyTextSelection();
+    }
+
+    /// <summary>Ctrl+A: every line of one side (the side last selected on, else the new version).</summary>
+    public void SelectAllText()
+    {
+        var side = Rows.Any(row => row.HasText(_textSide)) ? _textSide : _textSide == DiffSide.Left ? DiffSide.Right : DiffSide.Left;
+        var first = -1;
+        var last = -1;
+        for (var i = 0; i < Rows.Count; i++)
+        {
+            if (Rows[i].HasText(side))
+            {
+                first = first < 0 ? i : first;
+                last = i;
+            }
+        }
+
+        if (first < 0)
+        {
+            return;
+        }
+
+        _textSide = side;
+        _textAnchor = (first, 0);
+        _textActive = (last, Rows[last].ShownText(side).Length);
+        ApplyTextSelection();
+    }
+
+    public void ClearTextSelection()
+    {
+        if (_highlighted is { } old)
+        {
+            for (var i = old.From; i <= old.To && i < Rows.Count; i++)
+            {
+                Rows[i].ClearTextSelection();
+            }
+        }
+
+        _highlighted = null;
+        _textAnchor = null;
+    }
+
+    /// <summary>The selected text, whole (lines cut for display are copied in full), or null when nothing is selected.</summary>
+    public string? GetSelectedText()
+    {
+        if (!HasTextSelection)
+        {
+            return null;
+        }
+
+        var (start, end) = OrderedSelection();
+        var text = new System.Text.StringBuilder();
+        for (var i = start.Row; i <= end.Row; i++)
+        {
+            var row = Rows[i];
+            if (!row.HasText(_textSide))
+            {
+                continue;
+            }
+
+            var length = row.ShownText(_textSide).Length;
+            var from = i == start.Row ? start.Char : 0;
+            var to = i == end.Row ? end.Char : length + 1;
+            text.Append(row.FullText(_textSide, from, Math.Min(to, length)));
+            if (to > length)
+            {
+                text.Append(Environment.NewLine);
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private ((int Row, int Char) Start, (int Row, int Char) End) OrderedSelection()
+    {
+        var anchor = _textAnchor ?? _textActive;
+        var active = _textActive;
+        return anchor.Row < active.Row || (anchor.Row == active.Row && anchor.Char <= active.Char) ? (anchor, active) : (active, anchor);
+    }
+
+    // Highlights the selected rows, clearing rows that were highlighted and no longer are.
+    private void ApplyTextSelection()
+    {
+        var (start, end) = OrderedSelection();
+        if (_highlighted is { } old)
+        {
+            for (var i = old.From; i <= old.To && i < Rows.Count; i++)
+            {
+                if (i < start.Row || i > end.Row)
+                {
+                    Rows[i].ClearTextSelection();
+                }
+            }
+        }
+
+        for (var i = start.Row; i <= end.Row; i++)
+        {
+            var row = Rows[i];
+            if (!row.HasText(_textSide))
+            {
+                row.ClearTextSelection();
+                continue;
+            }
+
+            var length = row.ShownText(_textSide).Length;
+            var from = Math.Clamp(i == start.Row ? start.Char : 0, 0, length + 1);
+            var to = Math.Clamp(i == end.Row ? end.Char : length + 1, from, length + 1);
+            row.SetTextSelection(_textSide, from, to);
+        }
+
+        _highlighted = (start.Row, end.Row);
+    }
+
+    // Letters, digits and _ make a word; a run of spaces or of other symbols is selected together too.
+    private static (int Start, int End) WordAt(string text, int position)
+    {
+        if (text.Length == 0)
+        {
+            return (0, 0);
+        }
+
+        static int Kind(char c) => char.IsLetterOrDigit(c) || c == '_' ? 0 : char.IsWhiteSpace(c) ? 1 : 2;
+        var at = Math.Clamp(position, 0, text.Length - 1);
+        var kind = Kind(text[at]);
+        var start = at;
+        var end = at + 1;
+        while (start > 0 && Kind(text[start - 1]) == kind)
+        {
+            start--;
+        }
+
+        while (end < text.Length && Kind(text[end]) == kind)
+        {
+            end++;
+        }
+
+        return (start, end);
+    }
+
     private void SetRows(FileDiff? diff, IReadOnlyList<DiffRowViewModel> rows)
     {
         CurrentDiff = diff;
         Rows = rows;
+        _textAnchor = null;
+        _highlighted = null;
         _selection.Clear();
         _anchor = null;
         NotifySelectionChanged();

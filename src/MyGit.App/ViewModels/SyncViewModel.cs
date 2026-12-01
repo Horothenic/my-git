@@ -347,10 +347,9 @@ public sealed partial class SyncViewModel : ObservableObject
                 return "Couldn't reach GitHub. Check your connection and try again.";
             }
 
-            var lastLine = error.Split('\n', StringSplitOptions.RemoveEmptyEntries).LastOrDefault()?.Trim();
-            if (!string.IsNullOrEmpty(lastLine))
+            if (error.Trim().Length > 0)
             {
-                return lastLine;
+                return GitErrorText.Describe(git);
             }
         }
 

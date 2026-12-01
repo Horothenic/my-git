@@ -69,6 +69,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Operation.MessageRaised += ShowMessage;
         Operation.NoticeRaised += Sync.ShowNotice;
         Operation.RepositoryChanged += RefreshAsync;
+        WatchBusy();
         Operation.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Operation.IsActive))
@@ -114,6 +115,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Undo.NoticeRaised += Sync.ShowNotice;
         Undo.RepositoryChanged += RefreshAsync;
         Branches.MessageRaised += ShowMessage;
+        Branches.NoticeRaised += Sync.ShowNotice;
         Branches.RepositoryChanged += RefreshAsync;
         History.MessageRaised += ShowMessage;
         History.RepositoryChanged += RefreshAsync;
@@ -233,6 +235,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await Undo.RefreshAsync(CurrentRepository.Path);
             await Operation.RefreshAsync(CurrentRepository.Path);
             Changes.Operation = Operation.State;
+            Changes.ConflictsPath = Operation.Side?.SidePath; // a rebase running aside has its conflicts there
 
             // git detaches HEAD while it rebases; say what's really going on.
             if (branch is null && Operation.State is { Kind: Core.Operations.OperationKind.Rebase, Branch: { } rebasing })
