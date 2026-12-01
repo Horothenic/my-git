@@ -20,11 +20,18 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     private readonly RepositoryService _repositories;
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
+    private readonly MyGit.Core.Settings.AppSettingsStore _settings;
+
+    // Who can review, per repository: asked once per run (it only changes when people join or leave).
+    private readonly Dictionary<GitHubRepositoryId, Task<IReadOnlyList<ReviewerCandidate>>> _reviewerCandidates = [];
 
     private string? _repositoryPath;
     private GitHubRepositoryId? _repository;
     private RepositoryBranches? _branches;
     private IReadOnlyDictionary<string, PullRequestInfo> _byBranch = new Dictionary<string, PullRequestInfo>();
+
+    // A PR handed over to GitHub's page ("Finish on GitHub"): GitHub is asked again on each refresh until it shows up.
+    private string? _finishingOnGitHub;
 
     public PullRequestsViewModel(
         PullRequestService pullRequests,
@@ -32,8 +39,10 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         BaseBranchFinder baseFinder,
         RepositoryService repositories,
         IDialogService dialogs,
-        IShellService shell)
+        IShellService shell,
+        MyGit.Core.Settings.AppSettingsStore settings)
     {
+        _settings = settings;
         _pullRequests = pullRequests;
         _drafts = drafts;
         _baseFinder = baseFinder;
@@ -105,6 +114,8 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     /// </summary>
     public async Task RefreshAsync(string? repositoryPath, string? branch, bool askGitHub = false)
     {
+        askGitHub |= branch is not null && branch == _finishingOnGitHub;
+
         if (repositoryPath != _repositoryPath)
         {
             _repositoryPath = repositoryPath;
@@ -131,6 +142,10 @@ public sealed partial class PullRequestsViewModel : ObservableObject
                 _branches = await _pullRequests.GetBranchesAsync(repository);
                 _byBranch = PullRequestService.ByBranch(await _pullRequests.ListAsync(repository));
                 PullRequestsChanged?.Invoke(_byBranch);
+                if (_finishingOnGitHub is { } finishing && _byBranch.ContainsKey(finishing))
+                {
+                    _finishingOnGitHub = null;
+                }
             }
             catch (Exception exception) when (_pullRequests.HandleRejected(exception))
             {
@@ -168,6 +183,78 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         }
 
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Fills in the dialog's Assignee and Reviewers: "Assign to me" as last time, and who can review (loaded in the
+    /// background, the ones picked before in this repository first). Also used for a stack's PRs.
+    /// </summary>
+    public void PrepareAssignment(CreatePullRequestViewModel dialog, GitHubRepositoryId repository, IEnumerable<ReviewerCandidate>? keep = null)
+    {
+        dialog.AssignToMe = _settings.Settings.AssignPullRequestsToMe;
+        if (keep is not null)
+        {
+            dialog.Reviewers.Preselect(keep);
+        }
+
+        if (!_reviewerCandidates.TryGetValue(repository, out var candidates) || candidates.IsFaulted)
+        {
+            candidates = _reviewerCandidates[repository] = _pullRequests.GetReviewerCandidatesAsync(repository);
+        }
+
+        var recent = _settings.Settings.RecentReviewers.GetValueOrDefault(repository.ToString()) ?? [];
+        _ = dialog.Reviewers.LoadAsync(candidates, recent);
+    }
+
+    /// <summary>
+    /// After the PR is created: assigns you (when ticked) and asks the reviewers, and remembers both choices.
+    /// Returns what GitHub refused (the PR exists either way).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ApplyAssignmentAsync(CreatePullRequestViewModel dialog, GitHubRepositoryId repository, PullRequestInfo created)
+    {
+        var reviewers = dialog.Reviewers.Selected.ToList();
+        IReadOnlyList<string> assignees = dialog.AssignToMe && _pullRequests.CurrentLogin is { } me ? [me] : [];
+
+        _settings.Settings.AssignPullRequestsToMe = dialog.AssignToMe;
+        if (reviewers.Count > 0)
+        {
+            var key = repository.ToString();
+            var picked = reviewers.Select(ReviewerPickerViewModel.KeyFor).ToList();
+            var before = _settings.Settings.RecentReviewers.GetValueOrDefault(key) ?? [];
+            _settings.Settings.RecentReviewers[key] = [.. picked.Concat(before.Where(old => !picked.Contains(old))).Take(20)];
+        }
+
+        _settings.Save();
+        return assignees.Count == 0 && reviewers.Count == 0
+            ? []
+            : await _pullRequests.AssignAndRequestReviewsAsync(repository, created.Number, assignees, reviewers);
+    }
+
+    /// <summary>For the note: " (assigned to you, review requested from ana-dev and luis-m)".</summary>
+    public static string AssignmentNote(CreatePullRequestViewModel dialog)
+    {
+        var parts = new List<string>();
+        if (dialog.AssignToMe)
+        {
+            parts.Add("assigned to you");
+        }
+
+        var reviewers = dialog.Reviewers.Selected.Select(reviewer => reviewer.IsTeam ? $"@{reviewer.Login}" : reviewer.Login).ToList();
+        if (reviewers.Count > 0)
+        {
+            parts.Add($"review requested from {(reviewers.Count == 1 ? reviewers[0] : $"{string.Join(", ", reviewers[..^1])} and {reviewers[^1]}")}");
+        }
+
+        return parts.Count == 0 ? string.Empty : $" ({string.Join(", ", parts)})";
+    }
+
+    /// <summary>Shows what GitHub refused (the PR itself was created).</summary>
+    public void ReportAssignmentProblems(PullRequestInfo created, IReadOnlyList<string> problems)
+    {
+        if (problems.Count > 0)
+        {
+            MessageRaised?.Invoke($"Pull request #{created.Number} was created, but GitHub refused {string.Join("; ", problems)}");
+        }
     }
 
     /// <summary>Also offered for a branch whose PR was merged or closed (right-click).</summary>
@@ -208,20 +295,47 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             // GitHub only uses the templates on the default branch, whichever branch the PR goes into.
             var templates = await _drafts.FindTemplatesAsync(repositoryPath, $"origin/{defaultBranch}");
 
+            var bodyLeftOut = false;
             var dialog = new CreatePullRequestViewModel(
                 head,
                 suggestions,
                 bases,
                 loadDraft: async @base => (await _drafts.GetCommitSubjectsAsync(repositoryPath, $"origin/{@base}"), templates),
-                create: (@base, title, body, draft) => _pullRequests.CreateAsync(repository, head, @base, title, body, draft));
+                create: (@base, title, body, draft) => _pullRequests.CreateAsync(repository, head, @base, title, body, draft))
+            {
+                FinishOnGitHub = async (@base, title, body) =>
+                {
+                    var link = PullRequestLinks.FinishOnGitHub(repository, @base, head, title, body);
+                    if (link.BodyLeftOut)
+                    {
+                        await _shell.CopyTextAsync(body); // too long for a link: pasted by hand on GitHub's page
+                    }
 
+                    bodyLeftOut = link.BodyLeftOut;
+                    _shell.OpenUrl(link.Url);
+                },
+            };
+
+            PrepareAssignment(dialog, repository);
             await dialog.LoadAsync();
-            if (!await _dialogs.ShowCreatePullRequestAsync(dialog) || dialog.Created is not { } created)
+            var shown = await _dialogs.ShowCreatePullRequestAsync(dialog);
+            if (dialog.FinishedOnGitHub)
+            {
+                _finishingOnGitHub = head;
+                NoticeRaised?.Invoke(bodyLeftOut
+                    ? "Opened GitHub to finish the pull request. The description was too long for the link, so it's on your clipboard: paste it there."
+                    : "Opened GitHub to finish the pull request. Once it's created there, the pull request button shows it.");
+                return;
+            }
+
+            if (!shown || dialog.Created is not { } created)
             {
                 return;
             }
 
-            NoticeRaised?.Invoke($"Created pull request #{created.Number}. The pull request button opens it on GitHub.");
+            var problems = await ApplyAssignmentAsync(dialog, repository, created);
+            NoticeRaised?.Invoke($"Created pull request #{created.Number}{AssignmentNote(dialog)}. The pull request button opens it on GitHub.");
+            ReportAssignmentProblems(created, problems);
             await RefreshAsync(repositoryPath, head, askGitHub: true);
             Current ??= created; // GitHub's list can lag a moment behind
         }

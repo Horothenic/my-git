@@ -42,6 +42,21 @@ public sealed partial class CreatePullRequestWindow : Window
         };
 
         BaseSearchBox.AddHandler(KeyDownEvent, OnBaseSearchKeyDown, RoutingStrategies.Tunnel);
+
+        // Reviewers: the results show while the search box has focus (the list itself never takes focus, so a click
+        // on a result still lands).
+        ReviewerBox.AddHandler(KeyDownEvent, OnReviewerKeyDown, RoutingStrategies.Tunnel);
+        ReviewerBox.GotFocus += (_, _) => Picker?.IsSearching = true;
+        ReviewerBox.LostFocus += (_, _) => Picker?.IsSearching = false;
+        ReviewerList.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if ((e.Source as Control)?.DataContext is ReviewerRow row)
+            {
+                Picker?.Add(row);
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
+        ReviewerField.PointerPressed += (_, _) => ReviewerBox.Focus();
         BaseList.AddHandler(TappedEvent, (_, e) =>
         {
             if ((e.Source as Control)?.DataContext is BaseBranchRow row && DataContext is CreatePullRequestViewModel viewModel)
@@ -75,6 +90,42 @@ public sealed partial class CreatePullRequestWindow : Window
             TitleBox.Focus();
             TitleBox.CaretIndex = TitleBox.Text?.Length ?? 0;
         };
+    }
+
+    private ReviewerPickerViewModel? Picker => (DataContext as CreatePullRequestViewModel)?.Reviewers;
+
+    // In the reviewer search: ↑ ↓ move, Enter adds, Backspace in an empty box removes the last one, Esc closes the list.
+    private void OnReviewerKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (Picker is not { } picker)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Down or Key.Up:
+                picker.Move(e.Key == Key.Down ? +1 : -1);
+                if (picker.SelectedRow is { } row)
+                {
+                    ReviewerList.ScrollIntoView(row);
+                }
+
+                break;
+            case Key.Enter when picker.Rows.Count > 0:
+                picker.Add(null);
+                break;
+            case Key.Back when picker.Query.Length == 0:
+                picker.RemoveLast();
+                break;
+            case Key.Escape when picker.IsSearching:
+                picker.IsSearching = false;
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
     }
 
     // About 75% of the main window (never below the minimum size), centered on it.

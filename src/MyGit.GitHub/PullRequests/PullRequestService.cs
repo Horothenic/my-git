@@ -46,6 +46,11 @@ public sealed record RepositoryBranches(string DefaultBranch, IReadOnlyList<stri
 /// <summary>GitHub refused to create the pull request; <see cref="Exception.Message"/> says why, in GitHub's words.</summary>
 public sealed class PullRequestException(string message) : Exception(message);
 
+/// <summary>Someone (or a team) who can be asked to review.</summary>
+/// <param name="Login">A user's login, or a team's slug.</param>
+/// <param name="Name">Their display name, when GitHub gives one.</param>
+public sealed record ReviewerCandidate(string Login, string? Name, bool IsTeam);
+
 /// <summary>
 /// Pull requests on GitHub for the signed-in account: finding a branch's PR, and creating one.
 /// </summary>
@@ -119,6 +124,80 @@ public sealed class PullRequestService
                          ?? exception.Message;
             throw new PullRequestException(reason);
         }
+    }
+
+    /// <summary>The signed-in login, e.g. "Horothenic" (for "Assign to me"), or null.</summary>
+    public string? CurrentLogin => _accounts.Account?.Login;
+
+    /// <summary>
+    /// Who can review: the people who can be assigned in the repository (GitHub's own picker list, you left out), then
+    /// the repository's teams when GitHub lets this sign-in see them.
+    /// </summary>
+    public async Task<IReadOnlyList<ReviewerCandidate>> GetReviewerCandidatesAsync(GitHubRepositoryId repository)
+    {
+        var client = Client();
+        var people = await client.Issue.Assignee.GetAllForRepository(repository.Owner, repository.Name, new ApiOptions { PageSize = 100, PageCount = 10 });
+        var candidates = people
+            .Where(user => !string.Equals(user.Login, CurrentLogin, StringComparison.OrdinalIgnoreCase))
+            .Select(user => new ReviewerCandidate(user.Login, user.Name, IsTeam: false))
+            .ToList();
+
+        try
+        {
+            var teams = await client.Repository.GetAllTeams(repository.Owner, repository.Name);
+            candidates.AddRange(teams.Select(team => new ReviewerCandidate(team.Slug, team.Name, IsTeam: true)));
+        }
+        catch (ApiException)
+        {
+            // No access to the teams (a personal repository, or the sign-in can't read the organization): people only.
+        }
+
+        return candidates;
+    }
+
+    /// <summary>
+    /// After creating: assigns <paramref name="assignees"/> and asks <paramref name="reviewers"/> for a review.
+    /// Returns what couldn't be done ("ana-dev: not a collaborator"); the PR exists either way.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> AssignAndRequestReviewsAsync(
+        GitHubRepositoryId repository,
+        int number,
+        IReadOnlyList<string> assignees,
+        IReadOnlyList<ReviewerCandidate> reviewers)
+    {
+        var client = Client();
+        var problems = new List<string>();
+
+        if (assignees.Count > 0)
+        {
+            try
+            {
+                await client.Issue.Assignee.AddAssignees(repository.Owner, repository.Name, number, new AssigneesUpdate(assignees.ToList()));
+            }
+            catch (ApiException exception)
+            {
+                problems.Add($"assigning {string.Join(", ", assignees)}: {exception.Message}");
+            }
+        }
+
+        if (reviewers.Count > 0)
+        {
+            var people = reviewers.Where(reviewer => !reviewer.IsTeam).Select(reviewer => reviewer.Login).ToList();
+            var teams = reviewers.Where(reviewer => reviewer.IsTeam).Select(reviewer => reviewer.Login).ToList();
+            try
+            {
+                await client.PullRequest.ReviewRequest.Create(repository.Owner, repository.Name, number, new PullRequestReviewRequest(people, teams));
+            }
+            catch (ApiException exception)
+            {
+                var reason = exception is ApiValidationException validation
+                    ? validation.ApiError?.Errors?.FirstOrDefault(error => !string.IsNullOrWhiteSpace(error.Message))?.Message ?? validation.ApiError?.Message ?? exception.Message
+                    : exception.Message;
+                problems.Add($"requesting reviews from {string.Join(", ", reviewers.Select(reviewer => reviewer.Login))}: {reason}");
+            }
+        }
+
+        return problems;
     }
 
     /// <summary>The pull request's description (null when empty).</summary>
