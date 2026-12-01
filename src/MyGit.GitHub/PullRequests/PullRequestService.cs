@@ -60,6 +60,9 @@ public sealed class PullRequestService
 
     public bool IsSignedIn => _accounts.HasToken;
 
+    /// <summary>See <see cref="AccountManager.HandleRejected"/>: signs out when GitHub turned the token down.</summary>
+    public bool HandleRejected(Exception exception) => _accounts.HandleRejected(exception);
+
     /// <summary>The 100 most recently updated pull requests opened from branches of this repository (not forks).</summary>
     public async Task<IReadOnlyList<PullRequestInfo>> ListAsync(GitHubRepositoryId repository)
     {

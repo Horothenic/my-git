@@ -28,6 +28,42 @@ public sealed class AccountManager : IGitEnvironmentProvider
     /// <summary>Raised after signing in or out.</summary>
     public event Action? AccountChanged;
 
+    /// <summary>What the app says when GitHub turns down the saved sign-in.</summary>
+    public const string RejectedMessage =
+        "GitHub no longer accepts your sign-in (it was revoked or replaced by a newer one). " +
+        "Sign in again with the account button at the top right.";
+
+    /// <summary>
+    /// True when GitHub turned the token down (401 Unauthorized): it was revoked on GitHub, the app's access was
+    /// removed, or GitHub dropped it for a newer sign-in. Not for "no access to this repository" (403/404).
+    /// </summary>
+    public static bool IsRejection(Exception exception) => exception switch
+    {
+        AuthorizationException => true,
+        ApiException { StatusCode: System.Net.HttpStatusCode.Unauthorized } => true,
+        HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized } => true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// When <paramref name="exception"/> means GitHub turned the saved token down: signs out (the token is useless
+    /// now, and the account button then offers to sign in) and returns true. Otherwise returns false.
+    /// </summary>
+    public bool HandleRejected(Exception exception)
+    {
+        if (!IsRejection(exception))
+        {
+            return false;
+        }
+
+        if (_token is not null)
+        {
+            SignOut();
+        }
+
+        return true;
+    }
+
     public GitHubAccount? Account { get; private set; }
 
     public bool HasToken => _token is not null;

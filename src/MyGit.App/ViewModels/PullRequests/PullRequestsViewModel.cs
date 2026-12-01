@@ -124,6 +124,10 @@ public sealed partial class PullRequestsViewModel : ObservableObject
                 _byBranch = PullRequestService.ByBranch(await _pullRequests.ListAsync(repository));
                 PullRequestsChanged?.Invoke(_byBranch);
             }
+            catch (Exception exception) when (_pullRequests.HandleRejected(exception))
+            {
+                MessageRaised?.Invoke(MyGit.GitHub.Accounts.AccountManager.RejectedMessage);
+            }
             catch (Exception exception) when (exception is Octokit.ApiException or HttpRequestException)
             {
                 // Offline, or no access: the button just offers to create; creating will say what's wrong.
@@ -206,6 +210,10 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             NoticeRaised?.Invoke($"Created pull request #{created.Number}. The pull request button opens it on GitHub.");
             await RefreshAsync(repositoryPath, head, askGitHub: true);
             Current ??= created; // GitHub's list can lag a moment behind
+        }
+        catch (Exception exception) when (_pullRequests.HandleRejected(exception))
+        {
+            MessageRaised?.Invoke(MyGit.GitHub.Accounts.AccountManager.RejectedMessage);
         }
         catch (Exception exception) when (exception is Octokit.ApiException or HttpRequestException or InvalidOperationException)
         {

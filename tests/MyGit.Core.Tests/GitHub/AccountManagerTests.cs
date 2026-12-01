@@ -31,6 +31,23 @@ public sealed class AccountManagerTests
     }
 
     [Fact]
+    public void HandleRejected_SignsOut_OnlyWhenGitHubTurnsTheTokenDown()
+    {
+        var store = new MemoryTokenStore();
+        store.Write("octocat", "gho_example");
+        var manager = new AccountManager(store);
+
+        Assert.False(manager.HandleRejected(new HttpRequestException("offline")));
+        Assert.False(manager.HandleRejected(new HttpRequestException("forbidden", null, System.Net.HttpStatusCode.Forbidden)));
+        Assert.True(manager.HasToken);
+
+        // What the updater gets: "Response status code does not indicate success: 401 (Unauthorized)."
+        Assert.True(manager.HandleRejected(new HttpRequestException("401", null, System.Net.HttpStatusCode.Unauthorized)));
+        Assert.False(manager.HasToken);
+        Assert.Null(store.Read());
+    }
+
+    [Fact]
     public void SignOut_DeletesTokenAndClearsEnvironment()
     {
         var store = new MemoryTokenStore();

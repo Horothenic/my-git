@@ -184,6 +184,10 @@ public sealed partial class CloneViewModel : ObservableObject
 
             ApplyFilter();
         }
+        catch (Exception exception) when (_accounts.HandleRejected(exception))
+        {
+            LoadError = AccountManager.RejectedMessage;
+        }
         catch (Exception exception) when (exception is ApiException or HttpRequestException)
         {
             LoadError = "Couldn't load your repositories from GitHub. You can still clone by URL.";

@@ -197,7 +197,9 @@ public sealed partial class CreatePullRequestViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is PullRequestException or Octokit.ApiException or HttpRequestException or InvalidOperationException)
         {
-            ErrorText = $"GitHub didn't create it: {exception.Message}";
+            ErrorText = MyGit.GitHub.Accounts.AccountManager.IsRejection(exception)
+                ? MyGit.GitHub.Accounts.AccountManager.RejectedMessage
+                : $"GitHub didn't create it: {exception.Message}";
         }
         finally
         {
