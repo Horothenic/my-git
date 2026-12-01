@@ -1,12 +1,20 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
 using MyGit.App.Services;
 using MyGit.App.ViewModels.PullRequests;
 
 namespace MyGit.App.Views;
 
-/// <summary>The Create pull request dialog. Inserting the commit list goes where the cursor is in the description.</summary>
+/// <summary>
+/// The Create pull request dialog. It opens at about 75% of the main window. Inserting the commit list goes where the
+/// cursor is in the description. In the "Into" finder: ↑ ↓ move, Enter picks, Esc closes, a click picks.
+/// </summary>
 public sealed partial class CreatePullRequestWindow : Window
 {
+    private const double OwnerShare = 0.75;
+
     private int _bodyCaret;
 
     public CreatePullRequestWindow()
@@ -33,8 +41,19 @@ public sealed partial class CreatePullRequestWindow : Window
             }
         };
 
+        BaseSearchBox.AddHandler(KeyDownEvent, OnBaseSearchKeyDown, RoutingStrategies.Tunnel);
+        BaseList.AddHandler(TappedEvent, (_, e) =>
+        {
+            if ((e.Source as Control)?.DataContext is BaseBranchRow row && DataContext is CreatePullRequestViewModel viewModel)
+            {
+                viewModel.ChooseBase(row);
+            }
+        }, RoutingStrategies.Bubble);
+
         Opened += (_, _) =>
         {
+            SizeToOwner();
+
             if (DataContext is CreatePullRequestViewModel viewModel)
             {
                 viewModel.Finished += Close;
@@ -44,10 +63,65 @@ public sealed partial class CreatePullRequestWindow : Window
                     await confirm.ShowDialog(this);
                     return confirm.Confirmed;
                 };
+                viewModel.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(CreatePullRequestViewModel.IsBaseFinderOpen) && viewModel.IsBaseFinderOpen)
+                    {
+                        Dispatcher.UIThread.Post(() => BaseSearchBox.Focus(), DispatcherPriority.Input);
+                    }
+                };
             }
 
             TitleBox.Focus();
             TitleBox.CaretIndex = TitleBox.Text?.Length ?? 0;
         };
+    }
+
+    // About 75% of the main window (never below the minimum size), centered on it.
+    private void SizeToOwner()
+    {
+        if (Owner is not Window owner)
+        {
+            return;
+        }
+
+        Width = Math.Max(MinWidth, owner.Bounds.Width * OwnerShare);
+        Height = Math.Max(MinHeight, owner.Bounds.Height * OwnerShare);
+        var scale = owner.RenderScaling;
+        Position = new Avalonia.PixelPoint(
+            owner.Position.X + (int)((owner.Bounds.Width - Width) / 2 * scale),
+            owner.Position.Y + (int)((owner.Bounds.Height - Height) / 2 * scale));
+    }
+
+    private void OnBaseSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not CreatePullRequestViewModel viewModel)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Down or Key.Up:
+                viewModel.MoveBaseSelection(e.Key == Key.Down ? +1 : -1);
+                if (viewModel.SelectedBaseRow is { } row)
+                {
+                    BaseList.ScrollIntoView(row);
+                }
+
+                break;
+            case Key.Enter:
+                viewModel.ChooseBase(null);
+                BaseButton.Focus();
+                break;
+            case Key.Escape:
+                viewModel.IsBaseFinderOpen = false;
+                BaseButton.Focus();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
     }
 }

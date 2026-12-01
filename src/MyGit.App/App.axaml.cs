@@ -88,7 +88,8 @@ public sealed class App : Application
                     new MyGit.Core.Operations.SideRebaseService(git, new MyGit.Core.Operations.RebaseService(git)),
                     dialogs),
                 new ViewModels.PullRequests.PullRequestsViewModel(
-                    new MyGit.GitHub.PullRequests.PullRequestService(accounts), new MyGit.Core.PullRequests.PullRequestDraftService(git), repositoryService, dialogs, shell),
+                    new MyGit.GitHub.PullRequests.PullRequestService(accounts), new MyGit.Core.PullRequests.PullRequestDraftService(git),
+                    new MyGit.Core.PullRequests.BaseBranchFinder(git), repositoryService, dialogs, shell),
                 (pullRequests, branches) => new ViewModels.Stacks.StacksViewModel(
                     new MyGit.Core.Stacks.StackService(git, new MyGit.Core.Operations.RebaseService(git)),
                     new BranchService(git),
