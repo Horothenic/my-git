@@ -771,6 +771,10 @@ public sealed partial class StacksViewModel : ObservableObject
         {
             await action();
         }
+        catch (Exception exception) when (_pullRequestService.HandleRejected(exception))
+        {
+            MessageRaised?.Invoke(MyGit.GitHub.Accounts.AccountManager.RejectedMessage);
+        }
         catch (Exception exception) when (exception is GitCommandException or InvalidOperationException or PullRequestException or Octokit.ApiException or HttpRequestException)
         {
             MessageRaised?.Invoke(exception is GitCommandException git ? GitErrorText.Describe(git) : exception.Message);

@@ -133,6 +133,11 @@ public sealed partial class UpdatesViewModel : ObservableObject
             // Not restarted now? Then the next start gets it.
             manager.WaitExitThenApplyUpdates(update.TargetFullRelease, silent: true, restart: false);
         }
+        catch (Exception exception) when (_accounts.HandleRejected(exception))
+        {
+            // Said even for the background check: nothing that needs GitHub works until signing in again.
+            MessageRaised?.Invoke(AccountManager.RejectedMessage);
+        }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or IOException or TaskCanceledException)
         {
             if (!quiet)
