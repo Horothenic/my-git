@@ -16,6 +16,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject
 {
     private readonly PullRequestService _pullRequests;
     private readonly PullRequestDraftService _drafts;
+    private readonly BaseBranchFinder _baseFinder;
     private readonly RepositoryService _repositories;
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
@@ -25,10 +26,17 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     private RepositoryBranches? _branches;
     private IReadOnlyDictionary<string, PullRequestInfo> _byBranch = new Dictionary<string, PullRequestInfo>();
 
-    public PullRequestsViewModel(PullRequestService pullRequests, PullRequestDraftService drafts, RepositoryService repositories, IDialogService dialogs, IShellService shell)
+    public PullRequestsViewModel(
+        PullRequestService pullRequests,
+        PullRequestDraftService drafts,
+        BaseBranchFinder baseFinder,
+        RepositoryService repositories,
+        IDialogService dialogs,
+        IShellService shell)
     {
         _pullRequests = pullRequests;
         _drafts = drafts;
+        _baseFinder = baseFinder;
         _repositories = repositories;
         _dialogs = dialogs;
         _shell = shell;
@@ -185,20 +193,26 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             }
 
             _branches ??= await _pullRequests.GetBranchesAsync(repository);
-            var bases = _branches.Branches.Where(name => name != head).ToList();
+            var defaultBranch = _branches.DefaultBranch;
+
+            // Every branch GitHub has (from the last fetch: GitHub's API would give 100 at a time), and the likely base.
+            var bases = (await _baseFinder.ListOnGitHubAsync(repositoryPath, defaultBranch)).Where(name => name != head).ToList();
             if (bases.Count == 0)
             {
                 MessageRaised?.Invoke("GitHub has no other branch to merge this one into.");
                 return;
             }
 
+            var suggestions = await _baseFinder.SuggestAsync(repositoryPath, head, defaultBranch, bases.ToHashSet(StringComparer.Ordinal));
+
+            // GitHub only uses the templates on the default branch, whichever branch the PR goes into.
+            var templates = await _drafts.FindTemplatesAsync(repositoryPath, $"origin/{defaultBranch}");
+
             var dialog = new CreatePullRequestViewModel(
                 head,
+                suggestions,
                 bases,
-                bases.Contains(_branches.DefaultBranch) ? _branches.DefaultBranch : bases[0],
-                loadDraft: async @base => (
-                    await _drafts.GetCommitSubjectsAsync(repositoryPath, $"origin/{@base}"),
-                    await _drafts.FindTemplatesAsync(repositoryPath, $"origin/{@base}")),
+                loadDraft: async @base => (await _drafts.GetCommitSubjectsAsync(repositoryPath, $"origin/{@base}"), templates),
                 create: (@base, title, body, draft) => _pullRequests.CreateAsync(repository, head, @base, title, body, draft));
 
             await dialog.LoadAsync();

@@ -477,8 +477,9 @@
   </DockPanel>
 
     <!-- ===== Branch picker (the Branch button, Ctrl+B): one wide column, so long names show in full ===== -->
+    <!-- Half the window wide (at least 560 px), centered, full height: sized in code-behind -->
     <Border x:Name="BranchPickerOverlay" Background="#73000000" IsVisible="{Binding Branches.IsPickerOpen}">
-      <Border Classes="palette" Margin="50,36">
+      <Border x:Name="BranchPickerPanel" Classes="palette" Margin="0,36" HorizontalAlignment="Center" Width="560">
         <DockPanel Margin="14">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,8">
             <mi:MaterialIcon Grid.Column="0" Kind="SourceBranch" Width="18" Height="18" />

@@ -52,7 +52,13 @@ public sealed partial class MainWindow : Window
             }
         }, RoutingStrategies.Bubble);
         BranchPickerOverlay.AddHandler(KeyDownEvent, OnBranchPickerKeyDown, RoutingStrategies.Tunnel);
+
+        // The branch picker: half the window wide, at least 560 px (but never wider than the window).
+        BranchPickerOverlay.SizeChanged += (_, e) =>
+            BranchPickerPanel.Width = Math.Min(Math.Max(BranchPickerMinWidth, e.NewSize.Width / 2), Math.Max(0, e.NewSize.Width - 40));
     }
+
+    private const double BranchPickerMinWidth = 560;
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
 

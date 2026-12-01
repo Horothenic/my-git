@@ -470,8 +470,8 @@ public sealed partial class StacksViewModel : ObservableObject
             var head = branch.Name;
             var dialog = new CreatePullRequestViewModel(
                 head,
+                [new BaseSuggestion(branch.Parent, "the branch below in the stack", null)],
                 [branch.Parent],
-                branch.Parent,
                 loadDraft: async _ => (
                     await _drafts.GetCommitSubjectsAsync(repository, branch.Parent == _trunk ? $"origin/{_trunk}" : branch.Parent),
                     templates),

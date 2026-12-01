@@ -324,6 +324,21 @@
     <Setter Property="SelectionBrush" Value="{DynamicResource TextSelectionBrush}" />
   </Style>
 
+  <!-- Create pull request: the "Into" field and its finder -->
+  <Style Selector="Button.base-picker">
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Border.base-finder">
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="8" />
+  </Style>
+
   <!-- Splitters: a quiet line you can still grab -->
   <Style Selector="GridSplitter.thin">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
