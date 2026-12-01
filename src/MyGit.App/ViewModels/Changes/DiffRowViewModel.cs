@@ -23,12 +23,14 @@ public sealed partial class DiffRowViewModel : ObservableObject
 
         LeftNumber = row.Left?.OldNumber?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         LeftText = Shorten(row.Left?.Text);
+        _leftFull = row.Left?.Text;
         IsLeftRemoved = row.Left?.Kind == DiffLineKind.Removed;
         IsLeftEmpty = row.Kind == SideBySideRowKind.Change && row.Left is null;
         LeftRef = IsLeftRemoved ? new DiffLineRef(row.HunkIndex, row.LeftIndex) : null;
 
         RightNumber = row.Right?.NewNumber?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         RightText = Shorten(row.Right?.Text);
+        _rightFull = row.Right?.Text;
         IsRightAdded = row.Right?.Kind == DiffLineKind.Added;
         IsRightEmpty = row.Kind == SideBySideRowKind.Change && row.Right is null;
         RightRef = IsRightAdded ? new DiffLineRef(row.HunkIndex, row.RightIndex) : null;
@@ -81,6 +83,55 @@ public sealed partial class DiffRowViewModel : ObservableObject
     public partial bool IsRightSelected { get; set; }
 
     public DiffLineRef? RefFor(DiffSide side) => side == DiffSide.Left ? LeftRef : RightRef;
+
+    // ---- Text selection (drawn by the view; owned by DiffViewModel, which spans rows) ----
+
+    private readonly string? _leftFull;
+    private readonly string? _rightFull;
+
+    [ObservableProperty]
+    public partial int LeftSelectionStart { get; set; }
+
+    [ObservableProperty]
+    public partial int LeftSelectionEnd { get; set; }
+
+    [ObservableProperty]
+    public partial int RightSelectionStart { get; set; }
+
+    [ObservableProperty]
+    public partial int RightSelectionEnd { get; set; }
+
+    /// <summary>True when this side has a line (not a hunk header, not the blank side of an added or removed line).</summary>
+    public bool HasText(DiffSide side) => IsLine && (side == DiffSide.Left ? _leftFull : _rightFull) is not null;
+
+    /// <summary>The text as shown (long lines are cut).</summary>
+    public string ShownText(DiffSide side) => side == DiffSide.Left ? LeftText : RightText;
+
+    /// <summary>
+    /// The real text from shown position <paramref name="start"/> to <paramref name="end"/>, so copying a cut line
+    /// still copies all of it. Positions in the "… (+N more characters)" note count as the end of the line.
+    /// </summary>
+    public string FullText(DiffSide side, int start, int end)
+    {
+        var full = (side == DiffSide.Left ? _leftFull : _rightFull) ?? string.Empty;
+        var shortened = full.Length > MaxShownCharacters;
+        int Map(int position) => shortened && position > MaxShownCharacters ? full.Length : Math.Min(position, full.Length);
+        var from = Map(start);
+        return full[from..Math.Max(from, Map(end))];
+    }
+
+    /// <summary>Highlights characters <paramref name="start"/> to <paramref name="end"/> of one side (and none of the other).</summary>
+    public void SetTextSelection(DiffSide side, int start, int end)
+    {
+        (LeftSelectionStart, LeftSelectionEnd) = side == DiffSide.Left ? (start, end) : (0, 0);
+        (RightSelectionStart, RightSelectionEnd) = side == DiffSide.Right ? (start, end) : (0, 0);
+    }
+
+    public void ClearTextSelection()
+    {
+        LeftSelectionStart = LeftSelectionEnd = 0;
+        RightSelectionStart = RightSelectionEnd = 0;
+    }
 
     public void SetSelected(DiffSide side, bool selected)
     {

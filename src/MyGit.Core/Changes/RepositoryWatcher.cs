@@ -60,7 +60,11 @@ public sealed class RepositoryWatcher : IDisposable
         var inside = path.Length > 5 ? path[5..] : string.Empty;
         return string.Equals(inside, "index", StringComparison.OrdinalIgnoreCase)
             || string.Equals(inside, "HEAD", StringComparison.OrdinalIgnoreCase)
-            || inside.StartsWith("refs/", StringComparison.OrdinalIgnoreCase);
+            || inside.StartsWith("refs/", StringComparison.OrdinalIgnoreCase)
+
+            // A rebase running aside: its conflicted files, and its index.
+            || inside.StartsWith("mygit-side/", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(inside, "worktrees/mygit-side/index", StringComparison.OrdinalIgnoreCase);
     }
 
     public void Dispose()

@@ -71,8 +71,11 @@
           <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
           <Button Classes="accent" Content="Start rebase" Command="{Binding StartCommand}" />
         </StackPanel>
-        <CheckBox IsChecked="{Binding AutoStash}" VerticalAlignment="Center"
+        <!-- Without an edit step the rebase runs aside: your files (and Unity) are left alone, nothing to stash -->
+        <CheckBox IsChecked="{Binding AutoStash}" VerticalAlignment="Center" IsVisible="{Binding HasEditStep}"
                   Content="Stash my uncommitted changes (new files too) and bring them back after" />
+        <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding !HasEditStep}"
+                   Text="Runs aside: your files and uncommitted changes aren't touched until it's done (safe with Unity open)." />
       </DockPanel>
     </Border>
 

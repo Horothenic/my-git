@@ -15,13 +15,15 @@ public sealed partial class OperationViewModel : ObservableObject
 {
     private readonly OperationService _operations;
     private readonly RebaseService _rebase;
+    private readonly SideRebaseService _side;
     private readonly IDialogService _dialogs;
     private string? _repositoryPath;
 
-    public OperationViewModel(OperationService operations, RebaseService rebase, IDialogService dialogs)
+    public OperationViewModel(OperationService operations, RebaseService rebase, SideRebaseService side, IDialogService dialogs)
     {
         _operations = operations;
         _rebase = rebase;
+        _side = side;
         _dialogs = dialogs;
     }
 
@@ -45,6 +47,18 @@ public sealed partial class OperationViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ContinueCommand), nameof(SkipCommand), nameof(AbortCommand))]
     public partial OperationState State { get; set; } = OperationState.Idle;
 
+    /// <summary>An interactive rebase running aside (in a side folder), or null. Its conflicts are resolved there.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsActive), nameof(Title), nameof(Details), nameof(CanSkip), nameof(CanContinue), nameof(OperationPath))]
+    [NotifyCanExecuteChangedFor(nameof(ContinueCommand), nameof(SkipCommand), nameof(AbortCommand))]
+    public partial SideRebase? Side { get; set; }
+
+    /// <summary>Where the stopped operation's files are: the side folder for a rebase running aside, else the repository.</summary>
+    public string? OperationPath => Side?.SidePath ?? _repositoryPath;
+
+    /// <summary>The side rebase is done, but uncommitted changes in the project clash with it, so the branch hasn't moved.</summary>
+    private bool IsSideWaiting => Side is not null && !State.IsActive;
+
     /// <summary>How many files still have conflicts (set by the window from the Changes tab).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Details), nameof(CanContinue))]
@@ -55,13 +69,15 @@ public sealed partial class OperationViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ContinueCommand), nameof(SkipCommand), nameof(AbortCommand))]
     public partial bool IsBusy { get; set; }
 
-    public bool IsActive => State.IsActive;
+    public bool IsActive => State.IsActive || Side is not null;
 
-    public bool CanSkip => State.CanSkip;
+    public bool CanSkip => State.CanSkip && !IsSideWaiting;
 
     public bool CanContinue => IsActive && ConflictCount == 0 && !IsBusy;
 
-    public string Title => State.Kind switch
+    public string Title => Side is { } side
+        ? IsSideWaiting ? $"The rebase of {side.Branch} is done, but not applied yet" : $"Rebasing {side.Branch} onto {State.Onto ?? "another branch"}"
+        : State.Kind switch
     {
         OperationKind.Rebase => $"Rebasing {State.Branch ?? "your branch"} onto {State.Onto ?? "another branch"}",
         OperationKind.Merge => "Merging",
@@ -75,6 +91,11 @@ public sealed partial class OperationViewModel : ObservableObject
         get
         {
             var parts = new List<string>();
+
+            if (IsSideWaiting)
+            {
+                return "your uncommitted changes touch files the new commits change: stash or discard them, then press Continue";
+            }
 
             if (State.IsEditStop)
             {
@@ -109,12 +130,18 @@ public sealed partial class OperationViewModel : ObservableObject
 
         try
         {
-            State = repositoryPath is null ? OperationState.Idle : await _operations.GetStateAsync(repositoryPath);
+            Side = repositoryPath is null ? null : await _side.GetPendingAsync(repositoryPath);
+            State = repositoryPath is null ? OperationState.Idle : await _operations.GetStateAsync(Side?.SidePath ?? repositoryPath);
         }
         catch (GitCommandException)
         {
+            Side = null;
             State = OperationState.Idle;
         }
+
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(CanSkip));
     }
 
     /// <summary>
@@ -218,8 +245,54 @@ public sealed partial class OperationViewModel : ObservableObject
             return;
         }
 
-        await RunAsync(async () => Report(await _rebase.RebaseInteractiveAsync(repository, upstream, window.Plan, window.AutoStash), branch));
+        // Without an edit step it runs aside: the project folder (and Unity, with its locked files) is left alone, and
+        // uncommitted changes stay where they are. An edit step stops in the project folder, where you change the commit.
+        var plan = window.Plan;
+        if (ChangesNothing(plan, commits))
+        {
+            NoticeRaised?.Invoke("Nothing to change: every commit is kept as it is, in the same order");
+            return;
+        }
+
+        if (!plan.Any(step => step.Action == RebaseAction.Edit) && await _side.GetCurrentBranchAsync(repository) is { } current)
+        {
+            await RunAsync(async () => ReportSide(await _side.RebaseAsync(repository, current, upstream, plan), current));
+            return;
+        }
+
+        await RunAsync(async () => Report(await _rebase.RebaseInteractiveAsync(repository, upstream, plan, window.AutoStash), branch));
     }
+
+    private void ReportSide(SideRebaseOutcome outcome, string branch)
+    {
+        switch (outcome)
+        {
+            case SideRebaseOutcome.Done:
+                NoticeRaised?.Invoke($"Rebased {branch}");
+                break;
+            case SideRebaseOutcome.Conflict:
+                MessageRaised?.Invoke("The rebase stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
+                break;
+            case SideRebaseOutcome.LocalChangesClash:
+                MessageRaised?.Invoke(
+                    $"Rebased, but your uncommitted changes touch files the new commits change, so {branch} hasn't moved yet. " +
+                    $"Stash or discard those changes, then press Continue (or Abort to keep {branch} as it was).");
+                break;
+            case SideRebaseOutcome.BranchMoved:
+                Ended?.Invoke(true);
+                MessageRaised?.Invoke($"{branch} got new commits while the rebase ran, so it was left as it was. Nothing changed.");
+                break;
+        }
+    }
+
+    // A plain rebase rewrites files in the project folder; an interactive one (without edit steps) doesn't.
+    private const string RebaseLockedFileHint =
+        "A program (Unity, an IDE) may be holding one of the files: close it and try again. " +
+        "Interactive rebase works with Unity open (it runs aside).";
+
+    // Every commit kept, in its order, with its message: running it would change nothing.
+    private static bool ChangesNothing(IReadOnlyList<RebaseStep> plan, IReadOnlyList<RebaseCommit> commits) =>
+        plan.All(step => step.Action == RebaseAction.Pick) && plan.Select(step => step.Commit.Sha).SequenceEqual(commits.Select(commit => commit.Sha));
 
     private void Report(RebaseOutcome outcome, string branch)
     {
@@ -238,7 +311,7 @@ public sealed partial class OperationViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanContinue))]
-    private Task ContinueAsync() => StepAsync(kind => _operations.ContinueAsync(_repositoryPath!, kind));
+    private Task ContinueAsync() => StepAsync((path, kind) => _operations.ContinueAsync(path, kind));
 
     [RelayCommand(CanExecute = nameof(CanSkipNow))]
     private async Task SkipAsync()
@@ -246,7 +319,7 @@ public sealed partial class OperationViewModel : ObservableObject
         var commit = State.CurrentCommit is { } subject ? $"“{subject}”" : "this commit";
         if (await _dialogs.ConfirmAsync($"Skip {commit}?", "Its changes are dropped from the result. The rest carries on.", "Skip commit"))
         {
-            await StepAsync(kind => _operations.SkipAsync(_repositoryPath!, kind));
+            await StepAsync((path, kind) => _operations.SkipAsync(path, kind));
         }
     }
 
@@ -260,8 +333,18 @@ public sealed partial class OperationViewModel : ObservableObject
         }
 
         var kind = State.Kind;
+        var side = Side;
         await RunAsync(async () =>
         {
+            if (side is not null)
+            {
+                // The project folder and the branch were never touched: removing the side folder is the whole abort.
+                await _side.AbortAsync(repository);
+                Ended?.Invoke(true);
+                NoticeRaised?.Invoke($"Aborted. {side.Branch} is as it was.");
+                return;
+            }
+
             await _operations.AbortAsync(repository, kind);
             await RestoreStashAsync(repository);
             Ended?.Invoke(true);
@@ -269,28 +352,45 @@ public sealed partial class OperationViewModel : ObservableObject
         });
     }
 
-    private bool CanSkipNow() => IsActive && CanSkip && !IsBusy;
+    private bool CanSkipNow() => State.IsActive && CanSkip && !IsBusy;
 
     private bool CanAbortNow() => IsActive && !IsBusy;
 
-    private async Task StepAsync(Func<OperationKind, Task<ContinueOutcome>> step)
+    private async Task StepAsync(Func<string, OperationKind, Task<ContinueOutcome>> step)
     {
-        if (_repositoryPath is not { } repository)
+        if (_repositoryPath is not { } repository || OperationPath is not { } path)
         {
             return;
         }
 
         var kind = State.Kind;
+        var side = Side;
+        var running = State.IsActive;
         await RunAsync(async () =>
         {
-            if (await step(kind) == ContinueOutcome.StoppedAgain)
+            if (running && await step(path, kind) == ContinueOutcome.StoppedAgain)
             {
                 // An edit stop is explained by the status bar itself; a conflict needs a pointer to the files.
-                if (!(await _operations.GetStateAsync(repository)).IsEditStop)
+                if (!(await _operations.GetStateAsync(path)).IsEditStop)
                 {
                     MessageRaised?.Invoke("Stopped on another conflict. Resolve the files under Conflicts, then press Continue.");
                 }
 
+                return;
+            }
+
+            if (side is not null)
+            {
+                // Done aside: now move the branch and update the changed files in the project folder.
+                var outcome = await _side.FinishAsync(repository);
+                if (outcome != SideRebaseOutcome.Done)
+                {
+                    ReportSide(outcome, side.Branch);
+                    return;
+                }
+
+                Ended?.Invoke(false);
+                NoticeRaised?.Invoke($"Rebased {side.Branch}");
                 return;
             }
 
@@ -318,8 +418,7 @@ public sealed partial class OperationViewModel : ObservableObject
         }
         catch (GitCommandException exception)
         {
-            var error = exception.Result.StandardError.Trim();
-            MessageRaised?.Invoke(error.Length > 0 ? error.Split('\n')[^1] : exception.Message);
+            MessageRaised?.Invoke(GitErrorText.Describe(exception, RebaseLockedFileHint));
         }
         finally
         {

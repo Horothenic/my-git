@@ -165,6 +165,52 @@ public sealed class ChangesServiceTests
         Assert.Equal("2", (await repository.RunAsync("rev-list", "--count", "HEAD")).StandardOutput.Trim());
     }
 
+    [Fact]
+    public async Task Amending_ShowsTheLastCommitsFilesAsStaged_AndUnstagingTakesThemOut()
+    {
+        using var repository = await TempRepository.CreateAsync();
+        await repository.CommitFileAsync("old.txt", "old", "first");
+        await File.WriteAllTextAsync(Path.Combine(repository.Path, "old.txt"), "changed in last");
+        await File.WriteAllTextAsync(Path.Combine(repository.Path, "added.txt"), "added in last");
+        await repository.RunAsync("add", "old.txt", "added.txt");
+        await repository.RunAsync("commit", "-q", "-m", "last");
+        await File.WriteAllTextAsync(Path.Combine(repository.Path, "extra.txt"), "staged now");
+        await repository.RunAsync("add", "extra.txt");
+
+        var amendBase = await _service.GetAmendBaseAsync(repository.Path);
+        var status = await _service.GetStatusAsync(repository.Path, amendBase);
+
+        Assert.Equal(
+            [("added.txt", ChangeKind.Added), ("extra.txt", ChangeKind.Added), ("old.txt", ChangeKind.Modified)],
+            status.Staged.Select(change => (change.Path, change.Kind)));
+
+        await _service.UnstageAsync(repository.Path, ["old.txt", "added.txt"], amendBase);
+        var after = await _service.GetStatusAsync(repository.Path, amendBase);
+
+        Assert.Equal(["extra.txt"], after.Staged.Select(change => change.Path));
+        Assert.Contains(after.Unstaged, change => change is { Path: "old.txt", Kind: ChangeKind.Modified });
+        Assert.Contains(after.Unstaged, change => change is { Path: "added.txt", Kind: ChangeKind.Untracked });
+        Assert.Equal("changed in last", await File.ReadAllTextAsync(Path.Combine(repository.Path, "old.txt")));
+
+        // The amended commit is what Staged shows: "old.txt" back as it was, "added.txt" gone, "extra.txt" in.
+        await repository.RunAsync("commit", "-q", "--amend", "--no-edit");
+        Assert.Equal(["extra.txt"], (await repository.RunAsync("diff", "--name-only", "HEAD~1", "HEAD")).OutputLines);
+    }
+
+    [Fact]
+    public async Task Amending_TheFirstCommit_ComparesAgainstNothing()
+    {
+        using var repository = await TempRepository.CreateAsync();
+        await repository.CommitFileAsync("a.txt", "one", "first");
+
+        var amendBase = await _service.GetAmendBaseAsync(repository.Path);
+        var status = await _service.GetStatusAsync(repository.Path, amendBase);
+        Assert.Equal([("a.txt", ChangeKind.Added)], status.Staged.Select(change => (change.Path, change.Kind)));
+
+        await _service.UnstageAsync(repository.Path, ["a.txt"], amendBase);
+        Assert.Empty((await _service.GetStatusAsync(repository.Path, amendBase)).Staged);
+    }
+
     [Theory]
     [InlineData(-1073741819, "error: short read while indexing Assets/Scripts/A.cs", true)]  // git crashed mid-switch
     [InlineData(128, "error: short read while indexing Assets/Scripts/A.cs", true)]

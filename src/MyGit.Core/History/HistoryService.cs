@@ -98,6 +98,10 @@ public sealed class HistoryService
             {
                 refs.Add(new RefLabel(RefKind.Tag, raw["tag: ".Length..]));
             }
+            else if (raw.StartsWith("mygit-side/", StringComparison.Ordinal))
+            {
+                // My Git's own branch while an interactive rebase runs aside: not the user's.
+            }
             else if (raw.EndsWith("/HEAD", StringComparison.Ordinal))
             {
                 // "origin/HEAD" just points at the remote's default branch: noise in the list.

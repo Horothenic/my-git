@@ -17,6 +17,7 @@
       <SolidColorBrush x:Key="TextMutedBrush" Color="#6E7781" />
       <SolidColorBrush x:Key="AccentBrush" Color="#4493F8" />
       <SolidColorBrush x:Key="AccentSubtleBrush" Color="#1B3354" />
+      <SolidColorBrush x:Key="TextSelectionBrush" Color="#664493F8" />
       <SolidColorBrush x:Key="DangerBrush" Color="#F47067" />
       <SolidColorBrush x:Key="SuccessBrush" Color="#57AB5A" />
       <SolidColorBrush x:Key="DiffAddedBrush" Color="#1F3A2A" />
@@ -42,6 +43,7 @@
       <SolidColorBrush x:Key="TextMutedBrush" Color="#818B98" />
       <SolidColorBrush x:Key="AccentBrush" Color="#0969DA" />
       <SolidColorBrush x:Key="AccentSubtleBrush" Color="#DDF4FF" />
+      <SolidColorBrush x:Key="TextSelectionBrush" Color="#550969DA" />
       <SolidColorBrush x:Key="DangerBrush" Color="#CF222E" />
       <SolidColorBrush x:Key="SuccessBrush" Color="#1A7F37" />
       <SolidColorBrush x:Key="DiffAddedBrush" Color="#DAFBE1" />

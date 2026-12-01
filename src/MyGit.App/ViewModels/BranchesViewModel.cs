@@ -130,6 +130,9 @@ public sealed partial class BranchesViewModel : ObservableObject
     /// <summary>Raised with an error for the message bar.</summary>
     public event Action<string>? MessageRaised;
 
+    /// <summary>Raised with a short success note (the green bar at the bottom), e.g. "Fast-forwarded main by 3 commits".</summary>
+    public event Action<string>? NoticeRaised;
+
     /// <summary>Raised after the branch changed or branches were edited, so the window refreshes.</summary>
     public event Func<Task>? RepositoryChanged;
 
@@ -310,7 +313,11 @@ public sealed partial class BranchesViewModel : ObservableObject
 
         if (answer is not null)
         {
-            await RunAsync(() => _history.CreateBranchAsync(repository, answer.Name, startPoint, answer.IsChecked));
+            await RunAsync(async () =>
+            {
+                await _history.CreateBranchAsync(repository, answer.Name, startPoint, answer.IsChecked);
+                NoticeRaised?.Invoke(answer.IsChecked ? $"Created {answer.Name} and switched to it" : $"Created {answer.Name}");
+            });
         }
     }
 
@@ -353,10 +360,20 @@ public sealed partial class BranchesViewModel : ObservableObject
         ClosePicker();
         await RunAsync(async () =>
         {
+            var before = await _branches.GetTipAsync(repository, item.Name);
             if (await _branches.FastForwardAsync(repository, item.Branch) == FastForwardOutcome.Diverged)
             {
                 MessageRaised?.Invoke($"{item.Name} has commits of its own, so it can't just move forward. Switch to it and pull instead.");
+                return;
             }
+
+            var moved = before is null ? 0 : await _branches.CountCommitsAsync(repository, before, $"refs/heads/{item.Name}");
+            NoticeRaised?.Invoke(moved switch
+            {
+                0 => $"{item.Name} is already up to date",
+                1 => $"Fast-forwarded {item.Name} by 1 commit",
+                _ => $"Fast-forwarded {item.Name} by {moved} commits",
+            });
         });
     }
 
@@ -381,7 +398,11 @@ public sealed partial class BranchesViewModel : ObservableObject
 
         if (answer is not null)
         {
-            await RunAsync(() => _branches.RenameAsync(repository, item.Name, answer.Name));
+            await RunAsync(async () =>
+            {
+                await _branches.RenameAsync(repository, item.Name, answer.Name);
+                NoticeRaised?.Invoke($"Renamed {item.Name} to {answer.Name}");
+            });
         }
     }
 
@@ -405,6 +426,7 @@ public sealed partial class BranchesViewModel : ObservableObject
         {
             if (await _branches.DeleteAsync(repository, item.Name) != DeleteOutcome.NotMerged)
             {
+                NoticeRaised?.Invoke($"Deleted {item.Name}");
                 return;
             }
 
@@ -415,6 +437,7 @@ public sealed partial class BranchesViewModel : ObservableObject
                     "Delete anyway"))
             {
                 await _branches.DeleteAsync(repository, item.Name, force: true);
+                NoticeRaised?.Invoke($"Deleted {item.Name}");
             }
         });
     }
@@ -445,6 +468,11 @@ public sealed partial class BranchesViewModel : ObservableObject
                 }
 
                 outcome = await switchTo(true);
+            }
+
+            if (outcome == SwitchOutcome.Done)
+            {
+                NoticeRaised?.Invoke($"Switched to {target}");
             }
 
             if (outcome == SwitchOutcome.StashConflict)
@@ -544,8 +572,7 @@ public sealed partial class BranchesViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is GitCommandException or InvalidOperationException)
         {
-            var error = exception is GitCommandException git ? git.Result.StandardError.Trim() : string.Empty;
-            MessageRaised?.Invoke(error.Length > 0 ? error.Split('\n')[^1] : exception.Message);
+            MessageRaised?.Invoke(exception is GitCommandException git ? GitErrorText.Describe(git) : exception.Message);
         }
         finally
         {

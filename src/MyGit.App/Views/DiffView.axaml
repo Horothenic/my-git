@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:services="using:MyGit.App.Services"
+             xmlns:controls="using:MyGit.App.Controls"
              xmlns:vm="using:MyGit.App.ViewModels.Changes"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="MyGit.App.Views.DiffView"
@@ -79,14 +80,15 @@
                 </DockPanel>
               </Border>
 
-              <!-- old | new. Click a red or green side to pick that line. -->
+              <!-- old | new. Drag over the text to select it (Ctrl+C copies); click a red or green line number to pick that line. -->
               <Grid ColumnDefinitions="*,1,*" IsVisible="{Binding IsLine}">
                 <Border Grid.Column="0" Classes="diff-side" Tag="Left"
                         Classes.removed="{Binding IsLeftRemoved}" Classes.empty="{Binding IsLeftEmpty}"
                         Classes.selected="{Binding IsLeftSelected}">
                   <Grid ColumnDefinitions="48,*">
                     <TextBlock Grid.Column="0" Classes="line-number" Text="{Binding LeftNumber}" />
-                    <TextBlock Grid.Column="1" Classes="code" Text="{Binding LeftText}" />
+                    <controls:DiffCodeText Grid.Column="1" Classes="code" Tag="Left" Text="{Binding LeftText}"
+                                           SelectionStart="{Binding LeftSelectionStart}" SelectionEnd="{Binding LeftSelectionEnd}" />
                   </Grid>
                 </Border>
                 <Border Grid.Column="1" Background="{DynamicResource BorderBrush}" />
@@ -95,7 +97,8 @@
                         Classes.selected="{Binding IsRightSelected}">
                   <Grid ColumnDefinitions="48,*">
                     <TextBlock Grid.Column="0" Classes="line-number" Text="{Binding RightNumber}" />
-                    <TextBlock Grid.Column="1" Classes="code" Text="{Binding RightText}" />
+                    <controls:DiffCodeText Grid.Column="1" Classes="code" Tag="Right" Text="{Binding RightText}"
+                                           SelectionStart="{Binding RightSelectionStart}" SelectionEnd="{Binding RightSelectionEnd}" />
                   </Grid>
                 </Border>
               </Grid>

@@ -25,6 +25,12 @@ public sealed class HistoryServiceTests
     }
 
     [Fact]
+    public void ParseRefs_HidesMyGitsSideRebaseBranch()
+    {
+        Assert.Equal([new RefLabel(RefKind.LocalBranch, "main")], HistoryService.ParseRefs("main, mygit-side/rebase"));
+    }
+
+    [Fact]
     public async Task GetCommitsAsync_ListsNewestFirst_WithTagsAndBranchLabels()
     {
         using var repository = await TempRepository.CreateAsync();

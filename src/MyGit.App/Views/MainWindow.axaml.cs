@@ -119,6 +119,13 @@ public sealed partial class MainWindow : Window
     // Ctrl+B (⌘B): the branch picker. Ctrl+R (⌘R): the Repository dropdown, ready to type a filter.
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        // While a rebase runs the window takes no keys either (shortcuts would start other git commands).
+        if (ViewModel is { IsBlocked: true })
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.KeyModifiers != Hotkeys.Command || ViewModel is not { } viewModel)
         {
             return;

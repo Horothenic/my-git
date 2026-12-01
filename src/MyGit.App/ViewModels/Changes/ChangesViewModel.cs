@@ -119,6 +119,15 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public bool IsConflictSelected => SelectedConflict is not null;
 
+    /// <summary>
+    /// Set while an interactive rebase runs aside: its conflicts are in that side folder, not in the project.
+    /// Unstaged and Staged still show the project's own changes.
+    /// </summary>
+    public string? ConflictsPath { get; set; }
+
+    // Where the conflicted files are (the side folder, or the repository).
+    private string? ConflictRoot => ConflictsPath ?? RepositoryPath;
+
     /// <summary>The built-in resolver for the selected conflict (active for text files with conflict markers).</summary>
     public ConflictResolverViewModel Resolver { get; } = new();
 
@@ -180,7 +189,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     private async Task LoadResolverAsync(FileChange? conflict)
     {
-        if (conflict is null || RepositoryPath is not { } repository)
+        if (conflict is null || ConflictRoot is not { } repository)
         {
             Resolver.Clear();
             return;
@@ -210,32 +219,32 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await RunAsync(repository => _conflicts.MarkResolvedAsync(repository, conflict.Path));
+        await RunAsync(_ => _conflicts.MarkResolvedAsync(ConflictRoot!, conflict.Path));
     }
 
     [RelayCommand]
-    private Task UseOursAsync() => ResolveSelectedAsync(path => _conflicts.UseSideAsync(RepositoryPath!, path, Core.Operations.ConflictSide.Ours));
+    private Task UseOursAsync() => ResolveSelectedAsync(path => _conflicts.UseSideAsync(ConflictRoot!, path, Core.Operations.ConflictSide.Ours));
 
     [RelayCommand]
-    private Task UseTheirsAsync() => ResolveSelectedAsync(path => _conflicts.UseSideAsync(RepositoryPath!, path, Core.Operations.ConflictSide.Theirs));
+    private Task UseTheirsAsync() => ResolveSelectedAsync(path => _conflicts.UseSideAsync(ConflictRoot!, path, Core.Operations.ConflictSide.Theirs));
 
     [RelayCommand]
     private Task MarkResolvedAsync()
     {
-        if (SelectedConflict is { } conflict && RepositoryPath is { } repository &&
+        if (SelectedConflict is { } conflict && ConflictRoot is { } repository &&
             Core.Operations.ConflictService.HasConflictMarkers(Path.Combine(repository, conflict.Path.Replace('/', Path.DirectorySeparatorChar))))
         {
             MessageRaised?.Invoke($"{conflict.FileName} still has conflict markers (<<<<<<<). Remove them first, or use one of the other buttons.");
             return Task.CompletedTask;
         }
 
-        return ResolveSelectedAsync(path => _conflicts.MarkResolvedAsync(RepositoryPath!, path));
+        return ResolveSelectedAsync(path => _conflicts.MarkResolvedAsync(ConflictRoot!, path));
     }
 
     [RelayCommand]
     private void OpenConflictInDefaultApp()
     {
-        if (SelectedConflict is { } conflict && RepositoryPath is { } repository)
+        if (SelectedConflict is { } conflict && ConflictRoot is { } repository)
         {
             _shell.OpenFile(Path.Combine(repository, conflict.Path.Replace('/', Path.DirectorySeparatorChar)));
         }
@@ -244,7 +253,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RunMergeToolAsync(Core.Operations.MergeTool tool)
     {
-        if (SelectedConflict is not { } conflict || RepositoryPath is not { } repository)
+        if (SelectedConflict is not { } conflict || ConflictRoot is not { } repository)
         {
             return;
         }
@@ -284,7 +293,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     {
         MergeTools.Clear();
 
-        if (conflict is not null && RepositoryPath is { } repository)
+        if (conflict is not null && ConflictRoot is { } repository)
         {
             // The one picked in Settings comes first (when it's installed and fits the file).
             var preferred = _settings.Settings.MergeTool;
@@ -463,7 +472,10 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             do
             {
                 _refreshPending = false;
-                _status = await _changes.GetStatusAsync(repository);
+                _status = await _changes.GetStatusAsync(repository, Diff.StagedAgainst);
+                _sideConflicts = ConflictsPath is { } side && Directory.Exists(side)
+                    ? (await _changes.GetStatusAsync(side)).Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList()
+                    : null;
 
                 if (RepositoryPath != repository)
                 {
@@ -501,7 +513,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         RunAsync(repository => _changes.StageAsync(repository, PathsOf(selection)));
 
     public Task UnstageAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection) =>
-        RunAsync(repository => _changes.UnstageAsync(repository, PathsOf(selection)));
+        RunAsync(repository => _changes.UnstageAsync(repository, PathsOf(selection), Diff.StagedAgainst));
 
     /// <summary>Del: throw away unstaged changes, after asking.</summary>
     public async Task DiscardAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection)
@@ -573,7 +585,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private Task StageShownFileAsync() =>
         Diff.Change is { } change ? RunAsync(repository => Diff.IsStaged
-            ? _changes.UnstageAsync(repository, [change.Path])
+            ? _changes.UnstageAsync(repository, [change.Path], Diff.StagedAgainst)
             : _changes.StageAsync(repository, [change.Path])) : Task.CompletedTask;
 
     [RelayCommand]
@@ -798,7 +810,30 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     // ---- Commit ----
 
-    partial void OnIsAmendChanged(bool value) => _ = LoadAmendMessageAsync(value);
+    partial void OnIsAmendChanged(bool value)
+    {
+        _ = LoadAmendMessageAsync(value);
+        _ = ShowAmendFilesAsync(value);
+    }
+
+    // Amending: Staged shows the last commit's files too (compared with the commit before it), so what's in Staged is
+    // exactly what the amended commit will hold. Unstaging one takes it out of the commit.
+    private async Task ShowAmendFilesAsync(bool amend)
+    {
+        try
+        {
+            Diff.StagedAgainst = amend && RepositoryPath is { } repository && await _changes.HasCommitsAsync(repository)
+                ? await _changes.GetAmendBaseAsync(repository)
+                : null;
+        }
+        catch (GitCommandException exception)
+        {
+            Diff.StagedAgainst = null;
+            MessageRaised?.Invoke(exception.Message);
+        }
+
+        await RefreshAsync();
+    }
 
     [RelayCommand(CanExecute = nameof(CanCommit))]
     private async Task CommitAsync()
@@ -902,10 +937,13 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     // ---- Helpers ----
 
+    // The conflicts of a rebase running aside (from the side folder), or null.
+    private List<FileChange>? _sideConflicts;
+
     private void UpdateTrees()
     {
         // Conflicts get their own list above Unstaged, and are never hidden.
-        var conflicts = _status.Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList();
+        var conflicts = _sideConflicts ?? _status.Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList();
         var others = _status.Unstaged.Where(change => change.Kind != ChangeKind.Conflicted).ToList();
         UpdateConflicts(conflicts);
 

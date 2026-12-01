@@ -773,9 +773,7 @@ public sealed partial class StacksViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is GitCommandException or InvalidOperationException or PullRequestException or Octokit.ApiException or HttpRequestException)
         {
-            MessageRaised?.Invoke(exception is GitCommandException git && git.Result.StandardError.Trim() is { Length: > 0 } error
-                ? error.Split('\n')[^1]
-                : exception.Message);
+            MessageRaised?.Invoke(exception is GitCommandException git ? GitErrorText.Describe(git) : exception.Message);
         }
         finally
         {

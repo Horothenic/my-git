@@ -35,7 +35,8 @@ public sealed partial class BranchService
         foreach (var line in local.OutputLines)
         {
             var fields = line.Split('\0');
-            if (fields.Length < 7)
+            // My Git's own branch while an interactive rebase runs aside: not the user's.
+            if (fields.Length < 7 || fields[0].StartsWith("mygit-side/", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -137,6 +138,20 @@ public sealed partial class BranchService
     /// Brings a branch you're not on up to date with its GitHub copy, without switching to it.
     /// Only moves forward: if the branch has its own commits, nothing changes.
     /// </summary>
+    /// <summary>Where a local branch points, or null when there's no such branch.</summary>
+    public async Task<string?> GetTipAsync(string repositoryPath, string branch, CancellationToken cancellationToken = default)
+    {
+        var result = await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "--quiet", $"refs/heads/{branch}"], cancellationToken: cancellationToken);
+        return result.Succeeded ? result.StandardOutput.Trim() : null;
+    }
+
+    /// <summary>How many commits <paramref name="to"/> has that <paramref name="from"/> doesn't.</summary>
+    public async Task<int> CountCommitsAsync(string repositoryPath, string from, string to, CancellationToken cancellationToken = default)
+    {
+        var result = await _git.RunAsync(repositoryPath, ["rev-list", "--count", $"{from}..{to}"], cancellationToken: cancellationToken);
+        return result.Succeeded && int.TryParse(result.StandardOutput.Trim(), out var count) ? count : 0;
+    }
+
     public async Task<FastForwardOutcome> FastForwardAsync(string repositoryPath, LocalBranch branch, CancellationToken cancellationToken = default)
     {
         if (branch.IsCurrent || branch.Upstream is null)

@@ -116,6 +116,7 @@ public sealed class RebaseService
         string? upstream,
         IReadOnlyList<RebaseStep> plan,
         bool autoStash,
+        IReadOnlyDictionary<string, string>? extraEnvironment = null,
         CancellationToken cancellationToken = default)
     {
         var folder = Path.Combine(await GitDirAsync(repositoryPath, cancellationToken), "mygit-rebase");
@@ -135,6 +136,10 @@ public sealed class RebaseService
             // git runs this with the path of its own todo list added at the end: our plan replaces it.
             ["GIT_SEQUENCE_EDITOR"] = $"cp {ShellPath(todo)}",
         };
+        foreach (var (name, value) in extraEnvironment ?? new Dictionary<string, string>())
+        {
+            environment[name] = value;
+        }
 
         string[] arguments = upstream is null ? ["rebase", "-i", "--root"] : ["rebase", "-i", upstream];
         return await RunRebaseAsync(repositoryPath, arguments, environment, autoStash, "an interactive rebase", cancellationToken);
