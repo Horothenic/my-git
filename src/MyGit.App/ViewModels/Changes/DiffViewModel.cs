@@ -407,6 +407,158 @@ public sealed partial class DiffViewModel : ObservableObject
         }
     }
 
+    // ---- Search (Ctrl+F): every match on both sides, one of them current ----
+
+    private readonly List<(int Row, DiffSide Side, int Start, int Length)> _matches = [];
+    private readonly HashSet<int> _highlightedRows = [];
+
+    [ObservableProperty]
+    public partial bool IsSearchOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = string.Empty;
+
+    /// <summary>"Aa": only matches with the same upper and lower case.</summary>
+    [ObservableProperty]
+    public partial bool MatchCase { get; set; }
+
+    /// <summary>The current match (an index into the matches), or -1.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SearchSummary))]
+    public partial int CurrentMatch { get; set; } = -1;
+
+    /// <summary>"2 of 7", "No matches", or empty before typing.</summary>
+    public string SearchSummary => SearchQuery.Length == 0 ? string.Empty
+        : _matches.Count == 0 ? "No matches"
+        : $"{CurrentMatch + 1} of {_matches.Count}";
+
+    public bool HasNoMatches => SearchQuery.Length > 0 && _matches.Count == 0;
+
+    /// <summary>Raised with the row of the current match, so the view scrolls to it.</summary>
+    public event Action<DiffRowViewModel>? MatchShown;
+
+    /// <summary>Ctrl+F: opens the bar (keeping what was searched last), or selects its text again.</summary>
+    public void OpenSearch()
+    {
+        IsSearchOpen = true;
+        Search(keepPosition: true);
+    }
+
+    [RelayCommand]
+    private void CloseSearch()
+    {
+        IsSearchOpen = false;
+        ClearHighlights();
+        _matches.Clear();
+        CurrentMatch = -1;
+    }
+
+    [RelayCommand]
+    private void NextMatch() => MoveMatch(+1);
+
+    [RelayCommand]
+    private void PreviousMatch() => MoveMatch(-1);
+
+    partial void OnSearchQueryChanged(string value) => Search(keepPosition: false);
+
+    partial void OnMatchCaseChanged(bool value) => Search(keepPosition: false);
+
+    private void MoveMatch(int step)
+    {
+        if (_matches.Count == 0)
+        {
+            return;
+        }
+
+        CurrentMatch = (CurrentMatch + step + _matches.Count) % _matches.Count;
+        ApplyHighlights();
+        MatchShown?.Invoke(Rows[_matches[CurrentMatch].Row]);
+    }
+
+    // Finds every match in the whole lines of both sides (old first, then new, top to bottom).
+    private void Search(bool keepPosition)
+    {
+        (int Row, DiffSide Side, int Start, int Length)? previous = keepPosition && CurrentMatch >= 0 && CurrentMatch < _matches.Count ? _matches[CurrentMatch] : null;
+        _matches.Clear();
+
+        if (IsSearchOpen && SearchQuery.Length > 0)
+        {
+            var comparison = MatchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            for (var row = 0; row < Rows.Count; row++)
+            {
+                foreach (var side in new[] { DiffSide.Left, DiffSide.Right })
+                {
+                    if (!Rows[row].HasText(side) || Rows[row].FullLine(side) is not { } text)
+                    {
+                        continue;
+                    }
+
+                    for (var at = text.IndexOf(SearchQuery, comparison); at >= 0; at = text.IndexOf(SearchQuery, at + SearchQuery.Length, comparison))
+                    {
+                        _matches.Add((row, side, at, SearchQuery.Length));
+                    }
+                }
+            }
+        }
+
+        CurrentMatch = _matches.Count == 0 ? -1 : previous is { } kept && _matches.IndexOf(kept) is >= 0 and var index ? index : 0;
+        OnPropertyChanged(nameof(SearchSummary));
+        OnPropertyChanged(nameof(HasNoMatches));
+        ApplyHighlights();
+        if (CurrentMatch >= 0)
+        {
+            MatchShown?.Invoke(Rows[_matches[CurrentMatch].Row]);
+        }
+    }
+
+    private void ApplyHighlights()
+    {
+        ClearHighlights();
+        foreach (var group in _matches.Select((match, index) => (match, index)).GroupBy(item => (item.match.Row, item.match.Side)))
+        {
+            var row = Rows[group.Key.Row];
+            var highlights = group
+                .Select(item =>
+                {
+                    var (start, length) = row.ShownRange(group.Key.Side, item.match.Start, item.match.Length);
+                    return new Controls.TextHighlight(start, length, item.index == CurrentMatch);
+                })
+                .ToList();
+            row.SetHighlights(group.Key.Side, highlights);
+            _highlightedRows.Add(group.Key.Row);
+        }
+    }
+
+    private void ClearHighlights()
+    {
+        foreach (var index in _highlightedRows.Where(index => index < Rows.Count))
+        {
+            Rows[index].SetHighlights(DiffSide.Left, []);
+            Rows[index].SetHighlights(DiffSide.Right, []);
+        }
+
+        _highlightedRows.Clear();
+    }
+
+    // ---- The hovered hunk: its header shows Stage / Discard (like Fork) ----
+
+    private int? _hoveredHunk;
+
+    /// <summary>The pointer moved over a row of hunk <paramref name="hunk"/> (null: off the diff).</summary>
+    public void HoverHunk(int? hunk)
+    {
+        if (hunk == _hoveredHunk)
+        {
+            return;
+        }
+
+        _hoveredHunk = hunk;
+        foreach (var row in Rows.Where(row => row.IsHunkHeader))
+        {
+            row.IsHunkHovered = row.HunkIndex == hunk;
+        }
+    }
+
     // ---- Text selection: drag across one side like a read-only editor, then copy ----
 
     private DiffSide _textSide = DiffSide.Right;
@@ -625,6 +777,12 @@ public sealed partial class DiffViewModel : ObservableObject
         Rows = rows;
         _textAnchor = null;
         _highlighted = null;
+        _highlightedRows.Clear();
+        _hoveredHunk = null;
+        if (IsSearchOpen)
+        {
+            Search(keepPosition: true); // the same search on the new rows (a refresh, or another file)
+        }
         _selection.Clear();
         _anchor = null;
         NotifySelectionChanged();

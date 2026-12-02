@@ -49,6 +49,82 @@ public sealed partial class DiffView : UserControl
             _drag = Drag.None;
         }, RoutingStrategies.Tunnel);
         DiffList.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+
+        // The hunk under the pointer shows its Stage / Discard buttons.
+        DiffList.AddHandler(PointerMovedEvent, (_, e) => ViewModel?.HoverHunk(RowAt(e.Source)?.HunkIndex), RoutingStrategies.Bubble, handledEventsToo: true);
+        DiffList.PointerExited += (_, _) => ViewModel?.HoverHunk(null);
+
+        // Search: keys in the box, focus when it opens, and scrolling to the current match.
+        SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.F && e.KeyModifiers == Services.Hotkeys.Command && ViewModel is { } viewModel)
+            {
+                viewModel.OpenSearch();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F3 && ViewModel is { IsSearchOpen: true } searching)
+            {
+                (e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? searching.PreviousMatchCommand : searching.NextMatchCommand).Execute(null);
+                e.Handled = true;
+            }
+        }, RoutingStrategies.Tunnel);
+        DataContextChanged += (_, _) =>
+        {
+            if (ViewModel is { } viewModel)
+            {
+                viewModel.MatchShown -= ScrollToMatch;
+                viewModel.MatchShown += ScrollToMatch;
+                viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+                viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            }
+        };
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(DiffViewModel.IsSearchOpen) && ViewModel is { IsSearchOpen: true })
+        {
+            FocusSearch();
+        }
+    }
+
+    /// <summary>Puts the cursor in the search box with its text selected (Ctrl+F again just selects it).</summary>
+    public void FocusSearch() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+    }, Avalonia.Threading.DispatcherPriority.Input);
+
+    private void ScrollToMatch(DiffRowViewModel row) => DiffList.ScrollIntoView(row);
+
+    // In the search box: Enter / ↓ next, Shift+Enter / ↑ previous, Esc closes (back to the diff).
+    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+            case Key.Up:
+                viewModel.PreviousMatchCommand.Execute(null);
+                break;
+            case Key.Enter:
+            case Key.Down:
+                viewModel.NextMatchCommand.Execute(null);
+                break;
+            case Key.Escape:
+                viewModel.CloseSearchCommand.Execute(null);
+                DiffList.Focus();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
     }
 
     private DiffViewModel? ViewModel => DataContext as DiffViewModel;

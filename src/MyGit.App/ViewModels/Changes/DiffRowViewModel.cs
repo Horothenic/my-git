@@ -127,6 +127,47 @@ public sealed partial class DiffRowViewModel : ObservableObject
         (RightSelectionStart, RightSelectionEnd) = side == DiffSide.Right ? (start, end) : (0, 0);
     }
 
+    // ---- Search matches (Ctrl+F) and the hovered hunk ----
+
+    /// <summary>Search matches on the old side, in shown-text positions; the current one has IsCurrent.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<Controls.TextHighlight> LeftHighlights { get; set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<Controls.TextHighlight> RightHighlights { get; set; } = [];
+
+    /// <summary>The pointer is over this hunk (its header shows Stage / Discard).</summary>
+    [ObservableProperty]
+    public partial bool IsHunkHovered { get; set; }
+
+    /// <summary>The whole line, for searching (not the cut one shown).</summary>
+    public string? FullLine(DiffSide side) => side == DiffSide.Left ? _leftFull : _rightFull;
+
+    /// <summary>Where a match at <paramref name="start"/> in the whole line shows: past the cut, it marks the "… more" note.</summary>
+    public (int Start, int Length) ShownRange(DiffSide side, int start, int length)
+    {
+        var shown = ShownText(side).Length;
+        var full = FullLine(side)?.Length ?? 0;
+        if (full <= MaxShownCharacters || start + length <= MaxShownCharacters)
+        {
+            return (start, length);
+        }
+
+        return start >= MaxShownCharacters ? (MaxShownCharacters, shown - MaxShownCharacters) : (start, MaxShownCharacters - start);
+    }
+
+    public void SetHighlights(DiffSide side, IReadOnlyList<Controls.TextHighlight> highlights)
+    {
+        if (side == DiffSide.Left)
+        {
+            LeftHighlights = highlights;
+        }
+        else
+        {
+            RightHighlights = highlights;
+        }
+    }
+
     public void ClearTextSelection()
     {
         LeftSelectionStart = LeftSelectionEnd = 0;
