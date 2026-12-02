@@ -37,21 +37,23 @@ public sealed partial class MainWindowViewModel
     /// <summary>My Git's own updates (set by the app at startup).</summary>
     public UpdatesViewModel? Updates { get; private set; }
 
-    /// <summary>The bottom bar's "My Git 1.2 is ready · Restart to update" (not during a stopped rebase).</summary>
-    public bool IsUpdateShown => Updates?.IsReady == true && !Operation.IsActive;
-
     public void UseUpdates(UpdatesViewModel updates)
     {
         Updates = updates;
         updates.NoticeRaised += Sync.ShowNotice;
         updates.MessageRaised += ShowMessage;
+
+        // A downloaded update: a toast that stays until you restart (or it's applied next time My Git starts).
         updates.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(UpdatesViewModel.IsReady))
+            if (e.PropertyName == nameof(UpdatesViewModel.IsReady) && updates.IsReady)
             {
-                OnPropertyChanged(nameof(IsUpdateShown));
-                OnPropertyChanged(nameof(IsStatusBarVisible));
-                OnPropertyChanged(nameof(IsSuccessBar));
+                Notifications.Show(
+                    ToastKind.Success,
+                    updates.ReadyText,
+                    "Restart to use it now, or keep working: it's put in place the next time My Git starts.",
+                    [new ToastAction("Restart now", () => updates.RestartToUpdateCommand.Execute(null))],
+                    sticky: true);
             }
         };
         OnPropertyChanged(nameof(Updates));

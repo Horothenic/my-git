@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 using Avalonia.Threading;
 using MyGit.App.Services;
 using MyGit.App.ViewModels;
@@ -52,6 +53,34 @@ public sealed partial class MainWindow : Window
             }
         }, RoutingStrategies.Bubble);
         BranchPickerOverlay.AddHandler(KeyDownEvent, OnBranchPickerKeyDown, RoutingStrategies.Tunnel);
+
+        // The bell's list: a click outside closes it.
+        BellOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == BellOverlay)
+            {
+                ViewModel?.Notifications.CloseHistoryCommand.Execute(null);
+            }
+        };
+
+        // A green toast waits while the pointer is on it.
+        ToastList.AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            var hovered = (e.Source as Control)?.FindAncestorOfType<Border>(includeSelf: true) is { } border
+                ? border.GetSelfAndLogicalAncestors().OfType<Control>().Select(control => control.DataContext).OfType<ToastViewModel>().FirstOrDefault()
+                : null;
+            foreach (var toast in ViewModel?.Notifications.Shown ?? [])
+            {
+                toast.IsHovered = ReferenceEquals(toast, hovered);
+            }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        ToastList.PointerExited += (_, _) =>
+        {
+            foreach (var toast in ViewModel?.Notifications.Shown ?? [])
+            {
+                toast.IsHovered = false;
+            }
+        };
 
         // The branch picker: half the window wide, at least 560 px (but never wider than the window).
         BranchPickerOverlay.SizeChanged += (_, e) =>

@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MyGit.App.ViewModels.PullRequests"
         xmlns:gh="using:MyGit.GitHub.PullRequests"
+        xmlns:controls="using:MyGit.App.Controls"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.CreatePullRequestWindow"
         x:DataType="vm:CreatePullRequestViewModel"
@@ -38,7 +39,7 @@
       </Button>
 
       <!-- The finder: opens under "Into" -->
-      <Border Classes="base-finder" IsVisible="{Binding IsBaseFinderOpen}">
+      <Border Classes="base-finder" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsBaseFinderOpen}">
         <DockPanel>
           <TextBox x:Name="BaseSearchBox" DockPanel.Dock="Top" Text="{Binding BaseQuery}" PlaceholderText="Search branches on GitHub" />
           <TextBlock DockPanel.Dock="Top" Classes="caption" Margin="4,8,0,2" Text="Suggested" IsVisible="{Binding IsShowingSuggestions}" />
@@ -99,7 +100,7 @@
                        PlaceholderText="Add people or teams" />
             </WrapPanel>
           </Border>
-          <Border Classes="base-finder" IsVisible="{Binding IsListShown}">
+          <Border Classes="base-finder" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsListShown}">
             <DockPanel>
               <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="4,2,0,0" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <ListBox x:Name="ReviewerList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Focusable="False"

@@ -374,6 +374,104 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
+  <!-- Dropdowns and right-click menus fade in as they open (like the in-window popups) -->
+  <Style Selector="FlyoutPresenter, MenuFlyoutPresenter, ContextMenu">
+    <Setter Property="RenderTransformOrigin" Value="50%,0%" />
+    <Style.Animations>
+      <Animation Duration="0:0:0.14" Easing="CubicEaseOut" FillMode="Forward">
+        <KeyFrame Cue="0%">
+          <Setter Property="Opacity" Value="0" />
+          <Setter Property="RenderTransform" Value="scale(0.97)" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Opacity" Value="1" />
+          <Setter Property="RenderTransform" Value="scale(1)" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Toasts (top right) -->
+  <Style Selector="Border.toast">
+    <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="BoxShadow" Value="0 6 18 0 #59000000" />
+  </Style>
+  <Style Selector="Border.toast-accent">
+    <Setter Property="Width" Value="3" />
+  </Style>
+  <Style Selector="Border.toast.success Border.toast-accent">
+    <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="Border.toast.warning Border.toast-accent">
+    <Setter Property="Background" Value="{DynamicResource WarningTextBrush}" />
+  </Style>
+  <Style Selector="Border.toast.error Border.toast-accent">
+    <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.toast-body">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="mi|MaterialIcon.toast-icon">
+    <Setter Property="Width" Value="18" />
+    <Setter Property="Height" Value="18" />
+  </Style>
+  <Style Selector="Border.toast.success mi|MaterialIcon.toast-icon">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="Border.toast.warning mi|MaterialIcon.toast-icon">
+    <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+  </Style>
+  <Style Selector="Border.toast.error mi|MaterialIcon.toast-icon">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="TextBlock.toast-title">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.toast-count">
+    <Setter Property="Background" Value="{DynamicResource ToolbarHoverBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="6,0" />
+  </Style>
+  <Style Selector="Border.toast-count TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="Border.toast-details">
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="MaxHeight" Value="180" />
+  </Style>
+  <Style Selector="Button.toast-action">
+    <Setter Property="Margin" Value="0,2,14,0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Button.toast-close">
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="mi|MaterialIcon.history-icon">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="Height" Value="14" />
+  </Style>
+  <Style Selector="mi|MaterialIcon.history-icon.success">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="mi|MaterialIcon.history-icon.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+  </Style>
+  <Style Selector="mi|MaterialIcon.history-icon.error">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+
   <!-- Splitters: a quiet line you can still grab -->
   <Style Selector="GridSplitter.thin">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />

@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="using:MyGit.App.Controls"
         xmlns:vm="using:MyGit.App.ViewModels"
         xmlns:views="using:MyGit.App.Views"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
@@ -24,6 +25,17 @@
 
         <!-- Right side: theme + account -->
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
+          <!-- This session's messages; the number counts unread warnings and errors -->
+          <Button Classes="toolbar-icon" BorderThickness="0" Command="{Binding Notifications.ToggleHistoryCommand}"
+                  AutomationProperties.Name="Notifications" ToolTip.Tip="Notifications">
+            <Panel>
+              <mi:MaterialIcon Kind="BellOutline" Width="18" Height="18" />
+              <Border Classes="badge" IsVisible="{Binding Notifications.HasUnread}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Margin="0,-6,-8,0">
+                <TextBlock Text="{Binding Notifications.UnreadCount}" />
+              </Border>
+            </Panel>
+          </Button>
           <Button Classes="toolbar-icon" BorderThickness="0"
                   Command="{Binding ToggleThemeCommand}" AutomationProperties.Name="Switch theme"
                   ToolTip.Tip="Switch dark / light theme">
@@ -360,9 +372,8 @@
       </DockPanel>
     </Border>
 
-    <!-- ===== Status bar (bottom, one line): a stopped rebase / merge / cherry-pick / revert, warnings,
-         and short green notes ("Pushed 3 commits"), which hide by themselves. Green only when it's just a note. ===== -->
-    <Border DockPanel.Dock="Bottom" Classes="status-bar" Classes.success="{Binding IsSuccessBar}" IsVisible="{Binding IsStatusBarVisible}">
+    <!-- ===== Status bar (bottom): only while a rebase, merge, cherry-pick or revert is stopped. Messages are toasts. ===== -->
+    <Border DockPanel.Dock="Bottom" Classes="status-bar" IsVisible="{Binding IsStatusBarVisible}">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" IsVisible="{Binding Operation.IsActive}" Margin="12,0,0,0">
           <Button Classes="status-button" Content="Abort" Command="{Binding Operation.AbortCommand}"
@@ -373,36 +384,12 @@
                   ToolTip.ShowOnDisabled="True" ToolTip.Tip="Available once every conflict is resolved" />
         </StackPanel>
 
-        <!-- A downloaded update: restart now, or it's applied on the next start -->
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding IsUpdateShown}" Margin="12,0,0,0">
-          <mi:MaterialIcon Kind="Update" Width="14" Height="14" Foreground="{DynamicResource SuccessBrush}" />
-          <TextBlock Text="{Binding Updates.ReadyText, FallbackValue=''}" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
-          <Button Classes="accent status-button" Content="Restart to update" Command="{Binding Updates.RestartToUpdateCommand, FallbackValue={x:Null}}"
-                  ToolTip.Tip="Closes My Git, puts the new version in place and opens it again. Or keep working: it's applied next time you start My Git." />
-        </StackPanel>
-
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding Operation.IsActive}">
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <mi:MaterialIcon Kind="SourceBranchSync" Width="14" Height="14" Foreground="{DynamicResource WarningTextBrush}" />
           <TextBlock Text="{Binding Operation.Title}" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" VerticalAlignment="Center" />
-          <TextBlock Text="{Binding Operation.Details}" Foreground="{DynamicResource WarningTextBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Operation.Details}" Foreground="{DynamicResource WarningTextBrush}" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis" />
         </StackPanel>
-
-        <!-- A short success note (when there's no warning) -->
-        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding IsNoticeShown}" Margin="16,0,0,0">
-          <mi:MaterialIcon Kind="CheckCircleOutline" Width="14" Height="14" Foreground="{DynamicResource SuccessBrush}" />
-          <TextBlock Text="{Binding Sync.Notice}" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-
-        <!-- The latest message, after the operation (or alone), with × to dismiss -->
-        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" VerticalAlignment="Center" IsVisible="{Binding HasMessage}" Margin="16,0,0,0">
-          <mi:MaterialIcon Grid.Column="0" Kind="AlertOutline" Width="14" Height="14" Foreground="{DynamicResource WarningTextBrush}" />
-          <TextBlock Grid.Column="1" Text="{Binding MessageLine}" Foreground="{DynamicResource WarningTextBrush}" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />
-          <Button Grid.Column="2" Padding="3" Background="Transparent" VerticalAlignment="Center" HorizontalAlignment="Left"
-                  Command="{Binding DismissMessageCommand}" ToolTip.Tip="Dismiss">
-            <mi:MaterialIcon Kind="Close" Width="12" Height="12" Foreground="{DynamicResource WarningTextBrush}" />
-          </Button>
-        </Grid>
       </DockPanel>
     </Border>
 
@@ -478,7 +465,7 @@
 
     <!-- ===== Branch picker (the Branch button, Ctrl+B): one wide column, so long names show in full ===== -->
     <!-- Half the window wide (at least 560 px), centered, full height: sized in code-behind -->
-    <Border x:Name="BranchPickerOverlay" Background="#73000000" IsVisible="{Binding Branches.IsPickerOpen}">
+    <Border x:Name="BranchPickerOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Branches.IsPickerOpen}">
       <Border x:Name="BranchPickerPanel" Classes="palette" Margin="0,36" HorizontalAlignment="Center" Width="560">
         <DockPanel Margin="14">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,8">
@@ -593,7 +580,7 @@
     </Border>
 
     <!-- ===== Command palette (Ctrl+Shift+P) ===== -->
-    <Border x:Name="PaletteOverlay" Background="#73000000" IsVisible="{Binding Palette.IsOpen}">
+    <Border x:Name="PaletteOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Palette.IsOpen}">
       <Border Classes="palette" Width="560" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,70,0,0">
         <DockPanel>
           <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Margin="10" PlaceholderText="Type a command, branch or repository…"
@@ -617,8 +604,107 @@
       </Border>
     </Border>
 
+    <!-- ===== Toasts (top right): every message and note. Green ones go by themselves, the rest stay until closed. ===== -->
+    <StackPanel x:Name="ToastStack" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,92,14,0" Width="360" Spacing="8">
+      <ItemsControl x:Name="ToastList" ItemsSource="{Binding Notifications.Shown}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ToastViewModel">
+            <Border Classes="toast" Classes.success="{Binding IsSuccess}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}"
+                    controls:PopupFade.IsOpen="{Binding IsShown}">
+              <DockPanel>
+              <!-- The color of what it is (green, yellow, red), down the left edge -->
+              <Border DockPanel.Dock="Left" Classes="toast-accent" />
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="12,10">
+                <Panel Grid.Column="0" VerticalAlignment="Top" Margin="0,1,0,0">
+                  <mi:MaterialIcon Classes="toast-icon" Kind="CheckCircleOutline" IsVisible="{Binding IsSuccess}" />
+                  <mi:MaterialIcon Classes="toast-icon" Kind="AlertOutline" IsVisible="{Binding IsWarning}" />
+                  <mi:MaterialIcon Classes="toast-icon" Kind="CloseCircleOutline" IsVisible="{Binding IsError}" />
+                </Panel>
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="toast-title" Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="250" />
+                    <Border Classes="toast-count" IsVisible="{Binding HasCount}" VerticalAlignment="Top">
+                      <TextBlock Text="{Binding CountText}" />
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Classes="toast-body" Text="{Binding Body}" TextWrapping="Wrap" IsVisible="{Binding HasBody}" />
+                  <Border Classes="toast-details" IsVisible="{Binding IsDetailsShown}">
+                    <SelectableTextBlock Text="{Binding Details}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11" />
+                  </Border>
+                  <WrapPanel IsVisible="{Binding HasActions}">
+                    <ItemsControl ItemsSource="{Binding Actions}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ToastAction">
+                          <Button Classes="link toast-action" Content="{Binding Label}"
+                                  Command="{Binding $parent[ItemsControl;1].((vm:ToastViewModel)DataContext).RunCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="link toast-action" Content="{Binding DetailsButtonText}" Command="{Binding ToggleDetailsCommand}" IsVisible="{Binding HasDetails}" />
+                    <Button Classes="link toast-action" Content="Copy" Command="{Binding CopyCommand}" IsVisible="{Binding HasDetails}" />
+                  </WrapPanel>
+                </StackPanel>
+                <Button Grid.Column="2" Classes="toast-close" VerticalAlignment="Top" Command="{Binding CloseCommand}" ToolTip.Tip="Close">
+                  <mi:MaterialIcon Kind="Close" Width="13" Height="13" />
+                </Button>
+              </Grid>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button Classes="link" HorizontalAlignment="Right" Content="{Binding Notifications.MoreText}" IsVisible="{Binding Notifications.HasMore}"
+              Command="{Binding Notifications.ToggleHistoryCommand}" ToolTip.Tip="See them all" />
+    </StackPanel>
+
+    <!-- ===== The bell's list: this session's messages ===== -->
+    <Border x:Name="BellOverlay" Background="Transparent" IsVisible="False" controls:PopupFade.IsOpen="{Binding Notifications.IsHistoryOpen}">
+      <Border Classes="palette" Width="400" MaxHeight="520" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,14,0">
+        <DockPanel Margin="12">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Classes="link" Content="Clear" Command="{Binding Notifications.ClearHistoryCommand}"
+                    IsVisible="{Binding Notifications.HasHistory}" />
+            <TextBlock Text="Notifications" FontWeight="SemiBold" VerticalAlignment="Center" />
+          </DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="caption" Text="Nothing yet. Messages from this session show up here."
+                     IsVisible="{Binding !Notifications.HasHistory}" Margin="0,4" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Notifications.History}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ToastViewModel">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,5">
+                    <Panel Grid.Column="0" VerticalAlignment="Top" Margin="0,1,0,0">
+                      <mi:MaterialIcon Classes="history-icon success" Kind="CheckCircleOutline" IsVisible="{Binding IsSuccess}" />
+                      <mi:MaterialIcon Classes="history-icon warning" Kind="AlertOutline" IsVisible="{Binding IsWarning}" />
+                      <mi:MaterialIcon Classes="history-icon error" Kind="CloseCircleOutline" IsVisible="{Binding IsError}" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
+                      <SelectableTextBlock Classes="caption" Text="{Binding Details}" TextWrapping="Wrap" IsVisible="{Binding HasDetails}"
+                                           FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TimeText}" VerticalAlignment="Top" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Border>
+
     <!-- ===== While a rebase runs: nothing else can start (no cancel: stopping git midway would leave it half done) ===== -->
-    <Border x:Name="BusyOverlay" Background="#8C000000" IsVisible="{Binding IsBlocked}" Cursor="Wait">
+    <Border x:Name="BusyOverlay" Background="#8C000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsBlocked}" Cursor="Wait">
       <Border Classes="palette" Width="420" Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="12">
           <TextBlock Text="{Binding BlockedTitle}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />

@@ -450,6 +450,7 @@ public sealed partial class BranchesViewModel : ObservableObject
         }
 
         ClosePicker();
+        await Task.Delay(Controls.PopupFade.Duration);
 
         await RunAsync(async () =>
         {
