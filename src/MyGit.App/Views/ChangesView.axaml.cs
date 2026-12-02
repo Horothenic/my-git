@@ -36,9 +36,9 @@ public sealed partial class ChangesView : UserControl
         StagedTree.DoubleTapped += (_, e) => OnTreeDoubleTapped(e, staged: true);
 
         // Unstaged menu
-        UnstagedStageItem.Click += (_, _) => Run(vm => vm.StageAsync(Selection(UnstagedTree)));
-        UnstagedDiscardItem.Click += (_, _) => Run(vm => vm.DiscardAsync(Selection(UnstagedTree)));
-        UnstagedHideItem.Click += (_, _) => Run(vm => vm.ToggleHiddenAsync(Selection(UnstagedTree)));
+        UnstagedStageItem.Click += (_, _) => RunAndSelectNext(UnstagedTree, staged: false, vm => vm.StageAsync(Selection(UnstagedTree)));
+        UnstagedDiscardItem.Click += (_, _) => RunAndSelectNext(UnstagedTree, staged: false, vm => vm.DiscardAsync(Selection(UnstagedTree)));
+        UnstagedHideItem.Click += (_, _) => RunAndSelectNext(UnstagedTree, staged: false, vm => vm.ToggleHiddenAsync(Selection(UnstagedTree)));
         UnstagedOpenItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => vm.OpenInEditor(node));
         UnstagedExplorerItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => vm.ShowInExplorer(node));
         UnstagedCopyItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => _ = vm.CopyPathAsync(node));
@@ -46,12 +46,12 @@ public sealed partial class ChangesView : UserControl
             UnstagedHideItem.Header = ViewModel?.IsShowingHidden == true ? "Unhide" : "Hide";
 
         // Staged menu
-        StagedUnstageItem.Click += (_, _) => Run(vm => vm.UnstageAsync(Selection(StagedTree)));
+        StagedUnstageItem.Click += (_, _) => RunAndSelectNext(StagedTree, staged: true, vm => vm.UnstageAsync(Selection(StagedTree)));
         StagedOpenItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => vm.OpenInEditor(node));
         StagedExplorerItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => vm.ShowInExplorer(node));
         StagedCopyItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => _ = vm.CopyPathAsync(node));
 
-        UnstagedStashItem.Click += (_, _) => Run(vm => vm.StashAsync(Selection(UnstagedTree)));
+        UnstagedStashItem.Click += (_, _) => RunAndSelectNext(UnstagedTree, staged: false, vm => vm.StashAsync(Selection(UnstagedTree)));
 
         // The resolver's ↑/↓ (and each choice) scroll to the conflict they land on.
         DataContextChanged += (_, _) =>
@@ -208,15 +208,15 @@ public sealed partial class ChangesView : UserControl
         switch (e.Key)
         {
             case Key.Enter:
-                Run(vm => vm.ToggleStageAsync(Selection(tree), staged));
+                RunAndSelectNext(tree, staged, vm => vm.ToggleStageAsync(Selection(tree), staged));
                 e.Handled = true;
                 break;
             case Key.Delete when !staged:
-                Run(vm => vm.DiscardAsync(Selection(tree)));
+                RunAndSelectNext(tree, staged, vm => vm.DiscardAsync(Selection(tree)));
                 e.Handled = true;
                 break;
             case Key.H when !staged:
-                Run(vm => vm.ToggleHiddenAsync(Selection(tree)));
+                RunAndSelectNext(tree, staged, vm => vm.ToggleHiddenAsync(Selection(tree)));
                 e.Handled = true;
                 break;
         }
@@ -227,7 +227,7 @@ public sealed partial class ChangesView : UserControl
         // Double-click on a file or folder row moves it; double-clicking the expander arrow doesn't.
         if (e.Source is Control { DataContext: FileTreeNodeViewModel node })
         {
-            Run(vm => vm.ToggleStageAsync([node], staged));
+            RunAndSelectNext(staged ? StagedTree : UnstagedTree, staged, vm => vm.ToggleStageAsync([node], staged));
         }
     }
 
@@ -247,6 +247,60 @@ public sealed partial class ChangesView : UserControl
         {
             viewModel.CommitCommand.Execute(null);
             e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Runs an action that takes the selected files out of their list (stage, unstage, hide, discard, stash), then
+    /// selects the file that came after them (or before, at the end of the list), so Enter / H / Del can go on with
+    /// the next one. When the files are still there afterwards (a cancelled discard), the selection stays.
+    /// </summary>
+    private void RunAndSelectNext(TreeView tree, bool staged, Func<ChangesViewModel, Task> action)
+    {
+        if (ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var list = staged ? viewModel.Staged : viewModel.Unstaged;
+        var order = list.Files.Select(file => file.Path).ToList();
+        var picked = Selection(tree).SelectMany(node => node.Files()).Select(file => file.Path).ToHashSet(StringComparer.Ordinal);
+        string? next = null;
+        if (picked.Count > 0)
+        {
+            var first = order.FindIndex(picked.Contains);
+            var last = order.FindLastIndex(picked.Contains);
+            next = order.Skip(last + 1).FirstOrDefault(path => !picked.Contains(path))
+                   ?? order.Take(Math.Max(first, 0)).LastOrDefault(path => !picked.Contains(path));
+        }
+
+        _ = RunThenSelectAsync();
+
+        async Task RunThenSelectAsync()
+        {
+            await action(viewModel);
+            if (next is null || list.Files.Any(file => picked.Contains(file.Path)) || list.FindFile(next) is not { } node)
+            {
+                return;
+            }
+
+            tree.SelectedItems.Clear();
+            tree.SelectedItem = node;
+            tree.ScrollIntoView(node);
+
+            // Focus the row itself (not just the list), so the next Enter / H / Del acts on it right away.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                var row = tree.GetVisualDescendants().OfType<TreeViewItem>().FirstOrDefault(item => ReferenceEquals(item.DataContext, node));
+                if (row is not null)
+                {
+                    row.Focus();
+                }
+                else
+                {
+                    tree.Focus();
+                }
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
         }
     }
 
