@@ -646,7 +646,7 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ToastAction">
                           <Button Classes="link toast-action" Content="{Binding Label}"
-                                  Command="{Binding $parent[ItemsControl;1].((vm:ToastViewModel)DataContext).RunCommand}" CommandParameter="{Binding}" />
+                                  Command="{Binding $parent[ItemsControl].((vm:ToastViewModel)DataContext).RunCommand}" CommandParameter="{Binding}" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>

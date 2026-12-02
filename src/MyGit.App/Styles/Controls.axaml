@@ -430,6 +430,11 @@
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
   </Style>
 
+  <!-- A branch that can't be picked (it already has the commit, or it's open in another folder) -->
+  <Style Selector="TextBlock.unpickable">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+
   <!-- Toasts (top right) -->
   <Style Selector="Border.toast">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />

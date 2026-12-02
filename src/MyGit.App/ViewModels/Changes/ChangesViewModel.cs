@@ -161,7 +161,12 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     public string TheirsExplanation => $"{UseTheirsText} keeps the version from {TheirsLabel}.";
 
     // git's "ours" and "theirs" swap meaning in a rebase: name them by what they are.
-    public string OursLabel => Operation.Kind == Core.Operations.OperationKind.Rebase ? $"{Operation.Onto ?? "the target branch"} (rebasing onto)" : "yours (current branch)";
+    public string OursLabel => Operation.Kind switch
+    {
+        Core.Operations.OperationKind.Rebase => $"{Operation.Onto ?? "the target branch"} (rebasing onto)",
+        Core.Operations.OperationKind.CherryPick when Operation.Branch is { } branch => $"{branch} (picking onto)",
+        _ => "yours (current branch)",
+    };
 
     public string TheirsLabel => Operation.Kind switch
     {
