@@ -54,6 +54,7 @@
         </DockPanel>
       </Border>
 
+      <Panel>
       <ListBox x:Name="DiffList" Classes="diff" ItemsSource="{Binding Rows}" Focusable="True">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:DiffRowViewModel">
@@ -61,7 +62,8 @@
               <!-- "@@ line 12 @@" between hunks, with its buttons -->
               <Border Classes="hunk-header" IsVisible="{Binding IsHunkHeader}">
                 <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6"
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Classes="hunk-actions"
+                              Classes.hovered="{Binding IsHunkHovered}" IsHitTestVisible="{Binding IsHunkHovered}"
                               IsVisible="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).CanEditLines}">
                     <Button Classes="header-button" Content="Discard hunk"
                             Command="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).DiscardHunkCommand}"
@@ -88,7 +90,8 @@
                   <Grid ColumnDefinitions="48,*">
                     <TextBlock Grid.Column="0" Classes="line-number" Text="{Binding LeftNumber}" />
                     <controls:DiffCodeText Grid.Column="1" Classes="code" Tag="Left" Text="{Binding LeftText}"
-                                           SelectionStart="{Binding LeftSelectionStart}" SelectionEnd="{Binding LeftSelectionEnd}" />
+                                           SelectionStart="{Binding LeftSelectionStart}" SelectionEnd="{Binding LeftSelectionEnd}"
+                                           Highlights="{Binding LeftHighlights}" />
                   </Grid>
                 </Border>
                 <Border Grid.Column="1" Background="{DynamicResource BorderBrush}" />
@@ -98,7 +101,8 @@
                   <Grid ColumnDefinitions="48,*">
                     <TextBlock Grid.Column="0" Classes="line-number" Text="{Binding RightNumber}" />
                     <controls:DiffCodeText Grid.Column="1" Classes="code" Tag="Right" Text="{Binding RightText}"
-                                           SelectionStart="{Binding RightSelectionStart}" SelectionEnd="{Binding RightSelectionEnd}" />
+                                           SelectionStart="{Binding RightSelectionStart}" SelectionEnd="{Binding RightSelectionEnd}"
+                                           Highlights="{Binding RightHighlights}" />
                   </Grid>
                 </Border>
               </Grid>
@@ -106,5 +110,29 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+
+      <!-- Ctrl+F: find in this diff (both sides). Enter / Shift+Enter (or ↓ ↑, F3) move between matches, Esc closes. -->
+      <Border x:Name="SearchBar" Classes="diff-search" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,18,0"
+              IsVisible="False" controls:PopupFade.IsOpen="{Binding IsSearchOpen}">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <mi:MaterialIcon Kind="Magnify" Width="15" Height="15" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" />
+          <TextBox x:Name="SearchBox" Classes="diff-search-box" Width="200" Text="{Binding SearchQuery}" PlaceholderText="Find in this diff"
+                   Classes.none="{Binding HasNoMatches}" />
+          <TextBlock Classes="caption" VerticalAlignment="Center" MinWidth="58" Text="{Binding SearchSummary}" />
+          <ToggleButton Classes="diff-search-button" IsChecked="{Binding MatchCase}" ToolTip.Tip="Match case">
+            <TextBlock Text="Aa" FontSize="12" />
+          </ToggleButton>
+          <Button Classes="diff-search-button" Command="{Binding PreviousMatchCommand}" ToolTip.Tip="Previous match (Shift+Enter)">
+            <mi:MaterialIcon Kind="ChevronUp" Width="15" Height="15" />
+          </Button>
+          <Button Classes="diff-search-button" Command="{Binding NextMatchCommand}" ToolTip.Tip="Next match (Enter)">
+            <mi:MaterialIcon Kind="ChevronDown" Width="15" Height="15" />
+          </Button>
+          <Button Classes="diff-search-button" Command="{Binding CloseSearchCommand}" ToolTip.Tip="Close (Esc)">
+            <mi:MaterialIcon Kind="Close" Width="14" Height="14" />
+          </Button>
+        </StackPanel>
+      </Border>
+      </Panel>
     </DockPanel>
   </Panel></UserControl>

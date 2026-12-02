@@ -322,6 +322,8 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Cursor" Value="Ibeam" />
     <Setter Property="SelectionBrush" Value="{DynamicResource TextSelectionBrush}" />
+    <Setter Property="MatchBrush" Value="{DynamicResource SearchMatchBrush}" />
+    <Setter Property="CurrentMatchBrush" Value="{DynamicResource SearchCurrentMatchBrush}" />
   </Style>
 
   <!-- Create pull request: the "Into" field and its finder -->
@@ -389,6 +391,45 @@
         </KeyFrame>
       </Animation>
     </Style.Animations>
+  </Style>
+
+  <!-- Hunk buttons show on the hunk under the pointer (like Fork), fading in -->
+  <Style Selector="StackPanel.hunk-actions">
+    <Setter Property="Opacity" Value="0" />
+    <Setter Property="Transitions">
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+      </Transitions>
+    </Setter>
+  </Style>
+  <Style Selector="StackPanel.hunk-actions.hovered">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- Find in the diff (Ctrl+F) -->
+  <Style Selector="Border.diff-search">
+    <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="BoxShadow" Value="0 4 14 0 #59000000" />
+  </Style>
+  <Style Selector="TextBox.diff-search-box">
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="6,3" />
+  </Style>
+  <Style Selector="TextBox.diff-search-box.none">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.diff-search-button, ToggleButton.diff-search-button">
+    <Setter Property="Padding" Value="5,3" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="ToggleButton.diff-search-button:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
   </Style>
 
   <!-- Toasts (top right) -->

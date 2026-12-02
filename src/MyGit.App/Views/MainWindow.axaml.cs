@@ -166,6 +166,13 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (e.Key == Key.F && viewModel.HasRepository && viewModel.SelectedTabIndex is 0 or 1)
+        {
+            e.Handled = true;
+            (viewModel.SelectedTabIndex == 0 ? viewModel.Changes.Diff : viewModel.History.Diff).OpenSearch();
+            return;
+        }
+
         if (e.Key == Key.B && viewModel.HasRepository)
         {
             e.Handled = true;

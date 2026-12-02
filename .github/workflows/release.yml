@@ -75,5 +75,25 @@ jobs:
       - name: Pack
         run: vpk pack --packId MyGit --packVersion ${{ env.VERSION }} --packDir publish --mainExe MyGit --packTitle "My Git" --packAuthors Horothenic --bundleId com.horothenic.mygit --icon branding/my-git.icns --signAppIdentity "-"
 
+      # Adds the Mac files to the release the Windows job published. Not "vpk upload --merge": that looks the release up
+      # in GitHub's release list, which can lag a minute behind, and then makes a second (draft) release instead (v1.1.7).
+      # Looking it up by tag is up to date; wait until that finds it, then upload exactly this version's files.
       - name: Add to the GitHub Release
-        run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --merge --releaseName "My Git ${{ env.VERSION }}" --tag ${{ github.ref_name }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in $(seq 1 30); do
+            if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -qx false; then
+              break
+            fi
+            echo "Waiting for the published release $GITHUB_REF_NAME ($attempt)..."
+            sleep 10
+          done
+
+          files=(Releases/MyGit-osx-Portable.zip Releases/MyGit-osx-Setup.pkg "Releases/MyGit-$VERSION-osx-full.nupkg" Releases/releases.osx.json)
+          # The small update is only made when the previous Mac release could be downloaded.
+          if [ -f "Releases/MyGit-$VERSION-osx-delta.nupkg" ]; then
+            files+=("Releases/MyGit-$VERSION-osx-delta.nupkg")
+          fi
+
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber
