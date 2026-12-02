@@ -97,6 +97,17 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public string? RepositoryPath { get; private set; }
 
+    /// <summary>The file lists' width, kept between sessions (the view clamps it to what fits).</summary>
+    public double? FileListWidth
+    {
+        get => _settings.Settings.ChangesFileListWidth;
+        set
+        {
+            _settings.Settings.ChangesFileListWidth = value;
+            _settings.Save();
+        }
+    }
+
     public FileTree Unstaged { get; } = new();
 
     public FileTree Staged { get; } = new();

@@ -29,6 +29,9 @@ public sealed class AppSettings
     /// <summary>Whether "stash my changes and bring them back" starts ticked before a rebase.</summary>
     public bool AutoStashByDefault { get; set; } = true;
 
+    /// <summary>The width of the Changes tab's file lists (Unstaged / Staged), as last dragged; null is the default.</summary>
+    public double? ChangesFileListWidth { get; set; }
+
     /// <summary>Whether "Assign to me" starts ticked when creating a pull request (the last choice).</summary>
     public bool AssignPullRequestsToMe { get; set; } = true;
 
