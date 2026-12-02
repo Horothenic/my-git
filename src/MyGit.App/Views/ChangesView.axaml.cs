@@ -58,6 +58,7 @@ public sealed partial class ChangesView : UserControl
         {
             if (ViewModel is { } viewModel)
             {
+                RestoreFileListWidth(viewModel);
                 viewModel.Resolver.ScrollRequested -= ScrollToConflict;
                 viewModel.Resolver.ScrollRequested += ScrollToConflict;
                 viewModel.Resolver.SaveRefused -= ShakeSaveButton;
@@ -87,6 +88,42 @@ public sealed partial class ChangesView : UserControl
     }
 
     private ChangesViewModel? ViewModel => DataContext as ChangesViewModel;
+
+    // The file lists' width: as dragged last time (kept within the minimums), and saved when a drag ends.
+    private void RestoreFileListWidth(ChangesViewModel viewModel)
+    {
+        var files = ColumnsGrid.ColumnDefinitions[0];
+        if (viewModel.FileListWidth is { } saved && saved > 0)
+        {
+            files.Width = new GridLength(Math.Max(files.MinWidth, saved));
+        }
+
+        ColumnSplitter.DragCompleted -= SaveFileListWidth;
+        ColumnSplitter.DragCompleted += SaveFileListWidth;
+        ColumnsGrid.SizeChanged -= KeepDiffVisible;
+        ColumnsGrid.SizeChanged += KeepDiffVisible;
+    }
+
+    // A width saved on a bigger window must still leave the diff its minimum (the saved width stays for next time).
+    private void KeepDiffVisible(object? sender, SizeChangedEventArgs e)
+    {
+        var files = ColumnsGrid.ColumnDefinitions[0];
+        var room = e.NewSize.Width - ColumnsGrid.ColumnDefinitions[1].Width.Value - ColumnsGrid.ColumnDefinitions[2].MinWidth;
+        var wanted = ViewModel?.FileListWidth ?? files.Width.Value;
+        var fits = Math.Max(files.MinWidth, Math.Min(wanted, room));
+        if (Math.Abs(fits - files.Width.Value) > 0.5)
+        {
+            files.Width = new GridLength(fits);
+        }
+    }
+
+    private void SaveFileListWidth(object? sender, Avalonia.Input.VectorEventArgs e)
+    {
+        if (ViewModel is { } viewModel)
+        {
+            viewModel.FileListWidth = Math.Round(ColumnsGrid.ColumnDefinitions[0].ActualWidth);
+        }
+    }
 
     private void ScrollToConflict(ConflictBlockViewModel block) =>
         ResolverSegments.ContainerFromItem(block)?.BringIntoView();

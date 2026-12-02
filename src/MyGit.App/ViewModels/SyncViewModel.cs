@@ -21,11 +21,9 @@ public enum SyncOperation
 /// </summary>
 public sealed partial class SyncViewModel : ObservableObject
 {
-    private static readonly TimeSpan NoticeDuration = TimeSpan.FromSeconds(6);
 
     private readonly SyncService _sync;
     private readonly IDialogService _dialogs;
-    private CancellationTokenSource? _noticeTimer;
     private string? _repositoryPath;
 
     public SyncViewModel(SyncService sync, IDialogService dialogs)
@@ -115,13 +113,6 @@ public sealed partial class SyncViewModel : ObservableObject
             : CommitsToPush == 0
                 ? $"Nothing to push to {Tracking.Upstream}. Right-click to force push."
                 : $"Push {Plural(CommitsToPush)} to {Tracking.Upstream}. Right-click to force push.";
-
-    /// <summary>Short green note after an action, e.g. "Pulled 3 commits from origin/main".</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotice))]
-    public partial string? Notice { get; set; }
-
-    public bool HasNotice => Notice is not null;
 
     /// <summary>Re-reads the counts from local refs (no network). Call on open, focus and branch change.</summary>
     public async Task RefreshAsync(string? repositoryPath)
@@ -275,7 +266,6 @@ public sealed partial class SyncViewModel : ObservableObject
         }
 
         Running = operation;
-        Notice = null;
 
         try
         {
@@ -305,29 +295,11 @@ public sealed partial class SyncViewModel : ObservableObject
         }
     }
 
-    /// <summary>Shows a short green note under the toolbar (also used by Undo).</summary>
-    public void ShowNotice(string text)
-    {
-        _noticeTimer?.Cancel();
-        _noticeTimer = new CancellationTokenSource();
-        var token = _noticeTimer.Token;
+    /// <summary>Raised with a short green note (a toast), e.g. "Pulled 3 commits from origin/main".</summary>
+    public event Action<string>? NoticeRaised;
 
-        Notice = text;
-        _ = HideNoticeLaterAsync(token);
-    }
-
-    private async Task HideNoticeLaterAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(NoticeDuration, token);
-            Notice = null;
-        }
-        catch (OperationCanceledException)
-        {
-            // A newer notice replaced this one.
-        }
-    }
+    /// <summary>Shows a short green note (also used by Undo, Branches, Stacks...: it goes to the toasts).</summary>
+    public void ShowNotice(string text) => NoticeRaised?.Invoke(text);
 
     private static string Describe(Exception exception)
     {

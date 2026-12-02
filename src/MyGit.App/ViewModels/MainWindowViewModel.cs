@@ -54,6 +54,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Operation = operation;
         PullRequests = pullRequests;
         PullRequests.EnsurePushed = Sync.EnsurePushedAsync;
+        Notifications = new NotificationsViewModel(text => CopyText?.Invoke(text) ?? Task.CompletedTask);
+        Sync.NoticeRaised += ShowNotice;
         PullRequests.PullRequestsChanged += Branches.ApplyPullRequests;
         PullRequests.NoticeRaised += Sync.ShowNotice;
         PullRequests.MessageRaised += ShowMessage;
@@ -64,7 +66,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Stacks.Pushed += () => PullRequests.RefreshAsync(CurrentRepository?.Path, PullRequests.Branch, askGitHub: true);
         Branches.StackOnTopRequested += () => Stacks.StackOnTopAsync();
         Operation.Ended += Stacks.OnOperationEnded;
-        Operation.Ended += _ => Message = null; // "stopped on a conflict…" no longer applies
+        // "Stopped on a conflict…" no longer applies once it's over.
+        Operation.Ended += _ => Notifications.CloseWhere(toast => toast.Title.Contains("conflict", StringComparison.OrdinalIgnoreCase));
         Sync.RemoteUpdated += () => PullRequests.RefreshAsync(CurrentRepository?.Path, Changes.BranchName.Length > 0 ? Changes.BranchName : null, askGitHub: true);
         Operation.MessageRaised += ShowMessage;
         Operation.NoticeRaised += Sync.ShowNotice;
@@ -75,7 +78,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (e.PropertyName == nameof(Operation.IsActive))
             {
                 OnPropertyChanged(nameof(IsStatusBarVisible));
-                OnPropertyChanged(nameof(IsSuccessBar));
             }
 
             // A rebase (from anywhere: Stacks, History, a branch) stopped on conflicts: show where to resolve them.
@@ -89,15 +91,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (e.PropertyName == nameof(Operation.IsActive) && !Operation.IsActive)
             {
                 _conflictsShown = false;
-            }
-        };
-        Sync.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(Sync.HasNotice))
-            {
-                OnPropertyChanged(nameof(IsStatusBarVisible));
-                OnPropertyChanged(nameof(IsNoticeShown));
-                OnPropertyChanged(nameof(IsSuccessBar));
             }
         };
         Branches.RebaseRequested += (onto, label) => Operation.StartRebaseAsync(BranchName, onto, label);
@@ -165,24 +158,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The Stacks tab.</summary>
     public Stacks.StacksViewModel Stacks { get; }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(IsStatusBarVisible), nameof(IsNoticeShown), nameof(IsSuccessBar), nameof(MessageLine))]
-    public partial string? Message { get; set; }
+    /// <summary>Every message and note in the app: toasts in the top right, and the bell's list.</summary>
+    public NotificationsViewModel Notifications { get; }
 
-    /// <summary>The message's first line for the one-line bar ("…" when there's more; the rest is in its tooltip).</summary>
-    public string MessageLine => Message is not { } message ? string.Empty
-        : message.Trim().Split('\n') is { Length: > 1 } lines ? lines[0].TrimEnd() + " …" : message.Trim();
+    /// <summary>For a toast's Copy button (set by the app: the clipboard needs the window).</summary>
+    public Func<string, Task>? CopyText { get; set; }
 
-    public bool HasMessage => Message is not null;
-
-    /// <summary>The bottom bar shows while a rebase (or merge, ...) is stopped, a warning is up, or a short note.</summary>
-    public bool IsStatusBarVisible => HasMessage || Operation.IsActive || Sync.HasNotice || IsUpdateShown;
-
-    /// <summary>A green note shows when there's no warning to show instead.</summary>
-    public bool IsNoticeShown => Sync.HasNotice && !HasMessage;
-
-    /// <summary>The bar is green when all it shows is a note.</summary>
-    public bool IsSuccessBar => (IsNoticeShown || IsUpdateShown) && !HasMessage && !Operation.IsActive;
+    /// <summary>The bottom bar only shows a stopped rebase, merge, cherry-pick or revert (messages are toasts).</summary>
+    public bool IsStatusBarVisible => Operation.IsActive;
 
     /// <summary>0 Changes, 1 History, 2 Stacks.</summary>
     [ObservableProperty]
@@ -262,9 +245,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void DismissMessage() => Message = null;
-
-    [RelayCommand]
     private void ToggleTheme() => _themeService.Toggle();
 
     /// <summary>Raised so the view can close the repository dropdown before a dialog opens.</summary>
@@ -287,7 +267,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         CurrentRepository = item;
         RepositoryPicker.MarkCurrent(item);
-        Message = null;
+        Notifications.CloseWhere(_ => true); // the last repository's messages don't apply here (the bell keeps them)
 
         _settingsStore.Settings.LastRepositoryPath = item.Path;
         _settingsStore.Save();
@@ -313,5 +293,51 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _settingsStore.Save();
     }
 
-    private void ShowMessage(string message) => Message = message;
+    // A warning or error: the first line says what happened; git's own output (the other lines) goes behind "Show details".
+    private void ShowMessage(string message)
+    {
+        var lines = message.Trim().Split('\n', 2);
+        var details = lines.Length > 1 && lines[1].Trim().Length > 0 ? lines[1].Trim() : null;
+        Notifications.Show(details is null ? ToastKind.Warning : ToastKind.Error, lines[0].Trim(), details, ActionsFor(message));
+    }
+
+    private void ShowNotice(string text) => Notifications.Show(ToastKind.Success, text, actions: ActionsFor(text));
+
+    // The next step a message points at, as a button in its toast.
+    private List<ToastAction> ActionsFor(string message)
+    {
+        var actions = new List<ToastAction>();
+        bool Says(string text) => message.Contains(text, StringComparison.OrdinalIgnoreCase);
+
+        if (Says("Sign in again") || Says("Sign in to GitHub") || Says("asked for a login"))
+        {
+            actions.Add(new ToastAction("Sign in", () => Account.SignInCommand.Execute(null)));
+        }
+
+        if (Says("Created pull request #") || Says("the pull request button shows it"))
+        {
+            actions.Add(new ToastAction("Open on GitHub", () => PullRequests.OpenCommand.Execute(null)));
+        }
+
+        if (Says("haven't fetched") || Says("fetch first"))
+        {
+            actions.Add(new ToastAction("Fetch", () => Sync.FetchCommand.Execute(null)));
+        }
+
+        if (Says("in the stash") || Says("stayed in the stash"))
+        {
+            actions.Add(new ToastAction("Show stashes", () => SelectedTabIndex = 0));
+        }
+
+        if (Says("Resolve the files under Conflicts"))
+        {
+            actions.Add(new ToastAction("Show conflicts", () =>
+            {
+                SelectedTabIndex = 0;
+                Changes.SelectedConflict ??= Changes.ConflictFiles.FirstOrDefault();
+            }));
+        }
+
+        return actions;
+    }
 }

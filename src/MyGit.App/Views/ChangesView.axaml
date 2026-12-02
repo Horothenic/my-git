@@ -34,7 +34,13 @@
     </TreeDataTemplate>
   </UserControl.Resources>
 
-  <Grid ColumnDefinitions="320,4,*">
+  <!-- Both sides keep a minimum width; the file lists' width is remembered between sessions (code-behind) -->
+  <Grid x:Name="ColumnsGrid">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="320" MinWidth="220" />
+      <ColumnDefinition Width="4" />
+      <ColumnDefinition Width="*" MinWidth="420" />
+    </Grid.ColumnDefinitions>
 
     <!-- ===== Left: Unstaged and Staged trees ===== -->
     <!-- The splitter (row 3) sits between the two file lists, so dragging it resizes only them:
@@ -203,7 +209,7 @@
       </StackPanel>
     </Grid>
 
-    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" />
+    <GridSplitter x:Name="ColumnSplitter" Grid.Column="1" ResizeDirection="Columns" Classes="thin" />
 
     <!-- ===== Right: diff and commit box ===== -->
     <Grid Grid.Column="2" RowDefinitions="Auto,*,4,Auto">

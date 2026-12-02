@@ -106,6 +106,7 @@ public sealed class App : Application
 
             main = viewModel;
             viewModel.UseShell(shell);
+            viewModel.CopyText = shell.CopyTextAsync;
             viewModel.UseUpdates(new UpdatesViewModel(accounts));
             viewModel.Operation.AutoStashByDefault = () => settingsStore.Settings.AutoStashByDefault;
 
