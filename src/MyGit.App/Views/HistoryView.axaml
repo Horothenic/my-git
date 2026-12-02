@@ -21,6 +21,7 @@
             <MenuItem x:Name="BranchFromTagItem" Header="Create branch from tag…" />
             <Separator />
             <MenuItem x:Name="CherryPickItem" Header="Cherry-pick onto this branch" />
+            <MenuItem x:Name="CherryPickOntoItem" Header="Cherry-pick onto another branch…" />
             <MenuItem x:Name="RevertItem" Header="Revert this commit" />
             <MenuItem x:Name="ResetItem" Header="Reset this branch to here…" />
             <MenuItem x:Name="RebaseItem" Header="Rebase this branch onto here…" />

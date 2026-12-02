@@ -56,6 +56,12 @@ public sealed partial class HistoryViewModel : ObservableObject
     public Task RebaseInteractivelyFromAsync(CommitRowViewModel commit) =>
         InteractiveRebaseRequested?.Invoke(commit.Sha, $"{commit.ShortSha} “{commit.Subject}”") ?? Task.CompletedTask;
 
+    /// <summary>Raised to cherry-pick a commit onto another local branch: (commit id, its subject).</summary>
+    public event Func<string, string, Task>? CherryPickOntoRequested;
+
+    public Task CherryPickOntoAsync(CommitRowViewModel commit) =>
+        CherryPickOntoRequested?.Invoke(commit.Sha, commit.Subject) ?? Task.CompletedTask;
+
     /// <summary>Raised after a branch or tag was created or HEAD moved, so the window refreshes.</summary>
     public event Func<Task>? RepositoryChanged;
 

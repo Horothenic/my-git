@@ -376,18 +376,16 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
-  <!-- Dropdowns and right-click menus fade in as they open (like the in-window popups) -->
+  <!-- Dropdowns and right-click menus fade in as they open. Opacity only: a style animation can't animate
+       RenderTransform (no animator for it), and trying crashed every menu (v1.1.7 and v1.1.8). -->
   <Style Selector="FlyoutPresenter, MenuFlyoutPresenter, ContextMenu">
-    <Setter Property="RenderTransformOrigin" Value="50%,0%" />
     <Style.Animations>
-      <Animation Duration="0:0:0.14" Easing="CubicEaseOut" FillMode="Forward">
+      <Animation Duration="0:0:0.12" Easing="CubicEaseOut" FillMode="Forward">
         <KeyFrame Cue="0%">
           <Setter Property="Opacity" Value="0" />
-          <Setter Property="RenderTransform" Value="scale(0.97)" />
         </KeyFrame>
         <KeyFrame Cue="100%">
           <Setter Property="Opacity" Value="1" />
-          <Setter Property="RenderTransform" Value="scale(1)" />
         </KeyFrame>
       </Animation>
     </Style.Animations>
@@ -430,6 +428,11 @@
   </Style>
   <Style Selector="ToggleButton.diff-search-button:checked /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+  </Style>
+
+  <!-- A branch that can't be picked (it already has the commit, or it's open in another folder) -->
+  <Style Selector="TextBlock.unpickable">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>
 
   <!-- Toasts (top right) -->

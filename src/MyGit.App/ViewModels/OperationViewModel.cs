@@ -76,7 +76,8 @@ public sealed partial class OperationViewModel : ObservableObject
     public bool CanContinue => IsActive && ConflictCount == 0 && !IsBusy;
 
     public string Title => Side is { } side
-        ? IsSideWaiting ? $"The rebase of {side.Branch} is done, but not applied yet" : $"Rebasing {side.Branch} onto {State.Onto ?? "another branch"}"
+        ? side.IsCherryPick ? $"Cherry-picking onto {side.Branch}"
+        : IsSideWaiting ? $"The rebase of {side.Branch} is done, but not applied yet" : $"Rebasing {side.Branch} onto {State.Onto ?? "another branch"}"
         : State.Kind switch
     {
         OperationKind.Rebase => $"Rebasing {State.Branch ?? "your branch"} onto {State.Onto ?? "another branch"}",
@@ -263,6 +264,63 @@ public sealed partial class OperationViewModel : ObservableObject
         await RunAsync(async () => Report(await _rebase.RebaseInteractiveAsync(repository, upstream, plan, window.AutoStash), branch));
     }
 
+    /// <summary>Raised after a commit was cherry-picked onto another branch: (branch, commit subject). The window offers "Switch to it".</summary>
+    public event Action<string, string>? CherryPickedOnto;
+
+    /// <summary>
+    /// "Cherry-pick onto another branch…": pick one of your local branches, then copy the commit onto it in the side
+    /// folder (you stay where you are, files untouched). A conflict stops there, like a rebase running aside.
+    /// </summary>
+    public async Task StartCherryPickOntoAsync(string commit, string subject, IReadOnlyList<MyGit.Core.Branches.LocalBranch> branches)
+    {
+        if (_repositoryPath is not { } repository || IsActive)
+        {
+            return;
+        }
+
+        var containing = await _side.GetBranchesContainingAsync(repository, commit);
+        var elsewhere = await _side.GetBranchesInOtherFoldersAsync(repository);
+        var choices = branches
+            .Where(branch => !branch.IsCurrent)
+            .Select(branch => containing.Contains(branch.Name) ? new BranchChoice(branch.Name, "already has this commit", false)
+                : elsewhere.Contains(branch.Name) ? new BranchChoice(branch.Name, "open in another folder", false)
+                : new BranchChoice(branch.Name, string.Join(" · ", new[] { branch.LastCommit, branch.LastCommitWhen }.Where(part => part.Length > 0)), true))
+            .OrderBy(choice => !choice.CanPick)
+            .ToList();
+
+        if (choices.Count == 0)
+        {
+            MessageRaised?.Invoke("You have no other local branch to cherry-pick onto. Check out a branch first (Ctrl+B).");
+            return;
+        }
+
+        var picker = new PickBranchViewModel(
+            $"Cherry-pick “{subject}”",
+            "Onto one of your branches. You stay where you are and your files aren't touched.",
+            "Cherry-pick",
+            choices);
+        if (await _dialogs.PickBranchAsync(picker) is not { } target)
+        {
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            switch (await _side.CherryPickAsync(repository, commit, target))
+            {
+                case SideCherryPickOutcome.Done:
+                    CherryPickedOnto?.Invoke(target, subject);
+                    break;
+                case SideCherryPickOutcome.AlreadyThere:
+                    NoticeRaised?.Invoke($"{target} already has those changes: nothing to cherry-pick");
+                    break;
+                case SideCherryPickOutcome.Conflict:
+                    MessageRaised?.Invoke($"The cherry-pick onto {target} stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
+                    break;
+            }
+        });
+    }
+
     private void ReportSide(SideRebaseOutcome outcome, string branch)
     {
         switch (outcome)
@@ -390,7 +448,15 @@ public sealed partial class OperationViewModel : ObservableObject
                 }
 
                 Ended?.Invoke(false);
-                NoticeRaised?.Invoke($"Rebased {side.Branch}");
+                if (side.IsCherryPick)
+                {
+                    CherryPickedOnto?.Invoke(side.Branch, State.CurrentCommit ?? "the commit");
+                }
+                else
+                {
+                    NoticeRaised?.Invoke($"Rebased {side.Branch}");
+                }
+
                 return;
             }
 

@@ -118,6 +118,9 @@ public sealed partial class BranchesViewModel : ObservableObject
     private readonly HistoryService _history;
     private readonly IDialogService _dialogs;
     private BranchList _all = new([], []);
+
+    /// <summary>Your local branches, as last loaded (for pickers elsewhere, e.g. "Cherry-pick onto another branch").</summary>
+    public IReadOnlyList<LocalBranch> LocalBranches => _all.Local;
     private string? _repositoryPath;
 
     public BranchesViewModel(BranchService branches, HistoryService history, IDialogService dialogs)

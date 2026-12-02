@@ -105,6 +105,27 @@ public sealed class App : Application
             accounts.AccountChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => _ = viewModel.PullRequests.OnAccountChangedAsync());
 
             main = viewModel;
+
+            // A bug in a click or a menu shouldn't close My Git (and lose what you were doing): it's written to
+            // crash.log next to the settings and shown as a red toast with the details, and the app keeps going.
+            Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                try
+                {
+                    File.AppendAllText(MyGit.Core.Platform.AppPaths.DataFile("crash.log"), $"{DateTime.Now:O}{Environment.NewLine}{e.Exception}{Environment.NewLine}{Environment.NewLine}");
+                }
+                catch (IOException)
+                {
+                    // Can't write the log: still show it.
+                }
+
+                viewModel.Notifications.Show(
+                    ToastKind.Error,
+                    "Something went wrong in My Git. It's still running; the details are in crash.log.",
+                    e.Exception.ToString());
+                e.Handled = true;
+            };
+
             viewModel.UseShell(shell);
             viewModel.CopyText = shell.CopyTextAsync;
             viewModel.UseUpdates(new UpdatesViewModel(accounts));

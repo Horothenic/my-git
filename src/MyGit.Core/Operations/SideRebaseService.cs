@@ -7,7 +7,26 @@ namespace MyGit.Core.Operations;
 /// <param name="Branch">The branch being rebased, e.g. "feature/inventory".</param>
 /// <param name="OriginalTip">Where the branch was when the rebase started (it's only moved if it's still there).</param>
 /// <param name="SidePath">The side folder (a sparse git worktree inside .git).</param>
-public sealed record SideRebase(string Branch, string OriginalTip, string SidePath);
+/// <param name="Kind">"rebase" (an interactive rebase of the current branch) or "cherry-pick" (a commit onto another branch).</param>
+public sealed record SideRebase(string Branch, string OriginalTip, string SidePath, string Kind = SideRebase.RebaseKind)
+{
+    public const string RebaseKind = "rebase";
+    public const string CherryPickKind = "cherry-pick";
+
+    public bool IsCherryPick => Kind == CherryPickKind;
+}
+
+public enum SideCherryPickOutcome
+{
+    /// <summary>The commit is on the branch now.</summary>
+    Done,
+
+    /// <summary>Stopped on a conflict in the side folder: resolve there, then continue.</summary>
+    Conflict,
+
+    /// <summary>The branch already has those changes (picked before): nothing was added.</summary>
+    AlreadyThere,
+}
 
 public enum SideRebaseOutcome
 {
@@ -114,6 +133,77 @@ public sealed class SideRebaseService
     }
 
     /// <summary>
+    /// Copies <paramref name="commit"/> onto <paramref name="branch"/> (a local branch that isn't checked out) without
+    /// touching the project folder: the branch is checked out in a side folder with no files written (only conflicting
+    /// ones), and the new commit moves it. Throws when the branch is open in another folder (a worktree).
+    /// </summary>
+    public async Task<SideCherryPickOutcome> CherryPickAsync(string repositoryPath, string commit, string branch, CancellationToken cancellationToken = default)
+    {
+        await CleanUpAsync(repositoryPath, cancellationToken);
+
+        var tip = (await _git.RunCheckedAsync(repositoryPath, ["rev-parse", $"refs/heads/{branch}"], cancellationToken: cancellationToken)).StandardOutput.Trim();
+        var side = Path.Combine(await GitDirAsync(repositoryPath, cancellationToken), "mygit-side");
+
+        GitResult result;
+        try
+        {
+            // The branch itself is checked out there, so the cherry-pick's commit moves it; nothing to apply afterwards.
+            await _git.RunCheckedAsync(repositoryPath, ["worktree", "add", "--quiet", "--no-checkout", side, branch], cancellationToken: cancellationToken);
+            await _git.RunCheckedAsync(side, ["sparse-checkout", "set", "--no-cone", "/.mygit-side-nothing"], NoLfs, cancellationToken);
+            await _git.RunCheckedAsync(side, ["read-tree", "-m", "-u", "HEAD"], NoLfs, cancellationToken);
+
+            var state = new SideRebase(branch, tip, side, SideRebase.CherryPickKind);
+            await File.WriteAllTextAsync(await StatePathAsync(repositoryPath, cancellationToken), JsonSerializer.Serialize(state), cancellationToken);
+
+            var environment = new Dictionary<string, string>(NoLfs) { ["GIT_EDITOR"] = "true" };
+            result = await _git.RunAsync(side, ["cherry-pick", commit], environment, cancellationToken);
+        }
+        catch
+        {
+            await CleanUpAsync(repositoryPath, CancellationToken.None);
+            throw;
+        }
+
+        if (result.Succeeded)
+        {
+            await CleanUpAsync(repositoryPath, cancellationToken);
+            return SideCherryPickOutcome.Done;
+        }
+
+        var output = result.StandardOutput + result.StandardError;
+        if (output.Contains("now empty", StringComparison.OrdinalIgnoreCase) || output.Contains("nothing to commit", StringComparison.OrdinalIgnoreCase))
+        {
+            await CleanUpAsync(repositoryPath, cancellationToken);
+            return SideCherryPickOutcome.AlreadyThere;
+        }
+
+        if (IsInProgress(side))
+        {
+            return SideCherryPickOutcome.Conflict;
+        }
+
+        await CleanUpAsync(repositoryPath, cancellationToken);
+        throw new GitCommandException(["cherry-pick", commit], result);
+    }
+
+    /// <summary>Your local branches that already contain <paramref name="commit"/> (it can't be picked onto them).</summary>
+    public async Task<IReadOnlySet<string>> GetBranchesContainingAsync(string repositoryPath, string commit, CancellationToken cancellationToken = default)
+    {
+        var result = await _git.RunAsync(repositoryPath, ["branch", "--format=%(refname:lstrip=2)", "--contains", commit], cancellationToken: cancellationToken);
+        return result.OutputLines.Where(line => line.Length > 0).ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>Branches checked out in another folder (worktrees): they can't be opened in the side folder.</summary>
+    public async Task<IReadOnlySet<string>> GetBranchesInOtherFoldersAsync(string repositoryPath, CancellationToken cancellationToken = default)
+    {
+        var result = await _git.RunAsync(repositoryPath, ["worktree", "list", "--porcelain"], cancellationToken: cancellationToken);
+        return result.OutputLines
+            .Where(line => line.StartsWith("branch refs/heads/", StringComparison.Ordinal))
+            .Select(line => line["branch refs/heads/".Length..])
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>
     /// After the side rebase is complete: moves the branch to the new commits (if it's still where it was) and updates
     /// only the files that changed in the project folder, keeping uncommitted changes. Cleans up the side folder.
     /// </summary>
@@ -124,9 +214,16 @@ public sealed class SideRebaseService
             return SideRebaseOutcome.Done;
         }
 
-        if (IsRebaseInProgress(state.SidePath))
+        if (IsInProgress(state.SidePath))
         {
             return SideRebaseOutcome.Conflict;
+        }
+
+        // A cherry-pick moved the branch itself (it was checked out in the side folder): only clean up.
+        if (state.IsCherryPick)
+        {
+            await CleanUpAsync(repositoryPath, cancellationToken);
+            return SideRebaseOutcome.Done;
         }
 
         var newTip = (await _git.RunCheckedAsync(state.SidePath, ["rev-parse", "HEAD"], cancellationToken: cancellationToken)).StandardOutput.Trim();
@@ -180,14 +277,15 @@ public sealed class SideRebaseService
         }
     }
 
-    private static bool IsRebaseInProgress(string sidePath)
+    private static bool IsInProgress(string sidePath)
     {
         // A worktree's own git dir: <side>/.git is a file pointing at .git/worktrees/<name>.
         var pointer = Path.Combine(sidePath, ".git");
         var gitDir = File.Exists(pointer) && File.ReadAllText(pointer).Trim() is var text && text.StartsWith("gitdir:", StringComparison.Ordinal)
             ? text["gitdir:".Length..].Trim()
             : pointer;
-        return Directory.Exists(Path.Combine(gitDir, "rebase-merge")) || Directory.Exists(Path.Combine(gitDir, "rebase-apply"));
+        return Directory.Exists(Path.Combine(gitDir, "rebase-merge")) || Directory.Exists(Path.Combine(gitDir, "rebase-apply")) ||
+               File.Exists(Path.Combine(gitDir, "CHERRY_PICK_HEAD"));
     }
 
     private async Task<string> StatePathAsync(string repositoryPath, CancellationToken cancellationToken) =>

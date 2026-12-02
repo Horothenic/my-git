@@ -42,6 +42,7 @@ public sealed partial class HistoryView : UserControl
         BranchFromTagItem.Click += (_, _) => WithCommit((vm, commit) => vm.CreateBranchAsync(commit, fromTag: true));
         CreateTagItem.Click += (_, _) => WithCommit((vm, commit) => vm.CreateTagAsync(commit));
         CherryPickItem.Click += (_, _) => WithCommit((vm, commit) => vm.CherryPickAsync(commit));
+        CherryPickOntoItem.Click += (_, _) => WithCommit((vm, commit) => vm.CherryPickOntoAsync(commit));
         RevertItem.Click += (_, _) => WithCommit((vm, commit) => vm.RevertAsync(commit));
         ResetItem.Click += (_, _) => WithCommit((vm, commit) => vm.ResetAsync(commit));
         RebaseItem.Click += (_, _) => WithCommit((vm, commit) => vm.RebaseOntoAsync(commit));

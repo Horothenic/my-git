@@ -97,6 +97,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         History.RebaseRequested += (onto, label) => Operation.StartRebaseAsync(BranchName, onto, label);
         Branches.InteractiveRebaseRequested += onto => Operation.StartInteractiveRebaseAsync(BranchName, onto);
         History.InteractiveRebaseRequested += (commit, label) => Operation.StartInteractiveRebaseFromAsync(BranchName, commit, label);
+        History.CherryPickOntoRequested += (commit, subject) => Operation.StartCherryPickOntoAsync(commit, subject, Branches.LocalBranches);
+        Operation.CherryPickedOnto += (branch, subject) => Notifications.Show(
+            ToastKind.Success,
+            $"Cherry-picked “{subject}” onto {branch}",
+            actions: [new ToastAction("Switch to it", () => _ = Branches.SwitchToAsync(branch))]);
         Changes.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Changes.ConflictCount))
@@ -217,7 +222,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             await History.RefreshAsync(CurrentRepository.Path);
             await Undo.RefreshAsync(CurrentRepository.Path);
             await Operation.RefreshAsync(CurrentRepository.Path);
-            Changes.Operation = Operation.State;
+            // A cherry-pick running aside: "ours" is the branch it goes onto (the side folder has it checked out).
+            Changes.Operation = Operation.Side is { IsCherryPick: true } picking ? Operation.State with { Branch = picking.Branch } : Operation.State;
             Changes.ConflictsPath = Operation.Side?.SidePath; // a rebase running aside has its conflicts there
 
             // git detaches HEAD while it rebases; say what's really going on.
