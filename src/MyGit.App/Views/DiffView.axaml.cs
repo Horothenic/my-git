@@ -39,8 +39,14 @@ public sealed partial class DiffView : UserControl
         DiffList.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
         DiffList.AddHandler(PointerReleasedEvent, (_, e) =>
         {
+            // Only let go of the pointer if the text selection took it: a button in the list (Stage hunk) holds it
+            // while pressed, and taking it away before its release cancels the click.
+            if (_drag == Drag.Selecting && ReferenceEquals(e.Pointer.Captured, DiffList))
+            {
+                e.Pointer.Capture(null);
+            }
+
             _drag = Drag.None;
-            e.Pointer.Capture(null);
         }, RoutingStrategies.Tunnel);
         DiffList.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
     }
