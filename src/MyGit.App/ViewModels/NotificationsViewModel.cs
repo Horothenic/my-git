@@ -14,16 +14,33 @@ public enum ToastKind
 /// <summary>A button in a toast that does the next step, e.g. "Open on GitHub", "Sign in", "Fetch".</summary>
 public sealed record ToastAction(string Label, Action Run);
 
+/// <summary>A commit's toast, in parts: "Committed  5d2b739 · 2 files", the message, then the branch.</summary>
+/// <param name="Verb">"Committed" or "Amended".</param>
+/// <param name="Details">"5d2b739 · 2 files".</param>
+public sealed record CommitToast(string Verb, string Details, string Summary, string Branch)
+{
+    /// <summary>The whole thing as one sentence, for the bell's list.</summary>
+    public string Text => $"{Verb} “{Summary}” to {Branch} · {Details}";
+}
+
 /// <summary>One notification: a toast while it's showing, then a line in the bell's list.</summary>
 public sealed partial class ToastViewModel : ObservableObject
 {
     private readonly NotificationsViewModel _owner;
 
-    public ToastViewModel(NotificationsViewModel owner, ToastKind kind, string title, string? details, IReadOnlyList<ToastAction> actions, bool sticky)
+    public ToastViewModel(NotificationsViewModel owner, ToastKind kind, string title, string? details, IReadOnlyList<ToastAction> actions, bool sticky, CommitToast? commit = null)
     {
         _owner = owner;
+        Commit = commit;
         Kind = kind;
         (Title, Body) = Split(title);
+
+        // git's own words don't make a title: an error that doesn't say what failed shows as plain text.
+        if (kind == ToastKind.Error && !IsNamedFailure(title))
+        {
+            (Title, Body) = (string.Empty, title);
+        }
+        Text = title;
         Details = details;
         Actions = actions;
         IsSticky = sticky;
@@ -36,7 +53,16 @@ public sealed partial class ToastViewModel : ObservableObject
 
     public ToastKind Kind { get; }
 
+    /// <summary>Set for a commit's toast, which has its own layout.</summary>
+    public CommitToast? Commit { get; }
+
+    public bool IsCommit => Commit is not null;
+
+    public bool IsNotCommit => Commit is null;
+
     public string Title { get; }
+
+    public bool HasTitle => Title.Length > 0;
 
     /// <summary>The rest of a long message, under the title in normal weight (null when it's all one sentence).</summary>
     public string? Body { get; }
@@ -44,11 +70,26 @@ public sealed partial class ToastViewModel : ObservableObject
     public bool HasBody => Body is not null;
 
     /// <summary>The whole message (title and body), for the bell's list and Copy.</summary>
-    public string Text => Body is null ? Title : $"{Title} {Body}";
+    public string Text { get; }
 
     // "Switched to x. Your changes clash…" → title "Switched to x.", body "Your changes clash…". Short ones stay whole.
+    private static bool IsNamedFailure(string message)
+    {
+        var colon = message.IndexOf(": ", StringComparison.Ordinal);
+        return colon is > 0 and <= 40 && colon + 2 < message.Length
+            && (message.StartsWith("Couldn't ", StringComparison.Ordinal) || message.StartsWith("Can't ", StringComparison.Ordinal))
+            && !message[..colon].Contains(". ", StringComparison.Ordinal);
+    }
+
+    // "Couldn't push: <git's message>" → title "Couldn't push", body git's message: what failed leads, not git's wording.
     private static (string Title, string? Body) Split(string message)
     {
+        if (IsNamedFailure(message))
+        {
+            var colon = message.IndexOf(": ", StringComparison.Ordinal);
+            return (message[..colon], message[(colon + 2)..].Trim());
+        }
+
         const int ShortEnough = 60;
         var end = message.IndexOf(". ", StringComparison.Ordinal);
         return message.Length <= ShortEnough || end < 0 || end + 1 >= message.Length
@@ -180,7 +221,11 @@ public sealed partial class NotificationsViewModel : ObservableObject
 
     public bool HasHistory => History.Count > 0;
 
-    public ToastViewModel Show(ToastKind kind, string title, string? details = null, IReadOnlyList<ToastAction>? actions = null, bool sticky = false)
+    /// <summary>A commit's toast (green, with its own layout).</summary>
+    public ToastViewModel ShowCommit(CommitToast commit, IReadOnlyList<ToastAction> actions) =>
+        Show(ToastKind.Success, commit.Text, actions: actions, commit: commit);
+
+    public ToastViewModel Show(ToastKind kind, string title, string? details = null, IReadOnlyList<ToastAction>? actions = null, bool sticky = false, CommitToast? commit = null)
     {
         // The same message again: one toast with a count, brought back to the top.
         var same = _active.FirstOrDefault(toast => toast.Kind == kind && toast.Text == title && toast.Details == details);
@@ -195,7 +240,7 @@ public sealed partial class NotificationsViewModel : ObservableObject
             return same;
         }
 
-        var toast = new ToastViewModel(this, kind, title, details, actions ?? [], sticky);
+        var toast = new ToastViewModel(this, kind, title, details, actions ?? [], sticky, commit);
         _active.Insert(0, toast);
         History.Insert(0, toast);
         while (History.Count > MaxHistory)

@@ -257,7 +257,7 @@ public sealed partial class OperationViewModel : ObservableObject
         }
         catch (GitCommandException exception)
         {
-            MessageRaised?.Invoke(exception.Result.StandardError.Trim());
+            MessageRaised?.Invoke($"Couldn't start the rebase: {exception.Result.StandardError.Trim()}");
             return;
         }
 

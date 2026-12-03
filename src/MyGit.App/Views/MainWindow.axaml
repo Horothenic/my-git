@@ -543,27 +543,60 @@
           <DataTemplate x:DataType="vm:ToastViewModel">
             <Border Classes="toast" Classes.success="{Binding IsSuccess}" Classes.warning="{Binding IsWarning}" Classes.error="{Binding IsError}"
                     controls:PopupFade.IsOpen="{Binding IsShown}">
-              <DockPanel>
-              <!-- The color of what it is (green, yellow, red), down the left edge -->
-              <Border DockPanel.Dock="Left" Classes="toast-accent" />
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="12,10">
-                <Panel Grid.Column="0" VerticalAlignment="Top" Margin="0,1,0,0">
-                  <mi:MaterialIcon Classes="toast-icon" Kind="CheckCircleOutline" IsVisible="{Binding IsSuccess}" />
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Margin="14,12,10,12">
+                <!-- What it is (green, yellow, red): an icon on a round tint -->
+                <Panel Grid.Column="0" Classes="toast-badge" VerticalAlignment="Top">
+                  <Ellipse Classes="toast-badge" />
+                  <mi:MaterialIcon Classes="toast-icon" Kind="Check" IsVisible="{Binding IsSuccess}" />
                   <mi:MaterialIcon Classes="toast-icon" Kind="AlertOutline" IsVisible="{Binding IsWarning}" />
-                  <mi:MaterialIcon Classes="toast-icon" Kind="CloseCircleOutline" IsVisible="{Binding IsError}" />
+                  <mi:MaterialIcon Classes="toast-icon" Kind="Close" IsVisible="{Binding IsError}" />
                 </Panel>
-                <StackPanel Grid.Column="1" Spacing="4">
+
+                <!-- A commit: "Committed  5d2b739 · 2 files", the message, then the branch chip with Undo beside it -->
+                <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding IsCommit}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="toast-title" Text="{Binding Commit.Verb}" />
+                    <TextBlock Classes="toast-meta" Text="{Binding Commit.Details}" VerticalAlignment="Center" />
+                    <Border Classes="toast-count" IsVisible="{Binding HasCount}" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding CountText}" />
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Classes="toast-body" Text="{Binding Commit.Summary}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                  <DockPanel Margin="0,5,0,0">
+                    <ItemsControl DockPanel.Dock="Right" ItemsSource="{Binding Actions}" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ToastAction">
+                          <Button Classes="toast-action last" Content="{Binding Label}"
+                                  Command="{Binding $parent[ItemsControl].((vm:ToastViewModel)DataContext).RunCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Classes="toast-chip" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding Commit.Branch}">
+                      <DockPanel>
+                        <mi:MaterialIcon DockPanel.Dock="Left" Kind="SourceBranch" Width="12" Height="12" Margin="0,0,4,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Commit.Branch}" TextTrimming="CharacterEllipsis" />
+                      </DockPanel>
+                    </Border>
+                  </DockPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding IsNotCommit}" VerticalAlignment="Center">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Classes="toast-title" Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="350" />
+                    <TextBlock Classes="toast-title" Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="350" IsVisible="{Binding HasTitle}" />
                     <Border Classes="toast-count" IsVisible="{Binding HasCount}" VerticalAlignment="Top">
                       <TextBlock Text="{Binding CountText}" />
                     </Border>
                   </StackPanel>
-                  <TextBlock Classes="toast-body" Text="{Binding Body}" TextWrapping="Wrap" IsVisible="{Binding HasBody}" />
+                  <TextBlock Classes="toast-body" Classes.lead="{Binding !HasTitle}" Text="{Binding Body}" TextWrapping="Wrap" IsVisible="{Binding HasBody}" />
                   <Border Classes="toast-details" IsVisible="{Binding IsDetailsShown}">
                     <SelectableTextBlock Text="{Binding Details}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11" />
                   </Border>
-                  <WrapPanel IsVisible="{Binding HasActions}">
+                  <WrapPanel IsVisible="{Binding HasActions}" Margin="0,5,0,0">
                     <ItemsControl ItemsSource="{Binding Actions}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -572,20 +605,19 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ToastAction">
-                          <Button Classes="link toast-action" Content="{Binding Label}"
+                          <Button Classes="toast-action" Content="{Binding Label}"
                                   Command="{Binding $parent[ItemsControl].((vm:ToastViewModel)DataContext).RunCommand}" CommandParameter="{Binding}" />
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Classes="link toast-action" Content="{Binding DetailsButtonText}" Command="{Binding ToggleDetailsCommand}" IsVisible="{Binding HasDetails}" />
-                    <Button Classes="link toast-action" Content="Copy" Command="{Binding CopyCommand}" IsVisible="{Binding HasDetails}" />
+                    <Button Classes="toast-action" Content="{Binding DetailsButtonText}" Command="{Binding ToggleDetailsCommand}" IsVisible="{Binding HasDetails}" />
+                    <Button Classes="toast-action" Content="Copy" Command="{Binding CopyCommand}" IsVisible="{Binding HasDetails}" />
                   </WrapPanel>
                 </StackPanel>
                 <Button Grid.Column="2" Classes="toast-close" VerticalAlignment="Top" Command="{Binding CloseCommand}" ToolTip.Tip="Close">
                   <mi:MaterialIcon Kind="Close" Width="13" Height="13" />
                 </Button>
               </Grid>
-              </DockPanel>
             </Border>
           </DataTemplate>
         </ItemsControl.ItemTemplate>

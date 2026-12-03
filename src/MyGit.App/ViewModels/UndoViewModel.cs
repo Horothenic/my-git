@@ -109,7 +109,7 @@ public sealed partial class UndoViewModel : ObservableObject
         }
         catch (GitCommandException exception)
         {
-            MessageRaised?.Invoke(exception.Message);
+            MessageRaised?.Invoke($"Couldn't undo: {exception.Message}");
         }
 
         if (RepositoryChanged is { } handler)

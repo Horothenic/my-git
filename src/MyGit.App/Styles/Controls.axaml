@@ -463,29 +463,58 @@
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="CornerRadius" Value="10" />
     <Setter Property="ClipToBounds" Value="True" />
     <Setter Property="BoxShadow" Value="0 6 18 0 #59000000" />
   </Style>
-  <Style Selector="Border.toast-accent">
-    <Setter Property="Width" Value="3" />
+  <!-- The round tint behind the icon: the icon's own color, faint -->
+  <Style Selector="Panel.toast-badge">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
   </Style>
-  <Style Selector="Border.toast.success Border.toast-accent">
-    <Setter Property="Background" Value="{DynamicResource SuccessBrush}" />
+  <Style Selector="Ellipse.toast-badge">
+    <Setter Property="Opacity" Value="0.16" />
   </Style>
-  <Style Selector="Border.toast.warning Border.toast-accent">
-    <Setter Property="Background" Value="{DynamicResource WarningTextBrush}" />
+  <Style Selector="Border.toast.success Ellipse.toast-badge">
+    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
   </Style>
-  <Style Selector="Border.toast.error Border.toast-accent">
-    <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+  <Style Selector="Border.toast.warning Ellipse.toast-badge">
+    <Setter Property="Fill" Value="{DynamicResource WarningTextBrush}" />
+  </Style>
+  <Style Selector="Border.toast.error Ellipse.toast-badge">
+    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <!-- A commit's "5d2b739 · 2 files" and its branch chip -->
+  <Style Selector="TextBlock.toast-meta">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <Style Selector="Border.toast-chip">
+    <Setter Property="Background" Value="{DynamicResource ToolbarHoverBrush}" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Padding" Value="7,3" />
+  </Style>
+  <Style Selector="Border.toast-chip TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
   <Style Selector="TextBlock.toast-body">
     <Setter Property="FontSize" Value="12" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
+  <!-- With no title (an error that doesn't say what failed), the message leads -->
+  <Style Selector="TextBlock.toast-body.lead">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    <Setter Property="Margin" Value="0,5,0,0" />
+  </Style>
   <Style Selector="mi|MaterialIcon.toast-icon">
-    <Setter Property="Width" Value="18" />
-    <Setter Property="Height" Value="18" />
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.toast.success mi|MaterialIcon.toast-icon">
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
@@ -515,9 +544,19 @@
     <Setter Property="Padding" Value="8,6" />
     <Setter Property="MaxHeight" Value="180" />
   </Style>
+  <!-- Toast buttons (Undo, Fetch, Show details…): small outlined buttons -->
   <Style Selector="Button.toast-action">
-    <Setter Property="Margin" Value="0,2,14,0" />
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,2,6,0" />
+    <Setter Property="Padding" Value="10,3" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{DynamicResource ToolbarHoverBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="Button.toast-action.last">
+    <Setter Property="Margin" Value="0" />
   </Style>
   <Style Selector="Button.toast-close">
     <Setter Property="Padding" Value="3" />
