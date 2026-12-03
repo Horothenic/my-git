@@ -424,13 +424,19 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public bool HasLastCommit => LastCommit is not null;
 
+    /// <summary>Raised after a commit: (“Committed … to branch”, "5d2b739 · 2 files"). The window shows it as a toast with Undo.</summary>
+    public event Action<string, string>? CommitDone;
+
+    /// <summary>For the toast's Undo button.</summary>
+    public System.Windows.Input.ICommand UndoCommit => UndoLastCommitCommand;
+
     public string LastCommitTitle => LastCommit is null
         ? string.Empty
         : $"{(LastCommit.WasAmend ? "Amended" : "Committed")} “{LastCommit.Summary}” to {_lastCommitBranch}";
 
     public string LastCommitDetails => LastCommit is null
         ? string.Empty
-        : $"{LastCommit.ShortSha}  ·  {(LastCommit.FileCount == 1 ? "1 file" : $"{LastCommit.FileCount} files")}  ·  {LastCommit.CommittedAt:t}";
+        : $"{LastCommit.ShortSha} · {(LastCommit.FileCount == 1 ? "1 file" : $"{LastCommit.FileCount} files")}";
 
     /// <summary>Starts showing a repository (or nothing, for null).</summary>
     public async Task OpenAsync(string? repositoryPath)
@@ -869,6 +875,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             _lastCommitMessage = message;
             _lastCommitBranch = BranchName;
             LastCommit = commit;
+            CommitDone?.Invoke(LastCommitTitle, LastCommitDetails);
 
             // Clear the box. Reset the amend memory first so unticking Amend doesn't bring text back.
             _messageBeforeAmend = (string.Empty, string.Empty);

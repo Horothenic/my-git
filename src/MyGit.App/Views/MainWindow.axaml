@@ -605,7 +605,7 @@
     </Border>
 
     <!-- ===== Toasts (top right): every message and note. Green ones go by themselves, the rest stay until closed. ===== -->
-    <StackPanel x:Name="ToastStack" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,92,14,0" Width="360" Spacing="8">
+    <StackPanel x:Name="ToastStack" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,92,14,0" Width="460" Spacing="8">
       <ItemsControl x:Name="ToastList" ItemsSource="{Binding Notifications.Shown}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -627,7 +627,7 @@
                 </Panel>
                 <StackPanel Grid.Column="1" Spacing="4">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Classes="toast-title" Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="250" />
+                    <TextBlock Classes="toast-title" Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="350" />
                     <Border Classes="toast-count" IsVisible="{Binding HasCount}" VerticalAlignment="Top">
                       <TextBlock Text="{Binding CountText}" />
                     </Border>

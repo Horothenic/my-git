@@ -102,6 +102,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ToastKind.Success,
             $"Cherry-picked “{subject}” onto {branch}",
             actions: [new ToastAction("Switch to it", () => _ = Branches.SwitchToAsync(branch))]);
+        // A commit: its toast (green) has Undo, which takes it back (files to Staged, message to the box).
+        Changes.CommitDone += (title, details) => Notifications.Show(
+            ToastKind.Success,
+            title,
+            details,
+            [new ToastAction("Undo", () => Changes.UndoCommit.Execute(null))]);
         Changes.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Changes.ConflictCount))
