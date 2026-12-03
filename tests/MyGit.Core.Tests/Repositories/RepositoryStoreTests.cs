@@ -13,7 +13,7 @@ public sealed class RepositoryStoreTests : IDisposable
         Path.Combine(Path.GetPathRoot(Path.GetTempPath())!, "code", name);
 
     [Fact]
-    public void Add_PersistsAcrossInstances()
+    public void Add_PersistsAcrossInstances_InTheOrderAdded()
     {
         var store = new RepositoryStore(FilePath);
         store.Add(RepositoryInfo.FromPath(Code("beta")));
@@ -21,7 +21,23 @@ public sealed class RepositoryStoreTests : IDisposable
 
         var reloaded = new RepositoryStore(FilePath);
 
-        Assert.Equal(["alpha", "beta"], reloaded.Repositories.Select(r => r.Name));
+        // Your order, not alphabetical: it sets Ctrl+1…9.
+        Assert.Equal(["beta", "alpha"], reloaded.Repositories.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void Move_ReordersAndPersists()
+    {
+        var store = new RepositoryStore(FilePath);
+        foreach (var name in new[] { "one", "two", "three" })
+        {
+            store.Add(RepositoryInfo.FromPath(Code(name)));
+        }
+
+        store.Move(Code("three"), 0);
+        store.Move(Code("one"), 99); // clamped to the end
+
+        Assert.Equal(["three", "two", "one"], new RepositoryStore(FilePath).Repositories.Select(r => r.Name));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -54,6 +55,44 @@ public sealed partial class MainWindow : Window
         }, RoutingStrategies.Bubble);
         BranchPickerOverlay.AddHandler(KeyDownEvent, OnBranchPickerKeyDown, RoutingStrategies.Tunnel);
 
+        // The "running" list: a click outside closes it.
+        ActivityOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == ActivityOverlay)
+            {
+                ViewModel?.Activity.CloseListCommand.Execute(null);
+            }
+        };
+
+        // The repositories popup: a click outside closes it; keys and drag to reorder.
+        RepositoryOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == RepositoryOverlay)
+            {
+                ViewModel?.RepositoryPicker.ClosePickerCommand.Execute(null);
+            }
+        };
+        RepositoryOverlay.AddHandler(KeyDownEvent, OnRepositoryKeyDown, RoutingStrategies.Tunnel);
+        RepositoryRows.AddHandler(PointerPressedEvent, OnRepositoryDragStart, RoutingStrategies.Tunnel);
+        RepositoryRows.AddHandler(PointerMovedEvent, OnRepositoryDragMove, RoutingStrategies.Tunnel);
+        RepositoryRows.AddHandler(PointerReleasedEvent, (_, _) => _draggedRepository = null, RoutingStrategies.Tunnel);
+
+        // The account popup: a click outside closes it, and so does picking anything in it.
+        AccountOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == AccountOverlay && ViewModel is { } viewModel)
+            {
+                viewModel.IsAccountMenuOpen = false;
+            }
+        };
+        AccountPanel.AddHandler(Button.ClickEvent, (_, _) =>
+        {
+            if (ViewModel is { } viewModel)
+            {
+                viewModel.IsAccountMenuOpen = false;
+            }
+        }, RoutingStrategies.Bubble);
+
         // The bell's list: a click outside closes it.
         BellOverlay.PointerPressed += (_, e) =>
         {
@@ -83,13 +122,114 @@ public sealed partial class MainWindow : Window
         };
 
         // The branch picker: half the window wide, at least 560 px (but never wider than the window).
+        // As tall as its branches need (a handful of rows for most), up to the window's height when a search lists many.
         BranchPickerOverlay.SizeChanged += (_, e) =>
+        {
             BranchPickerPanel.Width = Math.Min(Math.Max(BranchPickerMinWidth, e.NewSize.Width / 2), Math.Max(0, e.NewSize.Width - 40));
+            BranchPickerPanel.MaxHeight = Math.Max(240, e.NewSize.Height - 72);
+        };
     }
 
     private const double BranchPickerMinWidth = 560;
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
+
+    // Closes the popup on top (if any is open); true when one was.
+    private static bool CloseTopPopup(MainWindowViewModel viewModel)
+    {
+        if (viewModel.Palette.IsOpen)
+        {
+            viewModel.Palette.Close();
+        }
+        else if (viewModel.RepositoryPicker.IsOpen)
+        {
+            viewModel.RepositoryPicker.ClosePickerCommand.Execute(null);
+        }
+        else if (viewModel.Branches.IsPickerOpen)
+        {
+            viewModel.Branches.ClosePickerCommand.Execute(null);
+        }
+        else if (viewModel.IsAccountMenuOpen)
+        {
+            viewModel.IsAccountMenuOpen = false;
+        }
+        else if (viewModel.Notifications.IsHistoryOpen)
+        {
+            viewModel.Notifications.CloseHistoryCommand.Execute(null);
+        }
+        else if (viewModel.Activity.IsListOpen)
+        {
+            viewModel.Activity.CloseListCommand.Execute(null);
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    // The repository being dragged by its handle (to a new place in the list), or null.
+    private RepositoryItemViewModel? _draggedRepository;
+
+    private static RepositoryItemViewModel? RepositoryAt(object? source) =>
+        (source as Visual)?.GetSelfAndVisualAncestors().OfType<Control>().Select(control => control.DataContext).OfType<RepositoryItemViewModel>().FirstOrDefault();
+
+    private void OnRepositoryDragStart(object? sender, PointerPressedEventArgs e)
+    {
+        var onGrip = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Border>().Any(border => border.Classes.Contains("repo-grip")) == true;
+        if (onGrip && RepositoryAt(e.Source) is { } item)
+        {
+            _draggedRepository = item;
+            e.Pointer.Capture(RepositoryRows);
+            e.Handled = true; // the row's own click (open) doesn't run
+        }
+    }
+
+    private void OnRepositoryDragMove(object? sender, PointerEventArgs e)
+    {
+        if (_draggedRepository is not { } dragged || ViewModel?.RepositoryPicker is not { } picker || !e.GetCurrentPoint(RepositoryRows).Properties.IsLeftButtonPressed)
+        {
+            _draggedRepository = null;
+            return;
+        }
+
+        if (RepositoryAt(RepositoryRows.InputHitTest(e.GetPosition(RepositoryRows))) is { } over && !ReferenceEquals(over, dragged))
+        {
+            var target = picker.Items.IndexOf(over);
+            picker.MoveTo(dragged, target);
+            _draggedRepository = picker.Find(dragged.Path);
+        }
+    }
+
+    // In the repositories popup: ↑ ↓ move, Enter opens, Alt+↑ ↓ moves the repository in the list, Esc closes.
+    private void OnRepositoryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel?.RepositoryPicker is not { } picker)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+                picker.ClosePickerCommand.Execute(null);
+                break;
+            case Key.Enter:
+                picker.OpenSelected();
+                break;
+            case Key.Up or Key.Down when e.KeyModifiers == KeyModifiers.Alt && picker.SelectedItem is { } moving:
+                picker.MoveBy(moving, e.Key == Key.Down ? +1 : -1);
+                break;
+            case Key.Up or Key.Down when e.KeyModifiers == KeyModifiers.None:
+                picker.MoveSelection(e.Key == Key.Down ? +1 : -1);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -97,9 +237,15 @@ public sealed partial class MainWindow : Window
 
         if (ViewModel is not null)
         {
-            ViewModel.RepositoryPicker.CloseRequested += () => RepositoryButton.Flyout?.Hide();
-            ViewModel.DialogOpening += () => RepositoryButton.Flyout?.Hide();
-            ViewModel.Account.DialogOpening += () => AccountButton.Flyout?.Hide();
+            ViewModel.DialogOpening += () => ViewModel.RepositoryPicker.ClosePickerCommand.Execute(null);
+            ViewModel.RepositoryPicker.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(RepositoryPickerViewModel.IsOpen) && ViewModel.RepositoryPicker.IsOpen)
+                {
+                    Dispatcher.UIThread.Post(() => RepositorySearchBox.Focus(), DispatcherPriority.Input);
+                }
+            };
+            ViewModel.Account.DialogOpening += () => ViewModel.IsAccountMenuOpen = false;
 
             AddShortcuts(ViewModel);
 
@@ -142,9 +288,10 @@ public sealed partial class MainWindow : Window
         Add(Key.U, command | KeyModifiers.Shift, viewModel.Sync.PushCommand);
         Add(Key.N, command | KeyModifiers.Shift, viewModel.Branches.NewBranchCommand);
         Add(Key.F5, KeyModifiers.None, viewModel.RefreshCommand);
-        Add(Key.D1, command, viewModel.SelectTabCommand, "0");
-        Add(Key.D2, command, viewModel.SelectTabCommand, "1");
-        Add(Key.D3, command, viewModel.SelectTabCommand, "2");
+        // The tabs are Alt+1…3 (Ctrl+1…9 opens repositories).
+        Add(Key.D1, KeyModifiers.Alt, viewModel.SelectTabCommand, "0");
+        Add(Key.D2, KeyModifiers.Alt, viewModel.SelectTabCommand, "1");
+        Add(Key.D3, KeyModifiers.Alt, viewModel.SelectTabCommand, "2");
         if (Hotkeys.IsMac)
         {
             Add(Key.OemComma, command, viewModel.OpenSettingsCommand); // ⌘, is Settings in every Mac app
@@ -154,6 +301,13 @@ public sealed partial class MainWindow : Window
     // Ctrl+B (⌘B): the branch picker. Ctrl+R (⌘R): the Repository dropdown, ready to type a filter.
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        // Esc closes the open popup wherever the focus is (after switching repositories it isn't inside the popup).
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && ViewModel is { } open && CloseTopPopup(open))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // While a rebase runs the window takes no keys either (shortcuts would start other git commands).
         if (ViewModel is { IsBlocked: true })
         {
@@ -180,11 +334,18 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.R && RepositoryButton.Flyout is Flyout { Content: Control content } flyout)
+        if (e.Key == Key.R)
         {
             e.Handled = true;
-            flyout.ShowAt(RepositoryButton);
-            Dispatcher.UIThread.Post(() => content.GetLogicalDescendants().OfType<TextBox>().FirstOrDefault()?.Focus(), DispatcherPriority.Input);
+            viewModel.RepositoryPicker.OpenPickerCommand.Execute(null);
+            return;
+        }
+
+        // Ctrl+1…9: the repositories, in your order.
+        if (e.Key is >= Key.D1 and <= Key.D9)
+        {
+            e.Handled = true;
+            viewModel.RepositoryPicker.OpenNumber(e.Key - Key.D0);
         }
     }
 

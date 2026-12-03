@@ -28,7 +28,11 @@ public sealed partial class ToastViewModel : ObservableObject
         Actions = actions;
         IsSticky = sticky;
         Time = DateTime.Now;
+        Remaining = FullDuration;
     }
+
+    /// <summary>How long it stays when it goes by itself: longer when it has a button (Undo, Switch to it).</summary>
+    public TimeSpan FullDuration => Actions.Count > 0 ? NotificationsViewModel.SuccessWithActionDuration : NotificationsViewModel.SuccessDuration;
 
     public ToastKind Kind { get; }
 
@@ -132,6 +136,9 @@ public sealed partial class NotificationsViewModel : ObservableObject
     /// <summary>How long a green note stays.</summary>
     public static readonly TimeSpan SuccessDuration = TimeSpan.FromSeconds(5);
 
+    /// <summary>A green note with a button (Undo, Switch to it) stays longer, so there's time to use it.</summary>
+    public static readonly TimeSpan SuccessWithActionDuration = TimeSpan.FromSeconds(10);
+
     private const int MaxShown = 3;
     private const int MaxHistory = 50;
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(100);
@@ -181,7 +188,7 @@ public sealed partial class NotificationsViewModel : ObservableObject
         {
             same.Count++;
             same.Time = DateTime.Now;
-            same.Remaining = SuccessDuration;
+            same.Remaining = same.FullDuration;
             _active.Remove(same);
             _active.Insert(0, same);
             Layout();

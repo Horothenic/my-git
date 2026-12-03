@@ -25,6 +25,14 @@
 
         <!-- Right side: theme + account -->
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
+          <!-- What's working in the background (only while something is); a click lists them -->
+          <Button Classes="activity-pill" Command="{Binding Activity.ToggleListCommand}" IsVisible="{Binding Activity.IsRunning}"
+                  AutomationProperties.Name="Running in the background" ToolTip.Tip="Working in the background" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Foreground="{DynamicResource AccentBrush}" />
+              <TextBlock Text="{Binding Activity.CountText}" FontSize="12" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <!-- This session's messages; the number counts unread warnings and errors -->
           <Button Classes="toolbar-icon" BorderThickness="0" Command="{Binding Notifications.ToggleHistoryCommand}"
                   AutomationProperties.Name="Notifications" ToolTip.Tip="Notifications">
@@ -36,13 +44,10 @@
               </Border>
             </Panel>
           </Button>
-          <Button Classes="toolbar-icon" BorderThickness="0"
-                  Command="{Binding ToggleThemeCommand}" AutomationProperties.Name="Switch theme"
-                  ToolTip.Tip="Switch dark / light theme">
-            <mi:MaterialIcon Kind="ThemeLightDark" Width="18" Height="18" />
-          </Button>
+          <!-- The theme is in Settings (and "Switch theme" in the command palette) -->
           <!-- Account button and menu -->
-          <Button x:Name="AccountButton" Classes="toolbar-icon" BorderThickness="0" Width="NaN" Padding="10,0">
+          <Button x:Name="AccountButton" Classes="toolbar-icon" BorderThickness="0" Width="NaN" Padding="10,0"
+                  Command="{Binding ToggleAccountMenuCommand}">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Panel VerticalAlignment="Center">
                 <mi:MaterialIcon Kind="AccountCircleOutline" Width="22" Height="22"
@@ -59,95 +64,6 @@
                          Foreground="{DynamicResource TextSecondaryBrush}" />
             </StackPanel>
 
-            <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedRight">
-                <Panel x:DataType="vm:MainWindowViewModel" Width="280">
-
-                  <!-- Signed out -->
-                  <StackPanel Spacing="8" IsVisible="{Binding Account.IsSignedOut}">
-                    <TextBlock FontWeight="SemiBold" Text="Sign in to GitHub" />
-                    <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap"
-                               Text="One account for all your repositories. Used for clone, fetch, pull and push." />
-                    <Button Command="{Binding Account.SignInCommand}" Margin="0,4,0,0">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <mi:MaterialIcon Kind="Github" Width="16" Height="16" />
-                        <TextBlock Text="Sign in with GitHub" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding OpenSettingsCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="CogOutline" Width="16" Height="16" />
-                        <TextBlock Text="Settings…" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding ShowShortcutsCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="KeyboardOutline" Width="16" Height="16" />
-                        <TextBlock Text="Keyboard shortcuts" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="Update" Width="16" Height="16" />
-                        <StackPanel>
-                          <TextBlock Text="Check for updates" />
-                          <TextBlock Classes="caption" Text="{Binding Updates.VersionText, FallbackValue=''}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-
-                  <!-- Signed in -->
-                  <StackPanel Spacing="4" IsVisible="{Binding Account.IsSignedIn}">
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,0,0,8">
-                      <Border Classes="avatar" Width="36" Height="36" CornerRadius="18">
-                        <Panel>
-                          <TextBlock Text="{Binding Account.Initial}" IsVisible="{Binding !Account.HasAvatar}" />
-                          <Image Source="{Binding Account.Avatar}" IsVisible="{Binding Account.HasAvatar}" />
-                        </Panel>
-                      </Border>
-                      <StackPanel VerticalAlignment="Center">
-                        <TextBlock FontWeight="SemiBold" Text="{Binding Account.DisplayName}" />
-                        <TextBlock Classes="caption" Text="{Binding Account.Login, StringFormat='@{0} · github.com'}" />
-                      </StackPanel>
-                    </StackPanel>
-                    <Button Classes="list-row" Command="{Binding Account.ViewProfileCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="OpenInNew" Width="16" Height="16" />
-                        <TextBlock Text="View profile on GitHub" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding OpenSettingsCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="CogOutline" Width="16" Height="16" />
-                        <TextBlock Text="Settings…" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding ShowShortcutsCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="KeyboardOutline" Width="16" Height="16" />
-                        <TextBlock Text="Keyboard shortcuts" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="Update" Width="16" Height="16" />
-                        <StackPanel>
-                          <TextBlock Text="Check for updates" />
-                          <TextBlock Classes="caption" Text="{Binding Updates.VersionText, FallbackValue=''}" />
-                        </StackPanel>
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding Account.SignOutCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="Logout" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" />
-                        <TextBlock Text="Sign out" Foreground="{DynamicResource DangerBrush}" />
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-                </Panel>
-              </Flyout>
-            </Button.Flyout>
           </Button>
         </StackPanel>
 
@@ -155,7 +71,8 @@
         <StackPanel Orientation="Horizontal">
 
           <!-- Repository dropdown -->
-          <Button x:Name="RepositoryButton" Classes="toolbar-dropdown">
+          <Button x:Name="RepositoryButton" Classes="toolbar-dropdown" Command="{Binding RepositoryPicker.OpenPickerCommand}"
+                  ToolTip.Tip="Your repositories (Ctrl+R). Ctrl+1…9 opens them by their place in the list.">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <mi:MaterialIcon Grid.Column="0" Kind="SourceRepository" Width="18" Height="18" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -165,100 +82,6 @@
               <mi:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="16" Height="16" />
             </Grid>
 
-            <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedLeft">
-                <StackPanel x:DataType="vm:MainWindowViewModel" Width="340" Spacing="8">
-                  <TextBox PlaceholderText="Filter repositories"
-                           Text="{Binding RepositoryPicker.FilterText}" />
-
-                  <TextBlock Classes="caption" Margin="4,4"
-                             IsVisible="{Binding !RepositoryPicker.HasRepositories}"
-                             Text="No repositories yet. Add a local folder to start." />
-
-                  <ScrollViewer MaxHeight="360">
-                    <ItemsControl ItemsSource="{Binding RepositoryPicker.Items}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:RepositoryItemViewModel">
-                          <Button Classes="list-row"
-                                  Classes.current="{Binding IsCurrent}"
-                                  Command="{Binding OpenCommand}"
-                                  ToolTip.Tip="{Binding Path}">
-                            <Button.ContextMenu>
-                              <ContextMenu>
-                                <MenuItem Header="Show in Explorer" Command="{Binding ShowInExplorerCommand}" />
-                                <MenuItem Header="Remove from list" Command="{Binding RemoveCommand}" />
-                              </ContextMenu>
-                            </Button.ContextMenu>
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                              <Panel Grid.Column="0" VerticalAlignment="Center">
-                                <mi:MaterialIcon Kind="Check" Width="16" Height="16"
-                                                 Foreground="{DynamicResource AccentBrush}"
-                                                 IsVisible="{Binding IsCurrent}" />
-                                <mi:MaterialIcon Kind="FolderOutline" Width="16" Height="16"
-                                                 IsVisible="{Binding !IsCurrent}" />
-                              </Panel>
-                              <StackPanel Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                  <TextBlock Text="{Binding Name}" />
-                                  <TextBlock Text="(missing)" Foreground="{DynamicResource DangerBrush}"
-                                             IsVisible="{Binding IsMissing}" />
-                                </StackPanel>
-                                <TextBlock Classes="caption" Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" />
-                              </StackPanel>
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
-
-                  <StackPanel Spacing="2" IsVisible="{Binding HasRepository}">
-                    <TextBlock Classes="caption" Text="This repository" Margin="6,2,0,2" />
-                    <Button Classes="list-row" Command="{Binding OpenInEditorCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="CodeBraces" Width="16" Height="16" />
-                        <TextBlock Text="{Binding OpenInEditorText}" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding OpenInTerminalCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="Console" Width="16" Height="16" />
-                        <TextBlock Text="{Binding OpenInTerminalText}" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding ShowRepositoryInExplorerCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="FolderOpenOutline" Width="16" Height="16" />
-                        <TextBlock Text="Show in Explorer" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding OpenOnGitHubCommand}" IsVisible="{Binding PullRequests.IsGitHubRepository}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="Github" Width="16" Height="16" />
-                        <TextBlock Text="Open on GitHub" />
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-
-                  <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Command="{Binding RepositoryPicker.AddLocalCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <mi:MaterialIcon Kind="FolderPlusOutline" Width="16" Height="16" />
-                        <TextBlock Text="Add local" />
-                      </StackPanel>
-                    </Button>
-                    <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Command="{Binding CloneCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <mi:MaterialIcon Kind="CloudDownloadOutline" Width="16" Height="16" />
-                        <TextBlock Text="Clone" />
-                      </StackPanel>
-                    </Button>
-                  </Grid>
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
           </Button>
 
           <!-- Branch dropdown: switch, new, fast-forward, rename, delete -->
@@ -464,9 +287,113 @@
   </DockPanel>
 
     <!-- ===== Branch picker (the Branch button, Ctrl+B): one wide column, so long names show in full ===== -->
+    <!-- ===== Repositories (the Repository button, Ctrl+R): like the branch picker; reorder sets Ctrl+1…9 ===== -->
+    <Border x:Name="RepositoryOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding RepositoryPicker.IsOpen}">
+      <Border x:Name="RepositoryPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="560">
+                <StackPanel x:DataType="vm:MainWindowViewModel" Spacing="8" Margin="14">
+                  <TextBox x:Name="RepositorySearchBox" PlaceholderText="Search your repositories"
+                           Text="{Binding RepositoryPicker.FilterText}" />
+
+                  <TextBlock Classes="caption" Margin="4,4"
+                             IsVisible="{Binding !RepositoryPicker.HasRepositories}"
+                             Text="No repositories yet. Add a local folder to start." />
+
+                  <ScrollViewer MaxHeight="420">
+                    <ItemsControl x:Name="RepositoryRows" ItemsSource="{Binding RepositoryPicker.Items}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RepositoryItemViewModel">
+                          <Button Classes="list-row repo-row"
+                                  Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}"
+                                  Command="{Binding OpenCommand}"
+                                  ToolTip.Tip="{Binding Path}">
+                            <Button.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Show in Explorer" Command="{Binding ShowInExplorerCommand}" />
+                                <MenuItem Header="Remove from list" Command="{Binding RemoveCommand}" />
+                              </ContextMenu>
+                            </Button.ContextMenu>
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                              <!-- Drag to reorder (or Alt+↑ ↓): the order sets Ctrl+1…9 -->
+                              <Border Grid.Column="3" Classes="repo-grip" ToolTip.Tip="Drag to reorder (or Alt+↑ ↓)"
+                                      IsVisible="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RepositoryPicker.CanReorder}">
+                                <mi:MaterialIcon Kind="DragVertical" Width="16" Height="16" Foreground="{DynamicResource TextMutedBrush}" />
+                              </Border>
+                              <Border Grid.Column="1" Classes="key" IsVisible="{Binding HasShortcut}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ShortcutText}" />
+                              </Border>
+                              <Panel Grid.Column="0" VerticalAlignment="Center">
+                                <mi:MaterialIcon Kind="Check" Width="16" Height="16"
+                                                 Foreground="{DynamicResource AccentBrush}"
+                                                 IsVisible="{Binding IsCurrent}" />
+                                <mi:MaterialIcon Kind="FolderOutline" Width="16" Height="16"
+                                                 IsVisible="{Binding !IsCurrent}" />
+                              </Panel>
+                              <StackPanel Grid.Column="2">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <TextBlock Text="{Binding Name}" FontSize="14" />
+                                  <TextBlock Text="(missing)" Foreground="{DynamicResource DangerBrush}"
+                                             IsVisible="{Binding IsMissing}" />
+                                </StackPanel>
+                                <TextBlock Classes="caption" Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" />
+                              </StackPanel>
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+
+                  <StackPanel Spacing="2" IsVisible="{Binding HasRepository}">
+                    <TextBlock Classes="caption" Text="This repository" Margin="6,2,0,2" />
+                    <Button Classes="list-row" Command="{Binding OpenInEditorCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="CodeBraces" Width="16" Height="16" />
+                        <TextBlock Text="{Binding OpenInEditorText}" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding OpenInTerminalCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="Console" Width="16" Height="16" />
+                        <TextBlock Text="{Binding OpenInTerminalText}" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding ShowRepositoryInExplorerCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="FolderOpenOutline" Width="16" Height="16" />
+                        <TextBlock Text="Show in Explorer" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding OpenOnGitHubCommand}" IsVisible="{Binding PullRequests.IsGitHubRepository}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="Github" Width="16" Height="16" />
+                        <TextBlock Text="Open on GitHub" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding RepositoryPicker.AddLocalCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="FolderPlusOutline" Width="16" Height="16" />
+                        <TextBlock Text="Add local" />
+                      </StackPanel>
+                    </Button>
+                    <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding CloneCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="CloudDownloadOutline" Width="16" Height="16" />
+                        <TextBlock Text="Clone" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </StackPanel>
+      </Border>
+    </Border>
+
     <!-- Half the window wide (at least 560 px), centered, full height: sized in code-behind -->
     <Border x:Name="BranchPickerOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Branches.IsPickerOpen}">
-      <Border x:Name="BranchPickerPanel" Classes="palette" Margin="0,36" HorizontalAlignment="Center" Width="560">
+      <Border x:Name="BranchPickerPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="560">
         <DockPanel Margin="14">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,8">
             <mi:MaterialIcon Grid.Column="0" Kind="SourceBranch" Width="18" Height="18" />
@@ -605,7 +532,7 @@
     </Border>
 
     <!-- ===== Toasts (top right): every message and note. Green ones go by themselves, the rest stay until closed. ===== -->
-    <StackPanel x:Name="ToastStack" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,92,14,0" Width="360" Spacing="8">
+    <StackPanel x:Name="ToastStack" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,101,10,0" Width="460" Spacing="8">
       <ItemsControl x:Name="ToastList" ItemsSource="{Binding Notifications.Shown}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
@@ -627,7 +554,7 @@
                 </Panel>
                 <StackPanel Grid.Column="1" Spacing="4">
                   <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Classes="toast-title" Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="250" />
+                    <TextBlock Classes="toast-title" Text="{Binding Title}" TextWrapping="Wrap" MaxWidth="350" />
                     <Border Classes="toast-count" IsVisible="{Binding HasCount}" VerticalAlignment="Top">
                       <TextBlock Text="{Binding CountText}" />
                     </Border>
@@ -666,6 +593,118 @@
       <Button Classes="link" HorizontalAlignment="Right" Content="{Binding Notifications.MoreText}" IsVisible="{Binding Notifications.HasMore}"
               Command="{Binding Notifications.ToggleHistoryCommand}" ToolTip.Tip="See them all" />
     </StackPanel>
+
+    <!-- ===== What's running in the background (the "N running" pill) ===== -->
+    <Border x:Name="ActivityOverlay" Background="Transparent" IsVisible="False" controls:PopupFade.IsOpen="{Binding Activity.IsListOpen}">
+      <Border Classes="palette" Width="320" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,150,0">
+        <StackPanel Margin="12" Spacing="6">
+          <TextBlock Text="Running in the background" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding Activity.Items}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ActivityItem">
+                <DockPanel Margin="0,3">
+                  <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding ElapsedText}" VerticalAlignment="Center" />
+                  <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Margin="0,0,8,0" Foreground="{DynamicResource AccentBrush}" />
+                  <TextBlock Text="{Binding Description}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption" Text="When each one ends, its toast says how it went." TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- ===== Account (click your name): the same popup style as the others ===== -->
+    <Border x:Name="AccountOverlay" Background="Transparent" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsAccountMenuOpen}">
+      <Border x:Name="AccountPanel" Classes="palette" Width="320" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,14,0">
+                <Panel x:DataType="vm:MainWindowViewModel" Margin="14">
+
+                  <!-- Signed out -->
+                  <StackPanel Spacing="8" IsVisible="{Binding Account.IsSignedOut}">
+                    <TextBlock FontWeight="SemiBold" Text="Sign in to GitHub" />
+                    <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap"
+                               Text="One account for all your repositories. Used for clone, fetch, pull and push." />
+                    <Button Command="{Binding Account.SignInCommand}" Margin="0,4,0,0">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="Github" Width="16" Height="16" />
+                        <TextBlock Text="Sign in with GitHub" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding OpenSettingsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="CogOutline" Width="16" Height="16" />
+                        <TextBlock Text="Settings…" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding ShowShortcutsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="KeyboardOutline" Width="16" Height="16" />
+                        <TextBlock Text="Keyboard shortcuts" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="Update" Width="16" Height="16" />
+                        <StackPanel>
+                          <TextBlock Text="Check for updates" />
+                          <TextBlock Classes="caption" Text="{Binding Updates.VersionText, FallbackValue=''}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+
+                  <!-- Signed in -->
+                  <StackPanel Spacing="4" IsVisible="{Binding Account.IsSignedIn}">
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,0,0,8">
+                      <Border Classes="avatar" Width="36" Height="36" CornerRadius="18">
+                        <Panel>
+                          <TextBlock Text="{Binding Account.Initial}" IsVisible="{Binding !Account.HasAvatar}" />
+                          <Image Source="{Binding Account.Avatar}" IsVisible="{Binding Account.HasAvatar}" />
+                        </Panel>
+                      </Border>
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Account.DisplayName}" />
+                        <TextBlock Classes="caption" Text="{Binding Account.Login, StringFormat='@{0} · github.com'}" />
+                      </StackPanel>
+                    </StackPanel>
+                    <Button Classes="list-row" Command="{Binding Account.ViewProfileCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="OpenInNew" Width="16" Height="16" />
+                        <TextBlock Text="View profile on GitHub" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding OpenSettingsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="CogOutline" Width="16" Height="16" />
+                        <TextBlock Text="Settings…" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding ShowShortcutsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="KeyboardOutline" Width="16" Height="16" />
+                        <TextBlock Text="Keyboard shortcuts" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="Update" Width="16" Height="16" />
+                        <StackPanel>
+                          <TextBlock Text="Check for updates" />
+                          <TextBlock Classes="caption" Text="{Binding Updates.VersionText, FallbackValue=''}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding Account.SignOutCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="Logout" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" />
+                        <TextBlock Text="Sign out" Foreground="{DynamicResource DangerBrush}" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Panel>
+      </Border>
+    </Border>
 
     <!-- ===== The bell's list: this session's messages ===== -->
     <Border x:Name="BellOverlay" Background="Transparent" IsVisible="False" controls:PopupFade.IsOpen="{Binding Notifications.IsHistoryOpen}">

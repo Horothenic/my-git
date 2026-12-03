@@ -60,6 +60,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PullRequests.NoticeRaised += Sync.ShowNotice;
         PullRequests.MessageRaised += ShowMessage;
         Stacks = createStacks(pullRequests, branches);
+        WatchActivity(); // after Stacks exists: it follows Stacks' busy flag too
         Stacks.MessageRaised += ShowMessage;
         Stacks.NoticeRaised += Sync.ShowNotice;
         Stacks.RepositoryChanged += RefreshAsync;
@@ -102,6 +103,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             ToastKind.Success,
             $"Cherry-picked “{subject}” onto {branch}",
             actions: [new ToastAction("Switch to it", () => _ = Branches.SwitchToAsync(branch))]);
+        // A commit: its toast (green) has Undo, which takes it back (files to Staged, message to the box).
+        Changes.CommitDone += (title, details) => Notifications.Show(
+            ToastKind.Success,
+            $"{title} · {details}",
+            actions: [new ToastAction("Undo", () => Changes.UndoCommit.Execute(null))]);
         Changes.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Changes.ConflictCount))
@@ -125,7 +131,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Changes.ChangedOnDisk += RefreshAsync;
 
         RepositoryPicker = new RepositoryPickerViewModel(repositoryStore, repositoryService, folderPicker);
-        RepositoryPicker.RepositoryOpened += item => _ = OpenRepositoryAsync(item);
+        RepositoryPicker.RepositoryOpened += item =>
+        {
+            Branches.ClosePickerCommand.Execute(null); // another repository: its branches aren't the ones shown
+            _ = OpenRepositoryAsync(item);
+        };
         RepositoryPicker.CurrentRepositoryRemoved += CloseRepository;
         RepositoryPicker.MessageRaised += ShowMessage;
     }
@@ -166,6 +176,56 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Every message and note in the app: toasts in the top right, and the bell's list.</summary>
     public NotificationsViewModel Notifications { get; }
+
+    /// <summary>The account popup (click your name).</summary>
+    [ObservableProperty]
+    public partial bool IsAccountMenuOpen { get; set; }
+
+    [RelayCommand]
+    private void ToggleAccountMenu() => IsAccountMenuOpen = !IsAccountMenuOpen;
+
+    /// <summary>The "N running" pill: what's working in the background.</summary>
+    public ActivityViewModel Activity { get; } = new();
+
+    // Follows the busy flags of everything that works in the background.
+    private void WatchActivity()
+    {
+        Sync.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Sync.Running))
+            {
+                Activity.Track("sync", Sync.Running switch
+                {
+                    SyncOperation.Fetch => "Fetching",
+                    SyncOperation.Pull => "Pulling",
+                    SyncOperation.Push => "Pushing",
+                    _ => string.Empty,
+                }, Sync.Running != SyncOperation.None);
+            }
+        };
+        Changes.BackgroundWork += (description, done) => Activity.Track($"discard:{description}", description, !done);
+        Operation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Operation.IsBusy))
+            {
+                Activity.Track("operation", "Rebasing", Operation.IsBusy);
+            }
+        };
+        PullRequests.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PullRequests.IsBusy))
+            {
+                Activity.Track("pull-requests", "Talking to GitHub (pull requests)", PullRequests.IsBusy);
+            }
+        };
+        Stacks.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Stacks.IsBusy))
+            {
+                Activity.Track("stacks", "Updating the stack", Stacks.IsBusy);
+            }
+        };
+    }
 
     /// <summary>For a toast's Copy button (set by the app: the clipboard needs the window).</summary>
     public Func<string, Task>? CopyText { get; set; }

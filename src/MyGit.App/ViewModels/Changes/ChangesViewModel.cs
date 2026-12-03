@@ -424,13 +424,19 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public bool HasLastCommit => LastCommit is not null;
 
+    /// <summary>Raised after a commit: (“Committed … to branch”, "5d2b739 · 2 files"). The window shows it as a toast with Undo.</summary>
+    public event Action<string, string>? CommitDone;
+
+    /// <summary>For the toast's Undo button.</summary>
+    public System.Windows.Input.ICommand UndoCommit => UndoLastCommitCommand;
+
     public string LastCommitTitle => LastCommit is null
         ? string.Empty
         : $"{(LastCommit.WasAmend ? "Amended" : "Committed")} “{LastCommit.Summary}” to {_lastCommitBranch}";
 
     public string LastCommitDetails => LastCommit is null
         ? string.Empty
-        : $"{LastCommit.ShortSha}  ·  {(LastCommit.FileCount == 1 ? "1 file" : $"{LastCommit.FileCount} files")}  ·  {LastCommit.CommittedAt:t}";
+        : $"{LastCommit.ShortSha} · {(LastCommit.FileCount == 1 ? "1 file" : $"{LastCommit.FileCount} files")}";
 
     /// <summary>Starts showing a repository (or nothing, for null).</summary>
     public async Task OpenAsync(string? repositoryPath)
@@ -550,7 +556,57 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
         if (await _dialogs.ConfirmAsync($"Discard changes to {what}?", detail, "Discard"))
         {
-            await RunAsync(repository => _changes.DiscardAsync(repository, files));
+            // Gone from the list at once; git finishes in the background (they come back if it fails).
+            DiscardInBackground(files.Select(file => file.Path), all: false, repository => _changes.DiscardAsync(repository, files));
+        }
+    }
+
+    // ---- Discarding in the background: the files leave the list right away ----
+
+    private readonly HashSet<string> _discarding = new(StringComparer.Ordinal);
+    private bool _discardingAll;
+
+    /// <summary>Raised while a discard runs and when it ends (for the "running" indicator): (description, done).</summary>
+    public event Action<string, bool>? BackgroundWork;
+
+    private void DiscardInBackground(IEnumerable<string> paths, bool all, Func<string, Task> discard)
+    {
+        if (RepositoryPath is not { } repository)
+        {
+            return;
+        }
+
+        var list = paths.ToList();
+        _discarding.UnionWith(list);
+        _discardingAll |= all;
+        UpdateTrees();
+        if (Diff.Change is { } shown && (all || list.Contains(shown.Path)))
+        {
+            _ = Diff.ShowAsync(repository, null, staged: false);
+        }
+
+        var description = all ? "Discarding all changes" : list.Count == 1 ? $"Discarding {Path.GetFileName(list[0])}" : $"Discarding {list.Count} files";
+        _ = RunDiscardAsync();
+
+        async Task RunDiscardAsync()
+        {
+            BackgroundWork?.Invoke(description, false);
+            try
+            {
+                await discard(repository);
+            }
+            catch (Exception exception) when (exception is GitCommandException or IOException or UnauthorizedAccessException)
+            {
+                MessageRaised?.Invoke($"Couldn't discard: {exception.Message}");
+            }
+            finally
+            {
+                _discarding.ExceptWith(list);
+                _discardingAll &= !all;
+                BackgroundWork?.Invoke(description, true);
+            }
+
+            await RefreshAsync(); // anything that couldn't go comes back
         }
     }
 
@@ -683,7 +739,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await RunAsync(repository => _changes.DiscardAllAsync(repository));
+        DiscardInBackground([], all: true, repository => _changes.DiscardAllAsync(repository));
     }
 
     private bool HasAnythingToDiscard() => _status.Unstaged.Count + _status.Staged.Count > 0;
@@ -869,6 +925,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             _lastCommitMessage = message;
             _lastCommitBranch = BranchName;
             LastCommit = commit;
+            CommitDone?.Invoke(LastCommitTitle, LastCommitDetails);
 
             // Clear the box. Reset the amend memory first so unticking Amend doesn't bring text back.
             _messageBeforeAmend = (string.Empty, string.Empty);
@@ -960,14 +1017,16 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     {
         // Conflicts get their own list above Unstaged, and are never hidden.
         var conflicts = _sideConflicts ?? _status.Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList();
-        var others = _status.Unstaged.Where(change => change.Kind != ChangeKind.Conflicted).ToList();
+        // Files being discarded in the background are already gone from the lists.
+        var others = (_discardingAll ? [] : _status.Unstaged.Where(change => !_discarding.Contains(change.Path)))
+            .Where(change => change.Kind != ChangeKind.Conflicted).ToList();
         UpdateConflicts(conflicts);
 
         var hidden = others.Where(change => _hidden.IsHidden(_hiddenKey, change.Path)).ToList();
         var visible = others.Where(change => !_hidden.IsHidden(_hiddenKey, change.Path)).ToList();
 
         Unstaged.Update(IsShowingHidden ? hidden : visible, IsFlat);
-        Staged.Update(_status.Staged, IsFlat);
+        Staged.Update(_discardingAll ? [] : _status.Staged, IsFlat);
 
         _visibleUnstagedCount = visible.Count;
         UnstagedCount = Unstaged.FileCount;
