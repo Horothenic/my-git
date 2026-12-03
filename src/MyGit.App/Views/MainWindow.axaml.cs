@@ -77,6 +77,22 @@ public sealed partial class MainWindow : Window
         RepositoryRows.AddHandler(PointerMovedEvent, OnRepositoryDragMove, RoutingStrategies.Tunnel);
         RepositoryRows.AddHandler(PointerReleasedEvent, (_, _) => _draggedRepository = null, RoutingStrategies.Tunnel);
 
+        // The account popup: a click outside closes it, and so does picking anything in it.
+        AccountOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == AccountOverlay && ViewModel is { } viewModel)
+            {
+                viewModel.IsAccountMenuOpen = false;
+            }
+        };
+        AccountPanel.AddHandler(Button.ClickEvent, (_, _) =>
+        {
+            if (ViewModel is { } viewModel)
+            {
+                viewModel.IsAccountMenuOpen = false;
+            }
+        }, RoutingStrategies.Bubble);
+
         // The bell's list: a click outside closes it.
         BellOverlay.PointerPressed += (_, e) =>
         {
@@ -117,6 +133,41 @@ public sealed partial class MainWindow : Window
     private const double BranchPickerMinWidth = 560;
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
+
+    // Closes the popup on top (if any is open); true when one was.
+    private static bool CloseTopPopup(MainWindowViewModel viewModel)
+    {
+        if (viewModel.Palette.IsOpen)
+        {
+            viewModel.Palette.Close();
+        }
+        else if (viewModel.RepositoryPicker.IsOpen)
+        {
+            viewModel.RepositoryPicker.ClosePickerCommand.Execute(null);
+        }
+        else if (viewModel.Branches.IsPickerOpen)
+        {
+            viewModel.Branches.ClosePickerCommand.Execute(null);
+        }
+        else if (viewModel.IsAccountMenuOpen)
+        {
+            viewModel.IsAccountMenuOpen = false;
+        }
+        else if (viewModel.Notifications.IsHistoryOpen)
+        {
+            viewModel.Notifications.CloseHistoryCommand.Execute(null);
+        }
+        else if (viewModel.Activity.IsListOpen)
+        {
+            viewModel.Activity.CloseListCommand.Execute(null);
+        }
+        else
+        {
+            return false;
+        }
+
+        return true;
+    }
 
     // The repository being dragged by its handle (to a new place in the list), or null.
     private RepositoryItemViewModel? _draggedRepository;
@@ -194,7 +245,7 @@ public sealed partial class MainWindow : Window
                     Dispatcher.UIThread.Post(() => RepositorySearchBox.Focus(), DispatcherPriority.Input);
                 }
             };
-            ViewModel.Account.DialogOpening += () => AccountButton.Flyout?.Hide();
+            ViewModel.Account.DialogOpening += () => ViewModel.IsAccountMenuOpen = false;
 
             AddShortcuts(ViewModel);
 
@@ -250,6 +301,13 @@ public sealed partial class MainWindow : Window
     // Ctrl+B (⌘B): the branch picker. Ctrl+R (⌘R): the Repository dropdown, ready to type a filter.
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        // Esc closes the open popup wherever the focus is (after switching repositories it isn't inside the popup).
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && ViewModel is { } open && CloseTopPopup(open))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // While a rebase runs the window takes no keys either (shortcuts would start other git commands).
         if (ViewModel is { IsBlocked: true })
         {

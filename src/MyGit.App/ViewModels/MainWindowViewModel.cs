@@ -106,9 +106,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // A commit: its toast (green) has Undo, which takes it back (files to Staged, message to the box).
         Changes.CommitDone += (title, details) => Notifications.Show(
             ToastKind.Success,
-            title,
-            details,
-            [new ToastAction("Undo", () => Changes.UndoCommit.Execute(null))]);
+            $"{title} · {details}",
+            actions: [new ToastAction("Undo", () => Changes.UndoCommit.Execute(null))]);
         Changes.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(Changes.ConflictCount))
@@ -132,7 +131,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Changes.ChangedOnDisk += RefreshAsync;
 
         RepositoryPicker = new RepositoryPickerViewModel(repositoryStore, repositoryService, folderPicker);
-        RepositoryPicker.RepositoryOpened += item => _ = OpenRepositoryAsync(item);
+        RepositoryPicker.RepositoryOpened += item =>
+        {
+            Branches.ClosePickerCommand.Execute(null); // another repository: its branches aren't the ones shown
+            _ = OpenRepositoryAsync(item);
+        };
         RepositoryPicker.CurrentRepositoryRemoved += CloseRepository;
         RepositoryPicker.MessageRaised += ShowMessage;
     }
@@ -173,6 +176,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Every message and note in the app: toasts in the top right, and the bell's list.</summary>
     public NotificationsViewModel Notifications { get; }
+
+    /// <summary>The account popup (click your name).</summary>
+    [ObservableProperty]
+    public partial bool IsAccountMenuOpen { get; set; }
+
+    [RelayCommand]
+    private void ToggleAccountMenu() => IsAccountMenuOpen = !IsAccountMenuOpen;
 
     /// <summary>The "N running" pill: what's working in the background.</summary>
     public ActivityViewModel Activity { get; } = new();
