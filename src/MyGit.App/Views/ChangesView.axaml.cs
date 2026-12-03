@@ -29,8 +29,9 @@ public sealed partial class ChangesView : UserControl
         UnstagedTree.SelectionChanged += (_, _) => OnSelectionChanged(UnstagedTree, StagedTree, staged: false);
         StagedTree.SelectionChanged += (_, _) => OnSelectionChanged(StagedTree, UnstagedTree, staged: true);
 
-        UnstagedTree.KeyDown += (_, e) => OnTreeKeyDown(e, staged: false);
-        StagedTree.KeyDown += (_, e) => OnTreeKeyDown(e, staged: true);
+        // Tunnel: on a file inside a folder, the folder's row would take Enter first (to expand or collapse) and stop it.
+        UnstagedTree.AddHandler(KeyDownEvent, (_, e) => OnTreeKeyDown(e, staged: false), RoutingStrategies.Tunnel);
+        StagedTree.AddHandler(KeyDownEvent, (_, e) => OnTreeKeyDown(e, staged: true), RoutingStrategies.Tunnel);
 
         UnstagedTree.DoubleTapped += (_, e) => OnTreeDoubleTapped(e, staged: false);
         StagedTree.DoubleTapped += (_, e) => OnTreeDoubleTapped(e, staged: true);
