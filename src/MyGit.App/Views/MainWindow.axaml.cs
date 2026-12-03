@@ -83,8 +83,12 @@ public sealed partial class MainWindow : Window
         };
 
         // The branch picker: half the window wide, at least 560 px (but never wider than the window).
+        // As tall as its branches need (a handful of rows for most), up to the window's height when a search lists many.
         BranchPickerOverlay.SizeChanged += (_, e) =>
+        {
             BranchPickerPanel.Width = Math.Min(Math.Max(BranchPickerMinWidth, e.NewSize.Width / 2), Math.Max(0, e.NewSize.Width - 40));
+            BranchPickerPanel.MaxHeight = Math.Max(240, e.NewSize.Height - 72);
+        };
     }
 
     private const double BranchPickerMinWidth = 560;

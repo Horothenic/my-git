@@ -41,8 +41,11 @@
   </Style>
 
   <!-- Branch names get long (team-ticket-what-it-does): twice the room for the branch. -->
+  <!-- The Branch button is as wide as the branch's name (long names are common), between these limits -->
   <Style Selector="Button.toolbar-dropdown.branch">
-    <Setter Property="Width" Value="460" />
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="MinWidth" Value="230" />
+    <Setter Property="MaxWidth" Value="640" />
   </Style>
 
   <!-- Toolbar: square icon buttons (Fetch, Pull, Push) -->
