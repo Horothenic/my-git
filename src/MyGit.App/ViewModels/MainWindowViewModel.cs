@@ -107,6 +107,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (e.PropertyName == nameof(Changes.ConflictCount))
             {
                 Operation.ConflictCount = Changes.ConflictCount;
+                SayWhenChangesClash();
             }
         };
         Undo.MessageRaised += ShowMessage;
@@ -305,6 +306,35 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var lines = message.Trim().Split('\n', 2);
         var details = lines.Length > 1 && lines[1].Trim().Length > 0 ? lines[1].Trim() : null;
         Notifications.Show(details is null ? ToastKind.Warning : ToastKind.Error, lines[0].Trim(), details, ActionsFor(message));
+    }
+
+    // Conflicts without a rebase, merge or cherry-pick: stashed changes came back after an operation (a rebase, a
+    // switch, applying a stash) and some clash with the new commits. Said once, until they're resolved.
+    private bool _clashShown;
+
+    private void SayWhenChangesClash()
+    {
+        if (Changes.ConflictCount == 0)
+        {
+            _clashShown = false;
+            return;
+        }
+
+        if (_clashShown || Operation.IsActive)
+        {
+            return;
+        }
+
+        _clashShown = true;
+        Notifications.Show(
+            ToastKind.Warning,
+            $"Your uncommitted changes clash with the new commits in {(Changes.ConflictCount == 1 ? "1 file" : $"{Changes.ConflictCount} files")}. " +
+            "Resolve them under Conflicts in the Changes tab; the rest of your changes are back as they were, and a copy stays in the stash.",
+            actions: [new ToastAction("Show conflicts", () =>
+            {
+                SelectedTabIndex = 0;
+                Changes.SelectedConflict ??= Changes.ConflictFiles.FirstOrDefault();
+            })]);
     }
 
     private void ShowNotice(string text) => Notifications.Show(ToastKind.Success, text, actions: ActionsFor(text));

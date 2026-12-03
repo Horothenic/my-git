@@ -466,13 +466,8 @@ public sealed partial class OperationViewModel : ObservableObject
         });
     }
 
-    private async Task RestoreStashAsync(string repository)
-    {
-        if (!await _rebase.RestorePendingStashAsync(repository))
-        {
-            MessageRaised?.Invoke("Your uncommitted changes clash with the result, so they stayed in the stash (Stashes, in the Changes tab).");
-        }
-    }
+    // A clash leaves the clashing files as conflicts, and the window says so (with "Show conflicts").
+    private Task RestoreStashAsync(string repository) => _rebase.RestorePendingStashAsync(repository);
 
     private async Task RunAsync(Func<Task> action)
     {

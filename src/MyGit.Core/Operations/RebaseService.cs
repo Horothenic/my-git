@@ -1,5 +1,6 @@
 using System.Text;
 using MyGit.Core.Git;
+using MyGit.Core.Stashes;
 
 namespace MyGit.Core.Operations;
 
@@ -228,8 +229,15 @@ public sealed class RebaseService
             return true;
         }
 
-        var sha = (await File.ReadAllTextAsync(note, cancellationToken)).Trim();
+        // The note: the stash's id, then the files that were staged when it was made (one per line).
+        var lines = (await File.ReadAllTextAsync(note, cancellationToken)).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         File.Delete(note);
+        if (lines.Length == 0)
+        {
+            return true;
+        }
+
+        var sha = lines[0];
 
         // Find it by id (its position in the stash list may have changed) and pop it.
         var list = await _git.RunAsync(repositoryPath, ["stash", "list", "--format=%gd %H"], cancellationToken: cancellationToken);
@@ -239,8 +247,7 @@ public sealed class RebaseService
             return true; // already gone (applied by hand)
         }
 
-        var pop = await _git.RunAsync(repositoryPath, ["stash", "pop", entry], cancellationToken: cancellationToken);
-        return pop.Succeeded;
+        return await new StashRestore(_git).PopAsync(repositoryPath, entry, lines[1..], cancellationToken) == StashRestoreOutcome.Restored;
     }
 
     /// <summary>True when a rebase started with auto-stash is still holding the stash.</summary>
@@ -260,8 +267,10 @@ public sealed class RebaseService
     {
         // git's own --autostash leaves new (untracked) files behind; stash them too so they come along.
         var stashed = false;
+        IReadOnlyList<string> stagedBefore = [];
         if (autoStash)
         {
+            stagedBefore = await new StashRestore(_git).StagedPathsAsync(repositoryPath, cancellationToken);
             var push = await _git.RunCheckedAsync(
                 repositoryPath,
                 ["stash", "push", "--include-untracked", "--message", $"My Git: before {label}"],
@@ -281,7 +290,7 @@ public sealed class RebaseService
         {
             if (stashed)
             {
-                await RememberStashAsync(repositoryPath, cancellationToken);
+                await RememberStashAsync(repositoryPath, stagedBefore, cancellationToken);
             }
 
             return result.Succeeded ? RebaseOutcome.Stopped : RebaseOutcome.Conflict;
@@ -294,7 +303,8 @@ public sealed class RebaseService
 
         if (stashed)
         {
-            await _git.RunAsync(repositoryPath, ["stash", "pop"], cancellationToken: cancellationToken);
+            // With its staging back; a clash leaves only the clashing files as conflicts (the window says so).
+            await new StashRestore(_git).PopAsync(repositoryPath, null, stagedBefore, cancellationToken);
         }
 
         if (!result.Succeeded)
@@ -312,10 +322,11 @@ public sealed class RebaseService
         return Directory.Exists(Path.Combine(gitDir, "rebase-merge")) || Directory.Exists(Path.Combine(gitDir, "rebase-apply"));
     }
 
-    private async Task RememberStashAsync(string repositoryPath, CancellationToken cancellationToken)
+    private async Task RememberStashAsync(string repositoryPath, IReadOnlyList<string> stagedBefore, CancellationToken cancellationToken)
     {
         var top = await _git.RunCheckedAsync(repositoryPath, ["rev-parse", "stash@{0}"], cancellationToken: cancellationToken);
-        await File.WriteAllTextAsync(await PendingStashFileAsync(repositoryPath, cancellationToken), top.StandardOutput.Trim(), cancellationToken);
+        var note = string.Join('\n', [top.StandardOutput.Trim(), .. stagedBefore]);
+        await File.WriteAllTextAsync(await PendingStashFileAsync(repositoryPath, cancellationToken), note, cancellationToken);
     }
 
     // A note inside .git (never committed or pushed) instead of the repository's config.
