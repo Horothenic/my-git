@@ -34,6 +34,13 @@ public sealed class RebaseService
         _git = git;
     }
 
+    /// <summary>True when the branch already has everything in <paramref name="onto"/> (a rebase would change nothing).</summary>
+    public async Task<bool> ContainsAsync(string repositoryPath, string onto, CancellationToken cancellationToken = default)
+    {
+        var result = await _git.RunAsync(repositoryPath, ["merge-base", "--is-ancestor", onto, "HEAD"], cancellationToken: cancellationToken);
+        return result.Succeeded;
+    }
+
     /// <summary>How many of your commits would be replayed onto <paramref name="onto"/>.</summary>
     public async Task<int> CountCommitsToReplayAsync(string repositoryPath, string onto, CancellationToken cancellationToken = default)
     {
@@ -142,7 +149,7 @@ public sealed class RebaseService
             environment[name] = value;
         }
 
-        string[] arguments = upstream is null ? ["rebase", "-i", "--root"] : ["rebase", "-i", upstream];
+        string[] arguments = upstream is null ? ["rebase", "-i", "--empty=drop", "--root"] : ["rebase", "-i", "--empty=drop", upstream];
         return await RunRebaseAsync(repositoryPath, arguments, environment, autoStash, "an interactive rebase", cancellationToken);
     }
 

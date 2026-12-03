@@ -157,6 +157,30 @@ public sealed class SideRebaseTests
     }
 
     [Fact]
+    public async Task APlainRebase_DropsACommitTheTargetAlreadyHas_LikeGitRebase()
+    {
+        var repository = await TempRepository.CreateAsync();
+        using var _ = repository;
+        await repository.RunAsync("config", "core.autocrlf", "false");
+        await repository.CommitFileAsync("base.txt", "base\n", "base");
+        await repository.RunAsync("switch", "-q", "-c", "feature");
+        await repository.CommitFileAsync("fix.txt", "fix\n", "fix");
+        var fix = (await repository.RunAsync("rev-parse", "HEAD")).StandardOutput.Trim();
+        await repository.CommitFileAsync("own.txt", "own\n", "own work");
+
+        // main got the same fix (cherry-picked) plus its own commit.
+        await repository.RunAsync("switch", "-q", "main");
+        await repository.RunAsync("cherry-pick", fix);
+        await repository.CommitFileAsync("main.txt", "main\n", "main work");
+        await repository.RunAsync("switch", "-q", "feature");
+
+        var plan = await PlanAsync(repository, "main");
+        Assert.Equal(SideRebaseOutcome.Done, await Service.RebaseAsync(repository.Path, "feature", "main", plan));
+
+        Assert.Equal(["own work", "main work", "fix", "base"], await SubjectsAsync(repository));
+    }
+
+    [Fact]
     public async Task AFailedRebase_LeavesNoSideFolderBehind()
     {
         var (repository, _) = await ThreeCommitsAsync();
