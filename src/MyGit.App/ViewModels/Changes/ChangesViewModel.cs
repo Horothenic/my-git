@@ -531,11 +531,69 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     public Task ToggleStageAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection, bool fromStaged) =>
         fromStaged ? UnstageAsync(selection) : StageAsync(selection);
 
-    public Task StageAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection) =>
-        RunAsync(repository => _changes.StageAsync(repository, PathsOf(selection)));
+    /// <summary>Moves the files to Staged at once; git catches up in the background (they move back if it fails).</summary>
+    public Task StageAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection)
+    {
+        var files = FilesOf(selection).Select(file => file.Path).ToList();
+        var paths = PathsOf(selection);
+        RunInBackground(Describe("Staging", files), _staging, files, "Couldn't stage", repository => _changes.StageAsync(repository, paths));
+        return Task.CompletedTask;
+    }
 
-    public Task UnstageAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection) =>
-        RunAsync(repository => _changes.UnstageAsync(repository, PathsOf(selection), Diff.StagedAgainst));
+    /// <summary>Moves the files back to Unstaged at once; git catches up in the background.</summary>
+    public Task UnstageAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection)
+    {
+        var files = FilesOf(selection).Select(file => file.Path).ToList();
+        var paths = PathsOf(selection);
+        var stagedAgainst = Diff.StagedAgainst;
+        RunInBackground(Describe("Unstaging", files), _unstaging, files, "Couldn't unstage", repository => _changes.UnstageAsync(repository, paths, stagedAgainst));
+        return Task.CompletedTask;
+    }
+
+    // ---- Changes that show at once while git catches up (stage, unstage, discard) ----
+
+    // One git command at a time: quick Enters in a row mustn't trip over git's index lock.
+    private readonly SemaphoreSlim _gitQueue = new(1, 1);
+    private readonly HashSet<string> _staging = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _unstaging = new(StringComparer.Ordinal);
+
+    private static string Describe(string verb, IReadOnlyList<string> files) =>
+        files.Count == 1 ? $"{verb} {Path.GetFileName(files[0])}" : $"{verb} {files.Count} files";
+
+    // Marks the files as moved (the lists show them in their new place), runs git in the queue, then refreshes.
+    private void RunInBackground(string description, HashSet<string> pending, IReadOnlyList<string> files, string failure, Func<string, Task> work)
+    {
+        if (RepositoryPath is not { } repository || files.Count == 0)
+        {
+            return;
+        }
+
+        pending.UnionWith(files);
+        UpdateTrees();
+        _ = RunAsync();
+
+        async Task RunAsync()
+        {
+            BackgroundWork?.Invoke(description, false);
+            await _gitQueue.WaitAsync();
+            try
+            {
+                await work(repository);
+            }
+            catch (Exception exception) when (exception is GitCommandException or IOException or UnauthorizedAccessException)
+            {
+                MessageRaised?.Invoke($"{failure}: {exception.Message}");
+            }
+            finally
+            {
+                pending.ExceptWith(files);
+                _gitQueue.Release();
+                BackgroundWork?.Invoke(description, true);
+            }
+
+            await RefreshAsync(); // the real state (anything that didn't work moves back)
+        }
+    }
 
     /// <summary>Del: throw away unstaged changes, after asking.</summary>
     public async Task DiscardAsync(IReadOnlyCollection<FileTreeNodeViewModel> selection)
@@ -591,6 +649,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         async Task RunDiscardAsync()
         {
             BackgroundWork?.Invoke(description, false);
+            await _gitQueue.WaitAsync();
             try
             {
                 await discard(repository);
@@ -603,6 +662,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             {
                 _discarding.ExceptWith(list);
                 _discardingAll &= !all;
+                _gitQueue.Release();
                 BackgroundWork?.Invoke(description, true);
             }
 
@@ -656,9 +716,9 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     /// <summary>Stage or unstage the file shown in the diff (buttons in the diff header).</summary>
     [RelayCommand]
     private Task StageShownFileAsync() =>
-        Diff.Change is { } change ? RunAsync(repository => Diff.IsStaged
-            ? _changes.UnstageAsync(repository, [change.Path], Diff.StagedAgainst)
-            : _changes.StageAsync(repository, [change.Path])) : Task.CompletedTask;
+        Diff.Change is not { } change ? Task.CompletedTask
+        : Diff.IsStaged ? (Staged.FindFile(change.Path) is { } staged ? UnstageAsync([staged]) : Task.CompletedTask)
+        : Unstaged.FindFile(change.Path) is { } unstaged ? StageAsync([unstaged]) : Task.CompletedTask;
 
     [RelayCommand]
     private Task DiscardShownFileAsync() =>
@@ -892,6 +952,9 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     // exactly what the amended commit will hold. Unstaging one takes it out of the commit.
     private async Task ShowAmendFilesAsync(bool amend)
     {
+        // First, at once: add (or take away) the last commit's files in Staged. The exact comparison follows.
+        await PreviewAmendFilesAsync(amend);
+
         try
         {
             Diff.StagedAgainst = amend && RepositoryPath is { } repository && await _changes.HasCommitsAsync(repository)
@@ -905,6 +968,49 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         }
 
         await RefreshAsync();
+    }
+
+    // What Staged held just before Amend was ticked, to put back when it's unticked.
+    private HashSet<string>? _stagedBeforeAmend;
+
+    private async Task PreviewAmendFilesAsync(bool amend)
+    {
+        if (RepositoryPath is not { } repository)
+        {
+            return;
+        }
+
+        try
+        {
+            if (amend)
+            {
+                _stagedBeforeAmend = _status.Staged.Select(change => change.Path).ToHashSet(StringComparer.Ordinal);
+                var last = await _changes.GetLastCommitFilesAsync(repository);
+                if (!IsAmend || RepositoryPath != repository)
+                {
+                    return; // unticked (or another repository) meanwhile
+                }
+
+                var staged = _status.Staged.Concat(last).DistinctBy(change => change.Path).OrderBy(change => change.Path, StringComparer.Ordinal).ToList();
+                _status = _status with { Staged = staged };
+            }
+            else if (_stagedBeforeAmend is { } before)
+            {
+                var last = (await _changes.GetLastCommitFilesAsync(repository)).Select(change => change.Path).Where(path => !before.Contains(path)).ToHashSet(StringComparer.Ordinal);
+                if (IsAmend || RepositoryPath != repository)
+                {
+                    return;
+                }
+
+                _status = _status with { Staged = _status.Staged.Where(change => !last.Contains(change.Path)).ToList() };
+            }
+
+            UpdateTrees();
+        }
+        catch (Exception exception) when (exception is GitCommandException or IOException)
+        {
+            // Only a preview: the real refresh right after shows the truth (and any error).
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanCommit))]
@@ -1017,8 +1123,17 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     {
         // Conflicts get their own list above Unstaged, and are never hidden.
         var conflicts = _sideConflicts ?? _status.Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList();
-        // Files being discarded in the background are already gone from the lists.
-        var others = (_discardingAll ? [] : _status.Unstaged.Where(change => !_discarding.Contains(change.Path)))
+        // Files being discarded in the background are already gone, and ones being staged or unstaged already moved.
+        var unstagedNow = (_discardingAll ? [] : _status.Unstaged.Where(change => !_discarding.Contains(change.Path))).ToList();
+        var stagedNow = _discardingAll ? [] : _status.Staged;
+        var toStaged = unstagedNow.Where(change => _staging.Contains(change.Path))
+            .Select(change => change.Kind == ChangeKind.Untracked ? change with { Kind = ChangeKind.Added } : change);
+        var toUnstaged = stagedNow.Where(change => _unstaging.Contains(change.Path))
+            .Select(change => change.Kind == ChangeKind.Added ? change with { Kind = ChangeKind.Untracked } : change);
+        var stagedView = stagedNow.Where(change => !_unstaging.Contains(change.Path)).Concat(toStaged)
+            .DistinctBy(change => change.Path).OrderBy(change => change.Path, StringComparer.Ordinal).ToList();
+        var others = unstagedNow.Where(change => !_staging.Contains(change.Path)).Concat(toUnstaged)
+            .DistinctBy(change => change.Path).OrderBy(change => change.Path, StringComparer.Ordinal)
             .Where(change => change.Kind != ChangeKind.Conflicted).ToList();
         UpdateConflicts(conflicts);
 
@@ -1026,7 +1141,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         var visible = others.Where(change => !_hidden.IsHidden(_hiddenKey, change.Path)).ToList();
 
         Unstaged.Update(IsShowingHidden ? hidden : visible, IsFlat);
-        Staged.Update(_discardingAll ? [] : _status.Staged, IsFlat);
+        Staged.Update(stagedView, IsFlat);
 
         _visibleUnstagedCount = visible.Count;
         UnstagedCount = Unstaged.FileCount;

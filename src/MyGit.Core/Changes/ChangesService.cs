@@ -36,6 +36,16 @@ public sealed class ChangesService
         return parent.Succeeded ? parent.StandardOutput.Trim() : EmptyTree;
     }
 
+    /// <summary>The files the last commit changed (none before the first commit). One quick git call.</summary>
+    public async Task<IReadOnlyList<FileChange>> GetLastCommitFilesAsync(string repositoryPath, CancellationToken cancellationToken = default)
+    {
+        var files = await _git.RunAsync(
+            repositoryPath,
+            ["--no-optional-locks", "diff-tree", "--no-commit-id", "--name-status", "-r", "-z", "-M", "--root", "HEAD"],
+            cancellationToken: cancellationToken);
+        return files.Succeeded ? History.HistoryService.ParseNameStatus(files.StandardOutput) : [];
+    }
+
     /// <param name="stagedAgainst">
     /// Null: Staged is what's new since the last commit. While amending: <see cref="GetAmendBaseAsync"/>.
     /// </param>
