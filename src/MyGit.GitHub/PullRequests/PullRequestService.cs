@@ -136,10 +136,15 @@ public sealed class PullRequestService
     public async Task<IReadOnlyList<ReviewerCandidate>> GetReviewerCandidatesAsync(GitHubRepositoryId repository)
     {
         var client = Client();
-        var people = await client.Issue.Assignee.GetAllForRepository(repository.Owner, repository.Name, new ApiOptions { PageSize = 100, PageCount = 10 });
+
+        // With their names ("Sam" finds Esildor): the REST list only has logins, GraphQL has both.
+        var named = await AssignableUsersWithNamesAsync(repository);
+        var people = named ?? (await client.Issue.Assignee.GetAllForRepository(repository.Owner, repository.Name, new ApiOptions { PageSize = 100, PageCount = 10 }))
+            .Select(user => (user.Login, (string?)user.Name))
+            .ToList();
         var candidates = people
             .Where(user => !string.Equals(user.Login, CurrentLogin, StringComparison.OrdinalIgnoreCase))
-            .Select(user => new ReviewerCandidate(user.Login, user.Name, IsTeam: false))
+            .Select(user => new ReviewerCandidate(user.Login, string.IsNullOrWhiteSpace(user.Name) ? null : user.Name, IsTeam: false))
             .ToList();
 
         try
@@ -153,6 +158,57 @@ public sealed class PullRequestService
         }
 
         return candidates;
+    }
+
+    // GitHub's GraphQL API: the same people (assignableUsers) with their display names. Null when it can't be asked.
+    private async Task<List<(string Login, string? Name)>?> AssignableUsersWithNamesAsync(GitHubRepositoryId repository)
+    {
+        if (_accounts.AccessToken is not { } token)
+        {
+            return null;
+        }
+
+        const string Query = "query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){assignableUsers(first:100,after:$after){nodes{login name} pageInfo{hasNextPage endCursor}}}}";
+        using var http = new HttpClient();
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"{GitHubAppInfo.ProductName}/1.0");
+        http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+        var people = new List<(string Login, string? Name)>();
+        string? after = null;
+        for (var page = 0; page < 20; page++)
+        {
+            var body = System.Text.Json.JsonSerializer.Serialize(new { query = Query, variables = new { owner = repository.Owner, name = repository.Name, after } });
+            using var response = await http.PostAsync("https://api.github.com/graphql", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+            if (!response.IsSuccessStatusCode)
+            {
+                // A rejected sign-in is said like everywhere else ("sign in again"); anything else falls back to logins only.
+                return response.StatusCode == System.Net.HttpStatusCode.Unauthorized
+                    ? throw new HttpRequestException("GitHub turned the sign-in down", null, System.Net.HttpStatusCode.Unauthorized)
+                    : null;
+            }
+
+            using var json = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            if (!json.RootElement.TryGetProperty("data", out var data) || data.GetProperty("repository").ValueKind == System.Text.Json.JsonValueKind.Null)
+            {
+                return null;
+            }
+
+            var users = data.GetProperty("repository").GetProperty("assignableUsers");
+            foreach (var node in users.GetProperty("nodes").EnumerateArray())
+            {
+                people.Add((node.GetProperty("login").GetString()!, node.TryGetProperty("name", out var name) ? name.GetString() : null));
+            }
+
+            var info = users.GetProperty("pageInfo");
+            if (!info.GetProperty("hasNextPage").GetBoolean())
+            {
+                return people;
+            }
+
+            after = info.GetProperty("endCursor").GetString();
+        }
+
+        return people;
     }
 
     /// <summary>
