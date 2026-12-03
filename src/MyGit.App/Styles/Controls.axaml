@@ -438,6 +438,16 @@
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>
 
+  <!-- The "N running" pill in the toolbar -->
+  <Style Selector="Button.activity-pill">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="9,3" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+  </Style>
+
   <!-- Toasts (top right) -->
   <Style Selector="Border.toast">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />

@@ -42,6 +42,13 @@ public sealed partial class MainWindowViewModel
         Updates = updates;
         updates.NoticeRaised += Sync.ShowNotice;
         updates.MessageRaised += ShowMessage;
+        updates.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(UpdatesViewModel.IsChecking))
+            {
+                Activity.Track("updates", "Checking for updates", updates.IsChecking);
+            }
+        };
 
         // A downloaded update: a toast that stays until you restart (or it's applied next time My Git starts).
         updates.PropertyChanged += (_, e) =>

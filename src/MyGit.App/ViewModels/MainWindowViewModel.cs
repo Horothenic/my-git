@@ -60,6 +60,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PullRequests.NoticeRaised += Sync.ShowNotice;
         PullRequests.MessageRaised += ShowMessage;
         Stacks = createStacks(pullRequests, branches);
+        WatchActivity(); // after Stacks exists: it follows Stacks' busy flag too
         Stacks.MessageRaised += ShowMessage;
         Stacks.NoticeRaised += Sync.ShowNotice;
         Stacks.RepositoryChanged += RefreshAsync;
@@ -172,6 +173,49 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Every message and note in the app: toasts in the top right, and the bell's list.</summary>
     public NotificationsViewModel Notifications { get; }
+
+    /// <summary>The "N running" pill: what's working in the background.</summary>
+    public ActivityViewModel Activity { get; } = new();
+
+    // Follows the busy flags of everything that works in the background.
+    private void WatchActivity()
+    {
+        Sync.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Sync.Running))
+            {
+                Activity.Track("sync", Sync.Running switch
+                {
+                    SyncOperation.Fetch => "Fetching",
+                    SyncOperation.Pull => "Pulling",
+                    SyncOperation.Push => "Pushing",
+                    _ => string.Empty,
+                }, Sync.Running != SyncOperation.None);
+            }
+        };
+        Changes.BackgroundWork += (description, done) => Activity.Track($"discard:{description}", description, !done);
+        Operation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Operation.IsBusy))
+            {
+                Activity.Track("operation", "Rebasing", Operation.IsBusy);
+            }
+        };
+        PullRequests.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PullRequests.IsBusy))
+            {
+                Activity.Track("pull-requests", "Talking to GitHub (pull requests)", PullRequests.IsBusy);
+            }
+        };
+        Stacks.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Stacks.IsBusy))
+            {
+                Activity.Track("stacks", "Updating the stack", Stacks.IsBusy);
+            }
+        };
+    }
 
     /// <summary>For a toast's Copy button (set by the app: the clipboard needs the window).</summary>
     public Func<string, Task>? CopyText { get; set; }

@@ -54,6 +54,15 @@ public sealed partial class MainWindow : Window
         }, RoutingStrategies.Bubble);
         BranchPickerOverlay.AddHandler(KeyDownEvent, OnBranchPickerKeyDown, RoutingStrategies.Tunnel);
 
+        // The "running" list: a click outside closes it.
+        ActivityOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == ActivityOverlay)
+            {
+                ViewModel?.Activity.CloseListCommand.Execute(null);
+            }
+        };
+
         // The bell's list: a click outside closes it.
         BellOverlay.PointerPressed += (_, e) =>
         {

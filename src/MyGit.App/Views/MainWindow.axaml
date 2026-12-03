@@ -25,6 +25,14 @@
 
         <!-- Right side: theme + account -->
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
+          <!-- What's working in the background (only while something is); a click lists them -->
+          <Button Classes="activity-pill" Command="{Binding Activity.ToggleListCommand}" IsVisible="{Binding Activity.IsRunning}"
+                  AutomationProperties.Name="Running in the background" ToolTip.Tip="Working in the background" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Foreground="{DynamicResource AccentBrush}" />
+              <TextBlock Text="{Binding Activity.CountText}" FontSize="12" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
           <!-- This session's messages; the number counts unread warnings and errors -->
           <Button Classes="toolbar-icon" BorderThickness="0" Command="{Binding Notifications.ToggleHistoryCommand}"
                   AutomationProperties.Name="Notifications" ToolTip.Tip="Notifications">
@@ -666,6 +674,27 @@
       <Button Classes="link" HorizontalAlignment="Right" Content="{Binding Notifications.MoreText}" IsVisible="{Binding Notifications.HasMore}"
               Command="{Binding Notifications.ToggleHistoryCommand}" ToolTip.Tip="See them all" />
     </StackPanel>
+
+    <!-- ===== What's running in the background (the "N running" pill) ===== -->
+    <Border x:Name="ActivityOverlay" Background="Transparent" IsVisible="False" controls:PopupFade.IsOpen="{Binding Activity.IsListOpen}">
+      <Border Classes="palette" Width="320" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,190,0">
+        <StackPanel Margin="12" Spacing="6">
+          <TextBlock Text="Running in the background" FontWeight="SemiBold" />
+          <ItemsControl ItemsSource="{Binding Activity.Items}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ActivityItem">
+                <DockPanel Margin="0,3">
+                  <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding ElapsedText}" VerticalAlignment="Center" />
+                  <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Margin="0,0,8,0" Foreground="{DynamicResource AccentBrush}" />
+                  <TextBlock Text="{Binding Description}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="caption" Text="When each one ends, its toast says how it went." TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </Border>
 
     <!-- ===== The bell's list: this session's messages ===== -->
     <Border x:Name="BellOverlay" Background="Transparent" IsVisible="False" controls:PopupFade.IsOpen="{Binding Notifications.IsHistoryOpen}">
