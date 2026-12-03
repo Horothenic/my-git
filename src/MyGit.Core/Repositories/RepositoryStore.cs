@@ -23,7 +23,7 @@ public sealed class RepositoryStore
 
     public IReadOnlyList<RepositoryInfo> Repositories => _repositories;
 
-    /// <summary>Adds a repository. Returns false if it is already in the list.</summary>
+    /// <summary>Adds a repository at the end of the list (the order is yours: it sets Ctrl+1…9). False if it's already listed.</summary>
     public bool Add(RepositoryInfo repository)
     {
         if (Contains(repository.Path))
@@ -32,9 +32,23 @@ public sealed class RepositoryStore
         }
 
         _repositories.Add(repository);
-        _repositories.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         Save();
         return true;
+    }
+
+    /// <summary>Moves a repository to <paramref name="index"/> in the list (clamped), keeping the rest in order.</summary>
+    public void Move(string path, int index)
+    {
+        var from = _repositories.FindIndex(r => SamePath(r.Path, path));
+        if (from < 0)
+        {
+            return;
+        }
+
+        var repository = _repositories[from];
+        _repositories.RemoveAt(from);
+        _repositories.Insert(Math.Clamp(index, 0, _repositories.Count), repository);
+        Save();
     }
 
     public bool Remove(string path)

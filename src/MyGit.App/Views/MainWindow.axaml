@@ -163,7 +163,8 @@
         <StackPanel Orientation="Horizontal">
 
           <!-- Repository dropdown -->
-          <Button x:Name="RepositoryButton" Classes="toolbar-dropdown">
+          <Button x:Name="RepositoryButton" Classes="toolbar-dropdown" Command="{Binding RepositoryPicker.OpenPickerCommand}"
+                  ToolTip.Tip="Your repositories (Ctrl+R). Ctrl+1…9 opens them by their place in the list.">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <mi:MaterialIcon Grid.Column="0" Kind="SourceRepository" Width="18" Height="18" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -173,100 +174,6 @@
               <mi:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="16" Height="16" />
             </Grid>
 
-            <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedLeft">
-                <StackPanel x:DataType="vm:MainWindowViewModel" Width="340" Spacing="8">
-                  <TextBox PlaceholderText="Filter repositories"
-                           Text="{Binding RepositoryPicker.FilterText}" />
-
-                  <TextBlock Classes="caption" Margin="4,4"
-                             IsVisible="{Binding !RepositoryPicker.HasRepositories}"
-                             Text="No repositories yet. Add a local folder to start." />
-
-                  <ScrollViewer MaxHeight="360">
-                    <ItemsControl ItemsSource="{Binding RepositoryPicker.Items}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:RepositoryItemViewModel">
-                          <Button Classes="list-row"
-                                  Classes.current="{Binding IsCurrent}"
-                                  Command="{Binding OpenCommand}"
-                                  ToolTip.Tip="{Binding Path}">
-                            <Button.ContextMenu>
-                              <ContextMenu>
-                                <MenuItem Header="Show in Explorer" Command="{Binding ShowInExplorerCommand}" />
-                                <MenuItem Header="Remove from list" Command="{Binding RemoveCommand}" />
-                              </ContextMenu>
-                            </Button.ContextMenu>
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                              <Panel Grid.Column="0" VerticalAlignment="Center">
-                                <mi:MaterialIcon Kind="Check" Width="16" Height="16"
-                                                 Foreground="{DynamicResource AccentBrush}"
-                                                 IsVisible="{Binding IsCurrent}" />
-                                <mi:MaterialIcon Kind="FolderOutline" Width="16" Height="16"
-                                                 IsVisible="{Binding !IsCurrent}" />
-                              </Panel>
-                              <StackPanel Grid.Column="1">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                  <TextBlock Text="{Binding Name}" />
-                                  <TextBlock Text="(missing)" Foreground="{DynamicResource DangerBrush}"
-                                             IsVisible="{Binding IsMissing}" />
-                                </StackPanel>
-                                <TextBlock Classes="caption" Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" />
-                              </StackPanel>
-                            </Grid>
-                          </Button>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </ScrollViewer>
-
-                  <StackPanel Spacing="2" IsVisible="{Binding HasRepository}">
-                    <TextBlock Classes="caption" Text="This repository" Margin="6,2,0,2" />
-                    <Button Classes="list-row" Command="{Binding OpenInEditorCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="CodeBraces" Width="16" Height="16" />
-                        <TextBlock Text="{Binding OpenInEditorText}" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding OpenInTerminalCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="Console" Width="16" Height="16" />
-                        <TextBlock Text="{Binding OpenInTerminalText}" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding ShowRepositoryInExplorerCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="FolderOpenOutline" Width="16" Height="16" />
-                        <TextBlock Text="Show in Explorer" />
-                      </StackPanel>
-                    </Button>
-                    <Button Classes="list-row" Command="{Binding OpenOnGitHubCommand}" IsVisible="{Binding PullRequests.IsGitHubRepository}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <mi:MaterialIcon Kind="Github" Width="16" Height="16" />
-                        <TextBlock Text="Open on GitHub" />
-                      </StackPanel>
-                    </Button>
-                  </StackPanel>
-
-                  <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Command="{Binding RepositoryPicker.AddLocalCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <mi:MaterialIcon Kind="FolderPlusOutline" Width="16" Height="16" />
-                        <TextBlock Text="Add local" />
-                      </StackPanel>
-                    </Button>
-                    <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                            Command="{Binding CloneCommand}">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <mi:MaterialIcon Kind="CloudDownloadOutline" Width="16" Height="16" />
-                        <TextBlock Text="Clone" />
-                      </StackPanel>
-                    </Button>
-                  </Grid>
-                </StackPanel>
-              </Flyout>
-            </Button.Flyout>
           </Button>
 
           <!-- Branch dropdown: switch, new, fast-forward, rename, delete -->
@@ -472,6 +379,110 @@
   </DockPanel>
 
     <!-- ===== Branch picker (the Branch button, Ctrl+B): one wide column, so long names show in full ===== -->
+    <!-- ===== Repositories (the Repository button, Ctrl+R): like the branch picker; reorder sets Ctrl+1…9 ===== -->
+    <Border x:Name="RepositoryOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding RepositoryPicker.IsOpen}">
+      <Border x:Name="RepositoryPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="560">
+                <StackPanel x:DataType="vm:MainWindowViewModel" Spacing="8" Margin="14">
+                  <TextBox x:Name="RepositorySearchBox" PlaceholderText="Search your repositories"
+                           Text="{Binding RepositoryPicker.FilterText}" />
+
+                  <TextBlock Classes="caption" Margin="4,4"
+                             IsVisible="{Binding !RepositoryPicker.HasRepositories}"
+                             Text="No repositories yet. Add a local folder to start." />
+
+                  <ScrollViewer MaxHeight="420">
+                    <ItemsControl x:Name="RepositoryRows" ItemsSource="{Binding RepositoryPicker.Items}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RepositoryItemViewModel">
+                          <Button Classes="list-row repo-row"
+                                  Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}"
+                                  Command="{Binding OpenCommand}"
+                                  ToolTip.Tip="{Binding Path}">
+                            <Button.ContextMenu>
+                              <ContextMenu>
+                                <MenuItem Header="Show in Explorer" Command="{Binding ShowInExplorerCommand}" />
+                                <MenuItem Header="Remove from list" Command="{Binding RemoveCommand}" />
+                              </ContextMenu>
+                            </Button.ContextMenu>
+                            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+                              <!-- Drag to reorder (or Alt+↑ ↓): the order sets Ctrl+1…9 -->
+                              <Border Grid.Column="3" Classes="repo-grip" ToolTip.Tip="Drag to reorder (or Alt+↑ ↓)"
+                                      IsVisible="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RepositoryPicker.CanReorder}">
+                                <mi:MaterialIcon Kind="DragVertical" Width="16" Height="16" Foreground="{DynamicResource TextMutedBrush}" />
+                              </Border>
+                              <Border Grid.Column="1" Classes="key" IsVisible="{Binding HasShortcut}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding ShortcutText}" />
+                              </Border>
+                              <Panel Grid.Column="0" VerticalAlignment="Center">
+                                <mi:MaterialIcon Kind="Check" Width="16" Height="16"
+                                                 Foreground="{DynamicResource AccentBrush}"
+                                                 IsVisible="{Binding IsCurrent}" />
+                                <mi:MaterialIcon Kind="FolderOutline" Width="16" Height="16"
+                                                 IsVisible="{Binding !IsCurrent}" />
+                              </Panel>
+                              <StackPanel Grid.Column="2">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                  <TextBlock Text="{Binding Name}" FontSize="14" />
+                                  <TextBlock Text="(missing)" Foreground="{DynamicResource DangerBrush}"
+                                             IsVisible="{Binding IsMissing}" />
+                                </StackPanel>
+                                <TextBlock Classes="caption" Text="{Binding Path}" TextTrimming="PrefixCharacterEllipsis" />
+                              </StackPanel>
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+
+                  <StackPanel Spacing="2" IsVisible="{Binding HasRepository}">
+                    <TextBlock Classes="caption" Text="This repository" Margin="6,2,0,2" />
+                    <Button Classes="list-row" Command="{Binding OpenInEditorCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="CodeBraces" Width="16" Height="16" />
+                        <TextBlock Text="{Binding OpenInEditorText}" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding OpenInTerminalCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="Console" Width="16" Height="16" />
+                        <TextBlock Text="{Binding OpenInTerminalText}" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding ShowRepositoryInExplorerCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="FolderOpenOutline" Width="16" Height="16" />
+                        <TextBlock Text="Show in Explorer" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding OpenOnGitHubCommand}" IsVisible="{Binding PullRequests.IsGitHubRepository}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="Github" Width="16" Height="16" />
+                        <TextBlock Text="Open on GitHub" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding RepositoryPicker.AddLocalCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="FolderPlusOutline" Width="16" Height="16" />
+                        <TextBlock Text="Add local" />
+                      </StackPanel>
+                    </Button>
+                    <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                            Command="{Binding CloneCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <mi:MaterialIcon Kind="CloudDownloadOutline" Width="16" Height="16" />
+                        <TextBlock Text="Clone" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </StackPanel>
+      </Border>
+    </Border>
+
     <!-- Half the window wide (at least 560 px), centered, full height: sized in code-behind -->
     <Border x:Name="BranchPickerOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Branches.IsPickerOpen}">
       <Border x:Name="BranchPickerPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="560">

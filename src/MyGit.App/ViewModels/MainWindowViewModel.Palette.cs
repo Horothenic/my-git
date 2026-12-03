@@ -22,7 +22,8 @@ public sealed partial class MainWindowViewModel
         ("Ctrl+Shift+N", "New branch"),
         ("Ctrl+B", "Branches (filter)"),
         ("Ctrl+R", "Repositories (filter)"),
-        ("Ctrl+1 / 2 / 3", "Changes / History / Stacks"),
+        ("Alt+1 / 2 / 3", "Changes / History / Stacks"),
+        ("Ctrl+1 … 9", "Open your repositories, in their order (Ctrl+R to reorder)"),
         ("F5", "Refresh"),
         ("Enter", "Stage or unstage the selected files"),
         ("Ctrl+A", "Select every file in the list"),
@@ -94,7 +95,7 @@ public sealed partial class MainWindowViewModel
         Palette.Open(BuildPaletteItems());
     }
 
-    /// <summary>Ctrl+1 / 2 / 3.</summary>
+    /// <summary>Alt+1 / 2 / 3 (Changes / History / Stacks).</summary>
     [RelayCommand]
     private void SelectTab(string index) => SelectedTabIndex = int.Parse(index, System.Globalization.CultureInfo.InvariantCulture);
 
@@ -176,9 +177,9 @@ public sealed partial class MainWindowViewModel
             new(PullRequests.HasPullRequest ? "Open pull request on GitHub" : "Create pull request…", MaterialIconKind.SourcePull, PullRequests.MainCommand),
             new("Undo the last branch move", MaterialIconKind.UndoVariant, Undo.UndoLastCommand),
             new("Refresh", MaterialIconKind.Refresh, RefreshCommand, Shortcut: "F5"),
-            new("Go to Changes", MaterialIconKind.FileEditOutline, SelectTabCommand, "0", Shortcut: "Ctrl+1"),
-            new("Go to History", MaterialIconKind.History, SelectTabCommand, "1", Shortcut: "Ctrl+2"),
-            new("Go to Stacks", MaterialIconKind.LayersOutline, SelectTabCommand, "2", Shortcut: "Ctrl+3"),
+            new("Go to Changes", MaterialIconKind.FileEditOutline, SelectTabCommand, "0", Shortcut: "Alt+1"),
+            new("Go to History", MaterialIconKind.History, SelectTabCommand, "1", Shortcut: "Alt+2"),
+            new("Go to Stacks", MaterialIconKind.LayersOutline, SelectTabCommand, "2", Shortcut: "Alt+3"),
             new("New branch…", MaterialIconKind.SourceBranchPlus, Branches.NewBranchCommand, Shortcut: "Ctrl+Shift+N"),
             new("Commit", MaterialIconKind.SourceCommit, Changes.CommitCommand, Shortcut: "Ctrl+Enter"),
             new("Stash changes…", MaterialIconKind.ArchiveArrowDownOutline, StashChangesCommand),

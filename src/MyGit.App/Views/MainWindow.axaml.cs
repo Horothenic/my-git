@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -63,6 +64,19 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        // The repositories popup: a click outside closes it; keys and drag to reorder.
+        RepositoryOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == RepositoryOverlay)
+            {
+                ViewModel?.RepositoryPicker.ClosePickerCommand.Execute(null);
+            }
+        };
+        RepositoryOverlay.AddHandler(KeyDownEvent, OnRepositoryKeyDown, RoutingStrategies.Tunnel);
+        RepositoryRows.AddHandler(PointerPressedEvent, OnRepositoryDragStart, RoutingStrategies.Tunnel);
+        RepositoryRows.AddHandler(PointerMovedEvent, OnRepositoryDragMove, RoutingStrategies.Tunnel);
+        RepositoryRows.AddHandler(PointerReleasedEvent, (_, _) => _draggedRepository = null, RoutingStrategies.Tunnel);
+
         // The bell's list: a click outside closes it.
         BellOverlay.PointerPressed += (_, e) =>
         {
@@ -104,14 +118,82 @@ public sealed partial class MainWindow : Window
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
 
+    // The repository being dragged by its handle (to a new place in the list), or null.
+    private RepositoryItemViewModel? _draggedRepository;
+
+    private static RepositoryItemViewModel? RepositoryAt(object? source) =>
+        (source as Visual)?.GetSelfAndVisualAncestors().OfType<Control>().Select(control => control.DataContext).OfType<RepositoryItemViewModel>().FirstOrDefault();
+
+    private void OnRepositoryDragStart(object? sender, PointerPressedEventArgs e)
+    {
+        var onGrip = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Border>().Any(border => border.Classes.Contains("repo-grip")) == true;
+        if (onGrip && RepositoryAt(e.Source) is { } item)
+        {
+            _draggedRepository = item;
+            e.Pointer.Capture(RepositoryRows);
+            e.Handled = true; // the row's own click (open) doesn't run
+        }
+    }
+
+    private void OnRepositoryDragMove(object? sender, PointerEventArgs e)
+    {
+        if (_draggedRepository is not { } dragged || ViewModel?.RepositoryPicker is not { } picker || !e.GetCurrentPoint(RepositoryRows).Properties.IsLeftButtonPressed)
+        {
+            _draggedRepository = null;
+            return;
+        }
+
+        if (RepositoryAt(RepositoryRows.InputHitTest(e.GetPosition(RepositoryRows))) is { } over && !ReferenceEquals(over, dragged))
+        {
+            var target = picker.Items.IndexOf(over);
+            picker.MoveTo(dragged, target);
+            _draggedRepository = picker.Find(dragged.Path);
+        }
+    }
+
+    // In the repositories popup: ↑ ↓ move, Enter opens, Alt+↑ ↓ moves the repository in the list, Esc closes.
+    private void OnRepositoryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel?.RepositoryPicker is not { } picker)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+                picker.ClosePickerCommand.Execute(null);
+                break;
+            case Key.Enter:
+                picker.OpenSelected();
+                break;
+            case Key.Up or Key.Down when e.KeyModifiers == KeyModifiers.Alt && picker.SelectedItem is { } moving:
+                picker.MoveBy(moving, e.Key == Key.Down ? +1 : -1);
+                break;
+            case Key.Up or Key.Down when e.KeyModifiers == KeyModifiers.None:
+                picker.MoveSelection(e.Key == Key.Down ? +1 : -1);
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
 
         if (ViewModel is not null)
         {
-            ViewModel.RepositoryPicker.CloseRequested += () => RepositoryButton.Flyout?.Hide();
-            ViewModel.DialogOpening += () => RepositoryButton.Flyout?.Hide();
+            ViewModel.DialogOpening += () => ViewModel.RepositoryPicker.ClosePickerCommand.Execute(null);
+            ViewModel.RepositoryPicker.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(RepositoryPickerViewModel.IsOpen) && ViewModel.RepositoryPicker.IsOpen)
+                {
+                    Dispatcher.UIThread.Post(() => RepositorySearchBox.Focus(), DispatcherPriority.Input);
+                }
+            };
             ViewModel.Account.DialogOpening += () => AccountButton.Flyout?.Hide();
 
             AddShortcuts(ViewModel);
@@ -155,9 +237,10 @@ public sealed partial class MainWindow : Window
         Add(Key.U, command | KeyModifiers.Shift, viewModel.Sync.PushCommand);
         Add(Key.N, command | KeyModifiers.Shift, viewModel.Branches.NewBranchCommand);
         Add(Key.F5, KeyModifiers.None, viewModel.RefreshCommand);
-        Add(Key.D1, command, viewModel.SelectTabCommand, "0");
-        Add(Key.D2, command, viewModel.SelectTabCommand, "1");
-        Add(Key.D3, command, viewModel.SelectTabCommand, "2");
+        // The tabs are Alt+1…3 (Ctrl+1…9 opens repositories).
+        Add(Key.D1, KeyModifiers.Alt, viewModel.SelectTabCommand, "0");
+        Add(Key.D2, KeyModifiers.Alt, viewModel.SelectTabCommand, "1");
+        Add(Key.D3, KeyModifiers.Alt, viewModel.SelectTabCommand, "2");
         if (Hotkeys.IsMac)
         {
             Add(Key.OemComma, command, viewModel.OpenSettingsCommand); // ⌘, is Settings in every Mac app
@@ -193,11 +276,18 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        if (e.Key == Key.R && RepositoryButton.Flyout is Flyout { Content: Control content } flyout)
+        if (e.Key == Key.R)
         {
             e.Handled = true;
-            flyout.ShowAt(RepositoryButton);
-            Dispatcher.UIThread.Post(() => content.GetLogicalDescendants().OfType<TextBox>().FirstOrDefault()?.Focus(), DispatcherPriority.Input);
+            viewModel.RepositoryPicker.OpenPickerCommand.Execute(null);
+            return;
+        }
+
+        // Ctrl+1…9: the repositories, in your order.
+        if (e.Key is >= Key.D1 and <= Key.D9)
+        {
+            e.Handled = true;
+            viewModel.RepositoryPicker.OpenNumber(e.Key - Key.D0);
         }
     }
 

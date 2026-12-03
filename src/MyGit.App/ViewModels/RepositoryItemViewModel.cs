@@ -34,6 +34,17 @@ public sealed partial class RepositoryItemViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsCurrent { get; set; }
 
+    /// <summary>Highlighted in the popup (↑ ↓, Enter opens it).</summary>
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
+    /// <summary>"Ctrl+1"… for the first nine, else empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasShortcut))]
+    public partial string ShortcutText { get; set; } = string.Empty;
+
+    public bool HasShortcut => ShortcutText.Length > 0;
+
     [RelayCommand]
     private void Open() => _open(this);
 

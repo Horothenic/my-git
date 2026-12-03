@@ -7,7 +7,8 @@ using MyGit.Core.Repositories;
 namespace MyGit.App.ViewModels;
 
 /// <summary>
-/// The "Repository" dropdown: list, filter, add and remove repositories.
+/// The repositories popup (the Repository button, Ctrl+R): search, open, add, remove, and reorder them. The order
+/// is yours: the first nine open with Ctrl+1…9.
 /// </summary>
 public sealed partial class RepositoryPickerViewModel : ObservableObject
 {
@@ -47,6 +48,91 @@ public sealed partial class RepositoryPickerViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string FilterText { get; set; } = string.Empty;
+
+    /// <summary>The popup is showing.</summary>
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    /// <summary>The highlighted row (↑ ↓ move it, Enter opens it, Alt+↑ ↓ move it in the list).</summary>
+    public RepositoryItemViewModel? SelectedItem => Items.FirstOrDefault(item => item.IsSelected);
+
+    /// <summary>Reordering only makes sense on the whole list, not a filtered one.</summary>
+    public bool CanReorder => FilterText.Length == 0;
+
+    [RelayCommand]
+    private void OpenPicker()
+    {
+        FilterText = string.Empty;
+        Select(_allItems.FirstOrDefault(item => item.IsCurrent) ?? Items.FirstOrDefault());
+        IsOpen = true;
+    }
+
+    [RelayCommand]
+    private void ClosePicker() => IsOpen = false;
+
+    /// <summary>Ctrl+1…9: opens the n-th repository of the list.</summary>
+    public void OpenNumber(int number)
+    {
+        if (number >= 1 && number <= _allItems.Count)
+        {
+            Open(_allItems[number - 1]);
+        }
+    }
+
+    public void Select(RepositoryItemViewModel? item)
+    {
+        foreach (var each in _allItems)
+        {
+            each.IsSelected = ReferenceEquals(each, item);
+        }
+
+        OnPropertyChanged(nameof(SelectedItem));
+    }
+
+    /// <summary>↑ ↓ in the popup; returns the row now highlighted.</summary>
+    public RepositoryItemViewModel? MoveSelection(int step)
+    {
+        if (Items.Count == 0)
+        {
+            return null;
+        }
+
+        var index = SelectedItem is { } current ? Items.IndexOf(current) : -1;
+        var next = Items[Math.Clamp(index + step, 0, Items.Count - 1)];
+        Select(next);
+        return next;
+    }
+
+    /// <summary>Enter: opens the highlighted repository.</summary>
+    public void OpenSelected()
+    {
+        if (SelectedItem is { } item)
+        {
+            Open(item);
+        }
+    }
+
+    /// <summary>Alt+↑ ↓ or a drag: moves a repository up or down the list (its Ctrl+number changes with it).</summary>
+    public void MoveTo(RepositoryItemViewModel item, int index)
+    {
+        if (!CanReorder)
+        {
+            return;
+        }
+
+        _store.Move(item.Path, index);
+        Reload();
+        Select(Find(item.Path));
+    }
+
+    public void MoveBy(RepositoryItemViewModel item, int step)
+    {
+        var index = _allItems.FindIndex(each => string.Equals(each.Path, item.Path, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
+        {
+            MoveTo(item, index + step);
+        }
+    }
 
     public RepositoryItemViewModel? Find(string path) =>
         _allItems.FirstOrDefault(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
@@ -93,7 +179,15 @@ public sealed partial class RepositoryPickerViewModel : ObservableObject
         }
     }
 
-    partial void OnFilterTextChanged(string value) => ApplyFilter();
+    partial void OnFilterTextChanged(string value)
+    {
+        ApplyFilter();
+        OnPropertyChanged(nameof(CanReorder));
+        if (SelectedItem is null)
+        {
+            Select(Items.FirstOrDefault());
+        }
+    }
 
     private void Open(RepositoryItemViewModel item)
     {
@@ -103,6 +197,7 @@ public sealed partial class RepositoryPickerViewModel : ObservableObject
             return;
         }
 
+        IsOpen = false;
         CloseRequested?.Invoke();
         RepositoryOpened?.Invoke(item);
     }
@@ -129,6 +224,7 @@ public sealed partial class RepositoryPickerViewModel : ObservableObject
         {
             var item = new RepositoryItemViewModel(info, Open, Remove);
             item.IsCurrent = string.Equals(info.Path, currentPath, StringComparison.OrdinalIgnoreCase);
+            item.ShortcutText = _allItems.Count < 9 ? Hotkeys.Show($"Ctrl+{_allItems.Count + 1}") : string.Empty;
             _allItems.Add(item);
         }
 

@@ -438,6 +438,16 @@
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>
 
+  <!-- Repositories popup: the drag handle, and the row ↑ ↓ highlight -->
+  <Style Selector="Border.repo-grip">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="SizeNorthSouth" />
+    <Setter Property="Padding" Value="4,6" />
+  </Style>
+  <Style Selector="Button.repo-row.selected">
+    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+  </Style>
+
   <!-- The "N running" pill in the toolbar -->
   <Style Selector="Button.activity-pill">
     <Setter Property="Background" Value="Transparent" />
