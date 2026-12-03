@@ -198,6 +198,20 @@ public sealed class ChangesServiceTests
     }
 
     [Fact]
+    public async Task GetLastCommitFiles_ListsWhatTheLastCommitChanged()
+    {
+        using var repository = await TempRepository.CreateAsync();
+        Assert.Empty(await _service.GetLastCommitFilesAsync(repository.Path)); // no commits yet
+
+        await repository.CommitFileAsync("a.txt", "one", "first");
+        Assert.Equal([("a.txt", ChangeKind.Added)], (await _service.GetLastCommitFilesAsync(repository.Path)).Select(change => (change.Path, change.Kind)));
+
+        await repository.CommitFileAsync("a.txt", "two", "second");
+        await repository.CommitFileAsync("b.txt", "new", "third");
+        Assert.Equal([("b.txt", ChangeKind.Added)], (await _service.GetLastCommitFilesAsync(repository.Path)).Select(change => (change.Path, change.Kind)));
+    }
+
+    [Fact]
     public async Task Amending_TheFirstCommit_ComparesAgainstNothing()
     {
         using var repository = await TempRepository.CreateAsync();
