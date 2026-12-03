@@ -155,8 +155,35 @@ public sealed partial class OperationViewModel : ObservableObject
             return;
         }
 
+        if (await _rebase.ContainsAsync(repository, onto))
+        {
+            NoticeRaised?.Invoke($"{branch} already contains {ontoLabel}: nothing to rebase");
+            return;
+        }
+
         var commits = await _rebase.CountCommitsToReplayAsync(repository, onto);
         var what = commits switch { 0 => "your branch (nothing new to replay)", 1 => "your 1 commit", _ => $"your {commits} commits" };
+
+        // Like an interactive rebase that keeps every commit: it runs aside (your files, Unity and uncommitted changes
+        // aren't touched until it's done; nothing to stash), with the same overlay, conflicts and messages.
+        if (commits > 0 && await _side.GetCurrentBranchAsync(repository) is { } current)
+        {
+            if (!await _dialogs.ConfirmAsync(
+                    $"Rebase {branch} onto {ontoLabel}?",
+                    $"Replays {what} on top of {ontoLabel}. Their ids change, so if {branch} is already pushed, the next push has to be a force push. " +
+                    "It runs aside: your files and uncommitted changes aren't touched until it's done, and Abort puts everything back.",
+                    "Rebase"))
+            {
+                return;
+            }
+
+            await RunAsync(async () =>
+            {
+                var plan = (await _rebase.GetCommitsToRebaseAsync(repository, onto)).Select(commit => new RebaseStep(commit, RebaseAction.Pick)).ToList();
+                ReportSide(await _side.RebaseAsync(repository, current, onto, plan), current, $"Rebased {branch} onto {ontoLabel}");
+            });
+            return;
+        }
 
         var (confirmed, autoStash) = await _dialogs.ConfirmWithOptionAsync(
             $"Rebase {branch} onto {ontoLabel}?",
@@ -321,12 +348,12 @@ public sealed partial class OperationViewModel : ObservableObject
         });
     }
 
-    private void ReportSide(SideRebaseOutcome outcome, string branch)
+    private void ReportSide(SideRebaseOutcome outcome, string branch, string? doneText = null)
     {
         switch (outcome)
         {
             case SideRebaseOutcome.Done:
-                NoticeRaised?.Invoke($"Rebased {branch}");
+                NoticeRaised?.Invoke(doneText ?? $"Rebased {branch}");
                 break;
             case SideRebaseOutcome.Conflict:
                 MessageRaised?.Invoke("The rebase stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
@@ -466,13 +493,8 @@ public sealed partial class OperationViewModel : ObservableObject
         });
     }
 
-    private async Task RestoreStashAsync(string repository)
-    {
-        if (!await _rebase.RestorePendingStashAsync(repository))
-        {
-            MessageRaised?.Invoke("Your uncommitted changes clash with the result, so they stayed in the stash (Stashes, in the Changes tab).");
-        }
-    }
+    // A clash leaves the clashing files as conflicts, and the window says so (with "Show conflicts").
+    private Task RestoreStashAsync(string repository) => _rebase.RestorePendingStashAsync(repository);
 
     private async Task RunAsync(Func<Task> action)
     {

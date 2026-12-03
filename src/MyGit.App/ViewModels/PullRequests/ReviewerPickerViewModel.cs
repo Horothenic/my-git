@@ -19,8 +19,8 @@ public sealed record ReviewerRow(ReviewerCandidate Candidate, string Detail)
 /// </summary>
 public sealed partial class ReviewerPickerViewModel : ObservableObject
 {
-    // Results shown at once; type more to narrow it down.
-    private const int MaxRows = 8;
+    // Rows in the list (it scrolls); typing narrows it down.
+    private const int MaxRows = 200;
 
     private IReadOnlyList<ReviewerCandidate> _candidates = [];
     private IReadOnlyList<string> _recent = [];
@@ -138,13 +138,13 @@ public sealed partial class ReviewerPickerViewModel : ObservableObject
         var rank = _recent.Select((key, index) => (key, index)).ToDictionary(item => item.key, item => item.index);
 
         var matches = (query.Length == 0
-                ? available.Where(candidate => rank.ContainsKey(KeyFor(candidate)))
+                ? available
                 : available.Where(candidate =>
                     candidate.Login.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                     (candidate.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)))
             .OrderBy(candidate => rank.TryGetValue(KeyFor(candidate), out var index) ? index : int.MaxValue)
             .ThenBy(candidate => candidate.IsTeam)
-            .ThenBy(candidate => candidate.Login, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(candidate => candidate.Name ?? candidate.Login, StringComparer.OrdinalIgnoreCase)
             .Take(MaxRows)
             .ToList();
 

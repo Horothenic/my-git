@@ -160,7 +160,41 @@ public sealed partial class SyncViewModel : ObservableObject
     private Task PullFastForwardOnlyAsync() => PullWithAsync(PullMode.FastForwardOnly);
 
     [RelayCommand(CanExecute = nameof(CanPush))]
-    private Task PushAsync() => PushWithAsync(force: false);
+    private async Task PushAsync()
+    {
+        // Diverged (usually right after a rebase): a plain push would only be refused, so ask now instead of after.
+        if (Tracking.Ahead > 0 && Tracking.Behind > 0 && Tracking.Upstream is { } upstream)
+        {
+            await AskWhenDivergedAsync(upstream);
+            return;
+        }
+
+        await PushWithAsync(force: false);
+    }
+
+    /// <summary>Your branch and GitHub's copy both have commits the other doesn't: force push (after a rebase), pull first, or cancel.</summary>
+    private async Task AskWhenDivergedAsync(string upstream)
+    {
+        var choice = await _dialogs.ChooseAsync(
+            $"{Tracking.Branch} and {upstream} have gone separate ways",
+            $"You have {Plural(Tracking.Ahead)} GitHub doesn't, and GitHub has {Plural(Tracking.Behind)} you don't (as of the last fetch). " +
+            "After a rebase that's expected: force push replaces GitHub's copy with yours. Otherwise pull first, then push.",
+            ["Force push…", "Pull, then push", "Cancel"],
+            dangerIndex: 0);
+
+        if (choice == 0)
+        {
+            await ForcePushAsync();
+        }
+        else if (choice == 1)
+        {
+            await PullWithAsync(PullMode.Rebase);
+            if (Tracking.Behind == 0)
+            {
+                await PushWithAsync(force: false);
+            }
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanPush))]
     private async Task ForcePushAsync()
