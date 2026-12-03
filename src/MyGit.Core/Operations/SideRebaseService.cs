@@ -240,7 +240,7 @@ public sealed class SideRebaseService
             // Moves the branch and updates only the files that differ between the old and new commits.
             // Refuses (changing nothing) when one of them has an uncommitted change.
             var keep = await _git.RunAsync(repositoryPath, ["reset", "--quiet", "--keep", newTip], NoLfs, cancellationToken);
-            if (!keep.Succeeded)
+            if (!keep.Succeeded && !await ApplyAroundLocalChangesAsync(repositoryPath, newTip, cancellationToken))
             {
                 return SideRebaseOutcome.LocalChangesClash;
             }
@@ -252,6 +252,23 @@ public sealed class SideRebaseService
 
         await CleanUpAsync(repositoryPath, cancellationToken);
         return SideRebaseOutcome.Done;
+    }
+
+    // Uncommitted changes touch files the new commits change (Unity re-saving an asset): stash them, move the branch,
+    // and bring them back with their staging. A clash leaves only those files as conflicts (the stash stays as a copy).
+    private async Task<bool> ApplyAroundLocalChangesAsync(string repositoryPath, string newTip, CancellationToken cancellationToken)
+    {
+        var restore = new MyGit.Core.Stashes.StashRestore(_git);
+        var staged = await restore.StagedPathsAsync(repositoryPath, cancellationToken);
+        var push = await _git.RunAsync(repositoryPath, ["stash", "push", "--include-untracked", "--message", "My Git: around a rebase"], cancellationToken: cancellationToken);
+        if (!push.Succeeded || push.StandardOutput.Contains("No local changes", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var keep = await _git.RunAsync(repositoryPath, ["reset", "--quiet", "--keep", newTip], NoLfs, cancellationToken);
+        await restore.PopAsync(repositoryPath, null, staged, cancellationToken);
+        return keep.Succeeded;
     }
 
     /// <summary>Stops the side rebase and removes the side folder. The project folder and the branch were never changed.</summary>

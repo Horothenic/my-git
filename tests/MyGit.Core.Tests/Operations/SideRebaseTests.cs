@@ -137,23 +137,22 @@ public sealed class SideRebaseTests
     }
 
     [Fact]
-    public async Task UncommittedChangeThatClashes_KeepsTheBranch_UntilItsGone()
+    public async Task UncommittedChangesInTheWay_AreStashedAroundIt_AndOnlyARealClashIsLeft()
     {
         var (repository, @base) = await ThreeCommitsAsync();
         using var _ = repository;
-        await File.WriteAllTextAsync(FileIn(repository, "two.txt"), "edited\n");   // "two" is dropped below
-        var tip = (await repository.RunAsync("rev-parse", "HEAD")).StandardOutput.Trim();
+        await File.WriteAllTextAsync(FileIn(repository, "two.txt"), "edited\n");     // "two" is dropped below: a real clash
+        await File.WriteAllTextAsync(FileIn(repository, "notes.txt"), "untracked\n"); // unrelated: just comes back
         var plan = await PlanAsync(repository, @base);
         plan[1] = plan[1] with { Action = RebaseAction.Drop };
 
-        Assert.Equal(SideRebaseOutcome.LocalChangesClash, await Service.RebaseAsync(repository.Path, "main", @base, plan));
-        Assert.Equal(tip, (await repository.RunAsync("rev-parse", "HEAD")).StandardOutput.Trim());
-        Assert.Equal("edited\n", await File.ReadAllTextAsync(FileIn(repository, "two.txt")));
-        Assert.NotNull(await Service.GetPendingAsync(repository.Path));
+        Assert.Equal(SideRebaseOutcome.Done, await Service.RebaseAsync(repository.Path, "main", @base, plan));
 
-        await repository.RunAsync("restore", "two.txt");
-        Assert.Equal(SideRebaseOutcome.Done, await Service.FinishAsync(repository.Path));
         Assert.Equal(["three", "one", "base"], await SubjectsAsync(repository));
+        Assert.Null(await Service.GetPendingAsync(repository.Path));
+        Assert.Equal("untracked\n", await File.ReadAllTextAsync(FileIn(repository, "notes.txt")));
+        Assert.Equal(["two.txt"], (await repository.RunAsync("diff", "--name-only", "--diff-filter=U")).OutputLines);
+        Assert.Single((await repository.RunAsync("stash", "list")).OutputLines); // the copy
     }
 
     [Fact]
