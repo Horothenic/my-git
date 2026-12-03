@@ -44,11 +44,7 @@
               </Border>
             </Panel>
           </Button>
-          <Button Classes="toolbar-icon" BorderThickness="0"
-                  Command="{Binding ToggleThemeCommand}" AutomationProperties.Name="Switch theme"
-                  ToolTip.Tip="Switch dark / light theme">
-            <mi:MaterialIcon Kind="ThemeLightDark" Width="18" Height="18" />
-          </Button>
+          <!-- The theme is in Settings (and "Switch theme" in the command palette) -->
           <!-- Account button and menu -->
           <Button x:Name="AccountButton" Classes="toolbar-icon" BorderThickness="0" Width="NaN" Padding="10,0"
                   Command="{Binding ToggleAccountMenuCommand}">
@@ -600,7 +596,7 @@
 
     <!-- ===== What's running in the background (the "N running" pill) ===== -->
     <Border x:Name="ActivityOverlay" Background="Transparent" IsVisible="False" controls:PopupFade.IsOpen="{Binding Activity.IsListOpen}">
-      <Border Classes="palette" Width="320" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,190,0">
+      <Border Classes="palette" Width="320" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,150,0">
         <StackPanel Margin="12" Spacing="6">
           <TextBlock Text="Running in the background" FontWeight="SemiBold" />
           <ItemsControl ItemsSource="{Binding Activity.Items}">
