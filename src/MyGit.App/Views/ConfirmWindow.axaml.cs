@@ -51,7 +51,8 @@ public sealed partial class ConfirmWindow : Window
             Close();
         };
         CancelButton.Click += (_, _) => Close();
-        Opened += (_, _) => CancelButton.Focus();
+        // Enter confirms, Esc cancels: what you just asked for is one key away.
+        Opened += (_, _) => ConfirmButton.Focus();
     }
 
     public bool Confirmed { get; private set; }
