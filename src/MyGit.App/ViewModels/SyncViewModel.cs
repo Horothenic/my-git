@@ -307,7 +307,7 @@ public sealed partial class SyncViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is GitCommandException or InvalidOperationException)
         {
-            MessageRaised?.Invoke(Describe(exception));
+            MessageRaised?.Invoke($"{FailureTitle(operation)}: {Describe(exception)}");
             await RefreshAsync(repository);
         }
         finally
@@ -334,6 +334,14 @@ public sealed partial class SyncViewModel : ObservableObject
 
     /// <summary>Shows a short green note (also used by Undo, Branches, Stacks...: it goes to the toasts).</summary>
     public void ShowNotice(string text) => NoticeRaised?.Invoke(text);
+
+    // The toast's title when it fails: what didn't work ("Couldn't publish"), with git's message under it.
+    private string FailureTitle(SyncOperation operation) => operation switch
+    {
+        SyncOperation.Fetch => "Couldn't fetch",
+        SyncOperation.Pull => "Couldn't pull",
+        _ => NeedsPublish ? "Couldn't publish" : "Couldn't push",
+    };
 
     private static string Describe(Exception exception)
     {

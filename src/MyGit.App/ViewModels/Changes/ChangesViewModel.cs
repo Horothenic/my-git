@@ -285,7 +285,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         }
         catch (GitCommandException exception)
         {
-            MessageRaised?.Invoke(exception.Message);
+            MessageRaised?.Invoke($"Couldn't run {tool.Name}: {exception.Message}");
         }
         finally
         {
@@ -424,8 +424,8 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public bool HasLastCommit => LastCommit is not null;
 
-    /// <summary>Raised after a commit: (“Committed … to branch”, "5d2b739 · 2 files"). The window shows it as a toast with Undo.</summary>
-    public event Action<string, string>? CommitDone;
+    /// <summary>Raised after a commit, in parts. The window shows it as a toast with Undo.</summary>
+    public event Action<CommitToast>? CommitDone;
 
     /// <summary>For the toast's Undo button.</summary>
     public System.Windows.Input.ICommand UndoCommit => UndoLastCommitCommand;
@@ -899,7 +899,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         }
         catch (GitCommandException exception)
         {
-            MessageRaised?.Invoke(exception.Message);
+            MessageRaised?.Invoke($"Couldn't read the stash: {exception.Message}");
         }
     }
 
@@ -1031,7 +1031,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             _lastCommitMessage = message;
             _lastCommitBranch = BranchName;
             LastCommit = commit;
-            CommitDone?.Invoke(LastCommitTitle, LastCommitDetails);
+            CommitDone?.Invoke(new CommitToast(commit.WasAmend ? "Amended" : "Committed", LastCommitDetails, commit.Summary, _lastCommitBranch ?? string.Empty));
 
             // Clear the box. Reset the amend memory first so unticking Amend doesn't bring text back.
             _messageBeforeAmend = (string.Empty, string.Empty);
@@ -1043,7 +1043,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         catch (GitCommandException exception)
         {
             // Usually a commit hook said no; its output explains why.
-            MessageRaised?.Invoke(string.IsNullOrWhiteSpace(exception.Result.StandardError) ? exception.Message : exception.Result.StandardError.Trim());
+            MessageRaised?.Invoke("Couldn't commit: " + (string.IsNullOrWhiteSpace(exception.Result.StandardError) ? exception.Message : exception.Result.StandardError.Trim()));
         }
         finally
         {
@@ -1079,7 +1079,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         }
         catch (GitCommandException exception)
         {
-            MessageRaised?.Invoke(exception.Message);
+            MessageRaised?.Invoke($"Couldn't undo the commit: {exception.Message}");
         }
         finally
         {
