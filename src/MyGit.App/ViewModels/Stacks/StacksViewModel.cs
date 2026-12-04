@@ -156,6 +156,9 @@ public sealed partial class StacksViewModel : ObservableObject
 
     public event Action<string>? NoticeRaised;
 
+    /// <summary>Create PRs made some: their toast, with Open on GitHub.</summary>
+    public event Action<PullRequestToast, ToastAction>? PullRequestsCreated;
+
     /// <summary>Raised after branches moved, so the window refreshes.</summary>
     public event Func<Task>? RepositoryChanged;
 
@@ -515,6 +518,7 @@ public sealed partial class StacksViewModel : ObservableObject
         }
 
         var created = new Dictionary<string, PullRequestInfo>(StringComparer.Ordinal);
+        var commitCounts = new Dictionary<string, string>(StringComparer.Ordinal); // "1 commit", for the toast
         var templates = await _drafts.FindTemplatesAsync(repository, $"origin/{_trunk}");
         var position = 0;
         IReadOnlyList<MyGit.GitHub.PullRequests.ReviewerCandidate> keepReviewers = []; // the next PR starts with the last one's reviewers
@@ -543,6 +547,7 @@ public sealed partial class StacksViewModel : ObservableObject
             if (made && dialog.Created is { } pullRequest)
             {
                 created[head] = pullRequest;
+                commitCounts[head] = dialog.CommitSummary;
                 keepReviewers = dialog.Reviewers.Selected.ToList();
                 _pullRequests.ReportAssignmentProblems(pullRequest, await _pullRequests.ApplyAssignmentAsync(dialog, gitHub, pullRequest));
             }
@@ -572,15 +577,46 @@ public sealed partial class StacksViewModel : ObservableObject
             }
 
             var linked = await LinkOnGitHubAsync(gitHub, stack, created);
-            NoticeRaised?.Invoke((created.Count == 0
-                ? $"Updated the stack list in {numbers.Count} pull requests"
-                : $"Created {(created.Count == 1 ? "1 pull request" : $"{created.Count} pull requests")} for {stack.Name}") + linked);
+            if (created.Count == 0)
+            {
+                NoticeRaised?.Invoke($"Updated the stack list in {numbers.Count} pull requests{linked}");
+            }
+            else
+            {
+                ShowCreated(stack, created, commitCounts);
+            }
 
             if (Pushed is { } pushed)
             {
                 await pushed(); // asks GitHub again, so the badges show the new PRs
             }
         });
+    }
+
+    // The "Pull request created" toast: bottom first, like the stack; its button opens the top one.
+    private void ShowCreated(Stack stack, Dictionary<string, PullRequestInfo> created, Dictionary<string, string> commitCounts)
+    {
+        var made = stack.Branches.Where(branch => created.ContainsKey(branch.Name)).Select(branch => (Branch: branch, PullRequest: created[branch.Name])).ToList();
+        var rows = made.Select(item => new PullRequestToastRow(item.PullRequest.Number, item.PullRequest.Title,
+            new ToastAction("Open", () => _shell.OpenUrl(item.PullRequest.Url)))).ToList();
+        var top = made[^1];
+        var stackNumber = GitHubStackNumber;
+
+        var toast = made.Count == 1
+            ? new PullRequestToast(
+                "Pull request created",
+                string.Join(" · ", new[] { $"#{top.PullRequest.Number}", commitCounts.GetValueOrDefault(top.Branch.Name) ?? string.Empty }.Where(part => part.Length > 0)),
+                rows,
+                $"into {top.Branch.Parent}",
+                stackNumber is { } number ? $"stack #{number}" : null)
+            : new PullRequestToast(
+                $"{made.Count} pull requests created",
+                stackNumber is { } linkedNumber ? $"linked as stack #{linkedNumber}" : string.Empty,
+                rows,
+                null,
+                stack.Name);
+
+        PullRequestsCreated?.Invoke(toast, new ToastAction("Open on GitHub", () => _shell.OpenUrl(top.PullRequest.Url)));
     }
 
     // Makes the stack's pull requests a stack on GitHub too: creates it, or adds the new ones on top of the one GitHub has.
