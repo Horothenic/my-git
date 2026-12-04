@@ -107,10 +107,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Branches.InteractiveRebaseRequested += onto => Operation.StartInteractiveRebaseAsync(BranchName, onto);
         History.InteractiveRebaseRequested += (commit, label) => Operation.StartInteractiveRebaseFromAsync(BranchName, commit, label);
         History.CherryPickOntoRequested += (commit, subject) => Operation.StartCherryPickOntoAsync(commit, subject, Branches.LocalBranches);
-        Operation.CherryPickedOnto += (branch, subject) => Notifications.Show(
-            ToastKind.Success,
-            $"Cherry-picked “{subject}” onto {branch}",
-            actions: [new ToastAction("Switch to it", () => _ = Branches.SwitchToAsync(branch))]);
+        Operation.CherryPickedOnto += (branch, subject) => Notifications.ShowNotice(
+            new Notice("Cherry-picked", $"“{subject}” onto {branch}"),
+            [new ToastAction("Switch to it", () => _ = Branches.SwitchToAsync(branch))]);
         // A commit: its toast (green) has Undo, which takes it back (files to Staged, message to the box).
         Changes.CommitDone += commit => Notifications.ShowCommit(
             commit,
@@ -422,7 +421,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             })]);
     }
 
-    private void ShowNotice(string text) => Notifications.Show(ToastKind.Success, text, actions: ActionsFor(text));
+    private void ShowNotice(Notice notice) => Notifications.ShowNotice(notice, ActionsFor(notice.Text));
 
     // The next step a message points at, as a button in its toast.
     private List<ToastAction> ActionsFor(string message)
@@ -435,7 +434,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             actions.Add(new ToastAction("Sign in", () => Account.SignInCommand.Execute(null)));
         }
 
-        if (Says("Created pull request #") || Says("the pull request button shows it"))
+        if (Says("Created pull request #") || Says("the pull request button shows it") || Says("the pull request button opens it"))
         {
             actions.Add(new ToastAction("Open on GitHub", () => PullRequests.OpenCommand.Execute(null)));
         }

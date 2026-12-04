@@ -134,7 +134,7 @@ public sealed partial class BranchesViewModel : ObservableObject
     public event Action<string>? MessageRaised;
 
     /// <summary>Raised with a short success note (the green bar at the bottom), e.g. "Fast-forwarded main by 3 commits".</summary>
-    public event Action<string>? NoticeRaised;
+    public event Action<Notice>? NoticeRaised;
 
     /// <summary>Raised after the branch changed or branches were edited, so the window refreshes.</summary>
     public event Func<Task>? RepositoryChanged;
@@ -319,7 +319,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             await RunAsync(async () =>
             {
                 await _history.CreateBranchAsync(repository, answer.Name, startPoint, answer.IsChecked);
-                NoticeRaised?.Invoke(answer.IsChecked ? $"Created {answer.Name} and switched to it" : $"Created {answer.Name}");
+                NoticeRaised?.Invoke(new Notice("Branch created", answer.IsChecked ? $"{answer.Name}, and you're on it now" : answer.Name));
             });
         }
     }
@@ -373,9 +373,9 @@ public sealed partial class BranchesViewModel : ObservableObject
             var moved = before is null ? 0 : await _branches.CountCommitsAsync(repository, before, $"refs/heads/{item.Name}");
             NoticeRaised?.Invoke(moved switch
             {
-                0 => $"{item.Name} is already up to date",
-                1 => $"Fast-forwarded {item.Name} by 1 commit",
-                _ => $"Fast-forwarded {item.Name} by {moved} commits",
+                0 => new Notice("Already up to date", $"{item.Name} has nothing new to take"),
+                1 => new Notice("Fast-forwarded", $"{item.Name} moved ahead 1 commit"),
+                _ => new Notice("Fast-forwarded", $"{item.Name} moved ahead {moved} commits"),
             });
         });
     }
@@ -404,7 +404,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             await RunAsync(async () =>
             {
                 await _branches.RenameAsync(repository, item.Name, answer.Name);
-                NoticeRaised?.Invoke($"Renamed {item.Name} to {answer.Name}");
+                NoticeRaised?.Invoke(new Notice("Branch renamed", $"{item.Name} is now {answer.Name}"));
             });
         }
     }
@@ -429,7 +429,7 @@ public sealed partial class BranchesViewModel : ObservableObject
         {
             if (await _branches.DeleteAsync(repository, item.Name) != DeleteOutcome.NotMerged)
             {
-                NoticeRaised?.Invoke($"Deleted {item.Name}");
+                NoticeRaised?.Invoke(new Notice("Branch deleted", item.Name));
                 return;
             }
 
@@ -440,7 +440,7 @@ public sealed partial class BranchesViewModel : ObservableObject
                     "Delete anyway"))
             {
                 await _branches.DeleteAsync(repository, item.Name, force: true);
-                NoticeRaised?.Invoke($"Deleted {item.Name}");
+                NoticeRaised?.Invoke(new Notice("Branch deleted", item.Name));
             }
         });
     }
@@ -476,7 +476,7 @@ public sealed partial class BranchesViewModel : ObservableObject
 
             if (outcome == SwitchOutcome.Done)
             {
-                NoticeRaised?.Invoke($"Switched to {target}");
+                NoticeRaised?.Invoke(new Notice("Switched branch", $"You're on {target} now"));
             }
 
             if (outcome == SwitchOutcome.StashConflict)

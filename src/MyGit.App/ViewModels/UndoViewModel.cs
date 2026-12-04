@@ -38,7 +38,7 @@ public sealed partial class UndoViewModel : ObservableObject
     public event Action<string>? MessageRaised;
 
     /// <summary>Raised with a short success note.</summary>
-    public event Action<string>? NoticeRaised;
+    public event Action<Notice>? NoticeRaised;
 
     /// <summary>Raised after the branch moved, so the window refreshes.</summary>
     public event Func<Task>? RepositoryChanged;
@@ -105,7 +105,7 @@ public sealed partial class UndoViewModel : ObservableObject
                 return;
             }
 
-            NoticeRaised?.Invoke($"Undid {point.Description}. Undo again to redo it.");
+            NoticeRaised?.Invoke(new Notice("Undone", point.Description.Length == 0 ? "Undo again to redo it." : $"{char.ToUpperInvariant(point.Description[0])}{point.Description[1..]}. Undo again to redo it."));
         }
         catch (GitCommandException exception)
         {

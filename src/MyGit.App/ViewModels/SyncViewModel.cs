@@ -145,9 +145,9 @@ public sealed partial class SyncViewModel : ObservableObject
         await _sync.FetchAsync(repository);
         await RefreshAsync(repository);
 
-        ShowNotice(Tracking.Upstream is null
-            ? "Fetched from GitHub"
-            : CommitsToPull == 0 ? $"Up to date with {Tracking.Upstream}" : $"{Plural(CommitsToPull)} to pull from {Tracking.Upstream}");
+        ShowNotice(new Notice("Fetched", Tracking.Upstream is null
+            ? "from GitHub"
+            : CommitsToPull == 0 ? $"Up to date with {Tracking.Upstream}" : $"{Plural(CommitsToPull)} to pull from {Tracking.Upstream}"));
     });
 
     [RelayCommand(CanExecute = nameof(CanPull))]
@@ -218,7 +218,9 @@ public sealed partial class SyncViewModel : ObservableObject
         switch (result.Outcome)
         {
             case PullOutcome.Done:
-                ShowNotice(result.CommitsPulled == 0 ? $"Already up to date with {result.Upstream}" : $"Pulled {Plural(result.CommitsPulled)} from {result.Upstream}");
+                ShowNotice(result.CommitsPulled == 0
+                    ? new Notice("Already up to date", $"Nothing new on {result.Upstream}")
+                    : new Notice($"Pulled {Plural(result.CommitsPulled)}", $"from {result.Upstream}"));
                 break;
             case PullOutcome.StashConflict:
                 MessageRaised?.Invoke($"Pulled from {result.Upstream}, but putting your uncommitted changes back conflicted. " +
@@ -247,11 +249,12 @@ public sealed partial class SyncViewModel : ObservableObject
         switch (result.Outcome)
         {
             case PushOutcome.Done when result.Published:
-                ShowNotice($"Published {Tracking.Branch} to {result.Upstream}");
+                ShowNotice(new Notice("Branch published", $"{Tracking.Branch} is on GitHub as {result.Upstream}"));
                 break;
             case PushOutcome.Done:
-                ShowNotice(result.CommitsPushed == 0 ? $"Nothing to push to {result.Upstream}" :
-                    $"{(force ? "Force pushed" : "Pushed")} {Plural(result.CommitsPushed)} to {result.Upstream}");
+                ShowNotice(result.CommitsPushed == 0
+                    ? new Notice("Nothing to push", $"{result.Upstream} already has your commits")
+                    : new Notice($"{(force ? "Force pushed" : "Pushed")} {Plural(result.CommitsPushed)}", $"to {result.Upstream}"));
                 break;
             case PushOutcome.LeaseRejected:
                 MessageRaised?.Invoke($"Force push refused: {result.Upstream} has commits you haven't fetched yet. Fetch and check them first.");
@@ -330,10 +333,10 @@ public sealed partial class SyncViewModel : ObservableObject
     }
 
     /// <summary>Raised with a short green note (a toast), e.g. "Pulled 3 commits from origin/main".</summary>
-    public event Action<string>? NoticeRaised;
+    public event Action<Notice>? NoticeRaised;
 
     /// <summary>Shows a short green note (also used by Undo, Branches, Stacks...: it goes to the toasts).</summary>
-    public void ShowNotice(string text) => NoticeRaised?.Invoke(text);
+    public void ShowNotice(Notice notice) => NoticeRaised?.Invoke(notice);
 
     // The toast's title when it fails: what didn't work ("Couldn't publish"), with git's message under it.
     private string FailureTitle(SyncOperation operation) => operation switch

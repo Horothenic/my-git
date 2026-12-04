@@ -154,7 +154,7 @@ public sealed partial class StacksViewModel : ObservableObject
 
     public event Action<string>? MessageRaised;
 
-    public event Action<string>? NoticeRaised;
+    public event Action<Notice>? NoticeRaised;
 
     /// <summary>Create PRs made some: their toast, with Open on GitHub.</summary>
     public event Action<PullRequestToast, ToastAction>? PullRequestsCreated;
@@ -396,7 +396,7 @@ public sealed partial class StacksViewModel : ObservableObject
             await RunAsync(async () =>
             {
                 await _stacks.CreateOnTopAsync(repository, answer.Name, _trunk);
-                NoticeRaised?.Invoke($"Created {answer.Name} on top of {current}");
+                NoticeRaised?.Invoke(new Notice("Branch created", $"{answer.Name}, on top of {current}"));
             });
         }
     }
@@ -423,7 +423,7 @@ public sealed partial class StacksViewModel : ObservableObject
             await RunAsync(async () =>
             {
                 await _stacks.CreateOnTopAsync(repository, answer.Name, _trunk, onto: top);
-                NoticeRaised?.Invoke($"Created {answer.Name} on top of {top}");
+                NoticeRaised?.Invoke(new Notice("Branch created", $"{answer.Name}, on top of {top}"));
             });
         }
     }
@@ -486,7 +486,7 @@ public sealed partial class StacksViewModel : ObservableObject
                 await FinishSyncAsync(bottom, stack.Trunk, numbers, mergedNumbers);
                 break;
             case RebaseOutcome.UpToDate when bottom is null:
-                NoticeRaised?.Invoke($"Cleaned up {stack.Name}: everything was merged into {stack.Trunk}");
+                NoticeRaised?.Invoke(new Notice("Stack cleaned up", $"Everything in {stack.Name} was merged into {stack.Trunk}"));
                 break;
         }
     }
@@ -598,7 +598,7 @@ public sealed partial class StacksViewModel : ObservableObject
             var linked = await LinkOnGitHubAsync(gitHub, stack, created);
             if (created.Count == 0)
             {
-                NoticeRaised?.Invoke($"Updated the stack list in {numbers.Count} pull requests{linked}");
+                NoticeRaised?.Invoke(new Notice("Stack list updated", $"In {numbers.Count} pull requests{linked}"));
             }
             else
             {
@@ -756,7 +756,7 @@ public sealed partial class StacksViewModel : ObservableObject
         await RunAsync(async () =>
         {
             await _stacks.CreateStackAsync(repository, _trunk, chain);
-            NoticeRaised?.Invoke($"Created a stack of {chain.Count} branches: {_trunk} → {string.Join(" → ", chain)}");
+            NoticeRaised?.Invoke(new Notice($"Stack of {chain.Count} branches created", $"{_trunk} → {string.Join(" → ", chain)}"));
         });
         SelectStackWith(chain[0]);
     }
@@ -809,10 +809,10 @@ public sealed partial class StacksViewModel : ObservableObject
             switch (outcome)
             {
                 case RebaseOutcome.Done when then is null:
-                    NoticeRaised?.Invoke($"Restacked {stack.Name}");
+                    NoticeRaised?.Invoke(new Notice("Restacked", stack.Name));
                     break;
                 case RebaseOutcome.UpToDate when then is null && !_resuming: // after Continue, "Rebase finished" already says it
-                    NoticeRaised?.Invoke($"{stack.Name} is already in place");
+                    NoticeRaised?.Invoke(new Notice("Already in place", $"{stack.Name} needs no restack"));
                     break;
                 case RebaseOutcome.Conflict:
                 case RebaseOutcome.Stopped:
@@ -848,7 +848,7 @@ public sealed partial class StacksViewModel : ObservableObject
         // Every branch already matches GitHub: say so, instead of "Pushed 3 branches" for a push that sent nothing.
         if (Branches.Count == stack.Branches.Count && Branches.All(branch => !branch.NeedsPush))
         {
-            NoticeRaised?.Invoke($"{stack.Name} is already up to date on GitHub");
+            NoticeRaised?.Invoke(new Notice("Already up to date", $"{stack.Name} is the same on GitHub"));
             return true;
         }
 
@@ -866,7 +866,7 @@ public sealed partial class StacksViewModel : ObservableObject
             }
 
             pushed = true;
-            NoticeRaised?.Invoke($"Pushed {stack.Branches.Count} branches of {stack.Name}");
+            NoticeRaised?.Invoke(new Notice("Stack pushed", $"{stack.Branches.Count} branches of {stack.Name}"));
             if (Pushed is { } onPushed)
             {
                 await onPushed();
@@ -911,7 +911,7 @@ public sealed partial class StacksViewModel : ObservableObject
                 }
             }
 
-            NoticeRaised?.Invoke($"Synced {stack.Name} with {trunk}: rebased, pushed, and the pull requests updated");
+            NoticeRaised?.Invoke(new Notice("Stack synced", $"{stack.Name} is on {trunk}, pushed, and its pull requests updated"));
             if (Pushed is { } pushed)
             {
                 await pushed();

@@ -31,7 +31,7 @@ public sealed partial class OperationViewModel : ObservableObject
     public event Action<string>? MessageRaised;
 
     /// <summary>Raised with a short success note.</summary>
-    public event Action<string>? NoticeRaised;
+    public event Action<Notice>? NoticeRaised;
 
     /// <summary>Whether "stash my changes" starts ticked (from Settings).</summary>
     public Func<bool> AutoStashByDefault { get; set; } = () => true;
@@ -160,7 +160,7 @@ public sealed partial class OperationViewModel : ObservableObject
 
         if (await _rebase.ContainsAsync(repository, onto))
         {
-            NoticeRaised?.Invoke($"{branch} already contains {ontoLabel}: nothing to rebase");
+            NoticeRaised?.Invoke(new Notice("Nothing to rebase", $"{branch} already contains {ontoLabel}"));
             return;
         }
 
@@ -183,7 +183,7 @@ public sealed partial class OperationViewModel : ObservableObject
             var toReplay = await _rebase.GetCommitsToRebaseAsync(repository, onto);
             var plan = toReplay.Select(commit => new RebaseStep(commit, RebaseAction.Pick)).ToList();
             await RunAsync(
-                async () => ReportSide(await _side.RebaseAsync(repository, current, onto, plan), current, $"Rebased {branch} onto {ontoLabel}"),
+                async () => ReportSide(await _side.RebaseAsync(repository, current, onto, plan), current, new Notice("Rebased", $"{branch} onto {ontoLabel}")),
                 $"Rebasing {branch} onto {ontoLabel}",
                 toReplay);
             return;
@@ -208,10 +208,10 @@ public sealed partial class OperationViewModel : ObservableObject
             switch (await _rebase.RebaseAsync(repository, onto, autoStash))
             {
                 case RebaseOutcome.Done:
-                    NoticeRaised?.Invoke($"Rebased {branch} onto {ontoLabel}");
+                    NoticeRaised?.Invoke(new Notice("Rebased", $"{branch} onto {ontoLabel}"));
                     break;
                 case RebaseOutcome.UpToDate:
-                    NoticeRaised?.Invoke($"{branch} already contains {ontoLabel}: nothing to rebase");
+                    NoticeRaised?.Invoke(new Notice("Nothing to rebase", $"{branch} already contains {ontoLabel}"));
                     break;
                 case RebaseOutcome.Conflict:
                     MessageRaised?.Invoke("The rebase stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
@@ -267,7 +267,7 @@ public sealed partial class OperationViewModel : ObservableObject
 
         if (commits.Count == 0)
         {
-            NoticeRaised?.Invoke($"Nothing to rebase: {branch} has no commits of its own there");
+            NoticeRaised?.Invoke(new Notice("Nothing to rebase", $"{branch} has no commits of its own there"));
             return;
         }
 
@@ -284,7 +284,7 @@ public sealed partial class OperationViewModel : ObservableObject
         var plan = window.Plan;
         if (ChangesNothing(plan, commits) && (upstream is null || await _rebase.ContainsAsync(repository, upstream)))
         {
-            NoticeRaised?.Invoke("Nothing to change: every commit is kept as it is, in the same order");
+            NoticeRaised?.Invoke(new Notice("Nothing to change", "Every commit is kept as it is, in the same order"));
             return;
         }
 
@@ -347,7 +347,7 @@ public sealed partial class OperationViewModel : ObservableObject
                     CherryPickedOnto?.Invoke(target, subject);
                     break;
                 case SideCherryPickOutcome.AlreadyThere:
-                    NoticeRaised?.Invoke($"{target} already has those changes: nothing to cherry-pick");
+                    NoticeRaised?.Invoke(new Notice("Nothing to cherry-pick", $"{target} already has those changes"));
                     break;
                 case SideCherryPickOutcome.Conflict:
                     MessageRaised?.Invoke($"The cherry-pick onto {target} stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
@@ -356,12 +356,12 @@ public sealed partial class OperationViewModel : ObservableObject
         }, $"Cherry-picking onto {target}");
     }
 
-    private void ReportSide(SideRebaseOutcome outcome, string branch, string? doneText = null)
+    private void ReportSide(SideRebaseOutcome outcome, string branch, Notice? done = null)
     {
         switch (outcome)
         {
             case SideRebaseOutcome.Done:
-                NoticeRaised?.Invoke(doneText ?? $"Rebased {branch}");
+                NoticeRaised?.Invoke(done ?? new Notice("Rebased", branch));
                 break;
             case SideRebaseOutcome.Conflict:
                 MessageRaised?.Invoke("The rebase stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
@@ -393,7 +393,7 @@ public sealed partial class OperationViewModel : ObservableObject
         {
             case RebaseOutcome.Done:
             case RebaseOutcome.UpToDate:
-                NoticeRaised?.Invoke($"Rebased {branch}");
+                NoticeRaised?.Invoke(new Notice("Rebased", branch));
                 break;
             case RebaseOutcome.Stopped:
                 break; // the status bar says it stopped to change the commit, and what to do
@@ -434,14 +434,14 @@ public sealed partial class OperationViewModel : ObservableObject
                 // The project folder and the branch were never touched: removing the side folder is the whole abort.
                 await _side.AbortAsync(repository);
                 Ended?.Invoke(true);
-                NoticeRaised?.Invoke($"Aborted. {side.Branch} is as it was.");
+                NoticeRaised?.Invoke(new Notice("Aborted", $"{side.Branch} is as it was"));
                 return;
             }
 
             await _operations.AbortAsync(repository, kind);
             await RestoreStashAsync(repository);
             Ended?.Invoke(true);
-            NoticeRaised?.Invoke("Aborted. Everything is back to how it was.");
+            NoticeRaised?.Invoke(new Notice("Aborted", "Everything is back to how it was"));
         }, "Aborting: putting everything back");
     }
 
@@ -490,7 +490,7 @@ public sealed partial class OperationViewModel : ObservableObject
                 }
                 else
                 {
-                    NoticeRaised?.Invoke($"Rebased {side.Branch}");
+                    NoticeRaised?.Invoke(new Notice("Rebased", side.Branch));
                 }
 
                 return;
@@ -498,7 +498,9 @@ public sealed partial class OperationViewModel : ObservableObject
 
             await RestoreStashAsync(repository);
             Ended?.Invoke(false);
-            NoticeRaised?.Invoke(kind == OperationKind.Rebase ? "Rebase finished" : "Done");
+            NoticeRaised?.Invoke(kind == OperationKind.Rebase
+                ? new Notice("Rebase finished", "Every commit is in place")
+                : new Notice("Done", "The operation finished"));
         }, title);
     }
 

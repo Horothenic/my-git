@@ -58,7 +58,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     public event Action<IReadOnlyDictionary<string, PullRequestInfo>>? PullRequestsChanged;
 
     /// <summary>Raised with a short success note.</summary>
-    public event Action<string>? NoticeRaised;
+    public event Action<Notice>? NoticeRaised;
 
     /// <summary>Raised with an error for the status bar.</summary>
     public event Action<string>? MessageRaised;
@@ -322,9 +322,9 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             if (dialog.FinishedOnGitHub)
             {
                 _finishingOnGitHub = head;
-                NoticeRaised?.Invoke(bodyLeftOut
-                    ? "Opened GitHub to finish the pull request. The description was too long for the link, so it's on your clipboard: paste it there."
-                    : "Opened GitHub to finish the pull request. Once it's created there, the pull request button shows it.");
+                NoticeRaised?.Invoke(new Notice("Finish it on GitHub", bodyLeftOut
+                    ? "The description was too long for the link, so it's on your clipboard: paste it there."
+                    : "Once it's created there, the pull request button shows it."));
                 return;
             }
 
@@ -334,7 +334,9 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             }
 
             var problems = await ApplyAssignmentAsync(dialog, repository, created);
-            NoticeRaised?.Invoke($"Created pull request #{created.Number}{AssignmentNote(dialog)}. The pull request button opens it on GitHub.");
+            var note = AssignmentNote(dialog).Trim(' ', '(', ')');
+            NoticeRaised?.Invoke(new Notice($"Pull request #{created.Number} created",
+                note.Length == 0 ? "The pull request button opens it on GitHub" : $"{char.ToUpperInvariant(note[0])}{note[1..]}. The pull request button opens it on GitHub"));
             ReportAssignmentProblems(created, problems);
             await RefreshAsync(repositoryPath, head, askGitHub: true);
             Current ??= created; // GitHub's list can lag a moment behind

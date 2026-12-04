@@ -31,7 +31,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
     }
 
     /// <summary>A short note for the bottom bar, e.g. "You have the latest version (1.2.0)".</summary>
-    public event Action<string>? NoticeRaised;
+    public event Action<Notice>? NoticeRaised;
 
     public event Action<string>? MessageRaised;
 
@@ -91,7 +91,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
         {
             if (!quiet)
             {
-                NoticeRaised?.Invoke("This is a dev build (built from source), so it doesn't update itself. Install My Git from a release to get updates.");
+                NoticeRaised?.Invoke(new Notice("Dev build", "Built from source, so it doesn't update itself. Install My Git from a release to get updates."));
             }
 
             return;
@@ -119,7 +119,7 @@ public sealed partial class UpdatesViewModel : ObservableObject
             {
                 if (!quiet)
                 {
-                    NoticeRaised?.Invoke($"You have the latest version ({Version})");
+                    NoticeRaised?.Invoke(new Notice("You're up to date", $"My Git {Version} is the latest version"));
                 }
 
                 return;
