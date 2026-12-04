@@ -135,6 +135,7 @@ public sealed partial class HistoryViewModel : ObservableObject
             IsLoaded = false;
             _localBranches = [];
             _pinned = [];
+            _own = null;
             Palette = GraphPalette.Empty;
             FillBranchColumn();
         }
@@ -156,18 +157,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         try
         {
             await LoadBranchesAsync(repositoryPath);
-            _layout = new GraphLayout();
-            var page = await LoadPageAsync(repositoryPath, skip: 0);
-
-            Commits.Clear();
-            foreach (var row in page)
-            {
-                Commits.Add(row);
-            }
-
-            IsLoaded = true;
-            OnPropertyChanged(nameof(IsEmpty));
-            SelectedCommit = Commits.FirstOrDefault(commit => commit.Sha == selectedSha);
+            await ReloadGraphAsync(repositoryPath, selectedSha);
         }
         catch (GitCommandException exception)
         {
@@ -346,10 +336,12 @@ public sealed partial class HistoryViewModel : ObservableObject
     [RelayCommand]
     private Task CopyDetailsShaAsync() => Details is { } details ? _shell.CopyTextAsync(details.Sha) : Task.CompletedTask;
 
-    private async Task<List<CommitRowViewModel>> LoadPageAsync(string repository, int skip)
+    private async Task<List<CommitRowViewModel>> LoadPageAsync(string repository, int skip) =>
+        BuildRows(await _history.GetCommitsAsync(repository, skip, PageSize, _pinned, _hasUpstream), skip);
+
+    private List<CommitRowViewModel> BuildRows(IReadOnlyList<CommitSummary> commits, int skip)
     {
-        var commits = await _history.GetCommitsAsync(repository, skip, PageSize, _pinned);
-        commits = await _history.ClassifyRefsAsync(repository, commits);
+        commits = HistoryService.ClassifyRefs(commits, _localBranches.Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal));
         _hasMore = commits.Count == PageSize;
 
         var rows = commits.Select(commit => new CommitRowViewModel(commit, _layout.Add(commit.Sha, commit.Parents, TipOf(commit)), Palette)).ToList();

@@ -100,4 +100,18 @@ public sealed class HistoryBranchTests
         Assert.NotEqual(f2.NodeLane, m1.NodeLane);
         Assert.Equal(1, root.Edges.Count(edge => edge.Half == GraphHalf.Top && edge.Owner == "main"));
     }
+
+    [Fact]
+    public void Layout_StackedBranch_TheLowerBranchTakesTheLineFromItsTip()
+    {
+        // tests (stacked) → api → base, all in one line.
+        var layout = new GraphLayout();
+        var t1 = layout.Add("t1", ["a1"], tipOf: "tests");
+        var a1 = layout.Add("a1", ["base"], tipOf: "api");
+
+        Assert.Equal("tests", t1.NodeOwner);
+        Assert.Equal("api", a1.NodeOwner);
+        Assert.Contains(a1.Edges, edge => edge.Half == GraphHalf.Top && edge.Owner == "tests"); // the line into it is still tests'
+        Assert.Contains(a1.Edges, edge => edge.Half == GraphHalf.Bottom && edge.Owner == "api");
+    }
 }

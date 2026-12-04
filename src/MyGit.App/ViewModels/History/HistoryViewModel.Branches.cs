@@ -39,6 +39,15 @@ public sealed partial class HistoryViewModel
     private List<string> _pinned = [];
     private string? _currentForGraph;
     private string? _pinsKey;
+    private string? _mainBranch;
+    private bool _hasUpstream;
+    private IReadOnlySet<string>? _own;
+
+    // The repository the pins key and main branch were worked out for (they don't change while it's open).
+    private string? _keyedRepository;
+
+    // Bumped by every graph reload: a slower, older one doesn't overwrite a newer one (quick pin clicks).
+    private int _graphGeneration;
 
     public ObservableCollection<HistoryBranchItemViewModel> ShownBranches { get; } = [];
 
@@ -71,31 +80,79 @@ public sealed partial class HistoryViewModel
             return;
         }
 
+        // The column changes at once; the graph follows as soon as git has the commits (two calls, side by side).
         _pinStore.Set(key, pins);
-        _refsFingerprint = null; // same refs, other branches shown: draw it again
-        await RefreshAsync(repository);
+        var names = _localBranches.Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
+        _pinned = pins.Where(names.Contains).ToList();
+        Palette = new GraphPalette(_own, _currentForGraph, _pinned, _mainBranch);
+        FillBranchColumn();
+
+        try
+        {
+            await ReloadGraphAsync(repository, SelectedCommit?.Sha);
+        }
+        catch (GitCommandException exception)
+        {
+            MessageRaised?.Invoke(exception.Message);
+        }
     }
 
-    // Before a reload: which branches there are, which are pinned, and so which commits are yours.
+    // Draws the graph again for the shown branches: which commits are yours, and the first page, asked together.
+    private async Task ReloadGraphAsync(string repository, string? selectedSha)
+    {
+        var generation = ++_graphGeneration;
+        var pinned = _pinned.ToList();
+        var others = pinned.Where(name => name != _currentForGraph).ToList();
+
+        var own = _branchService.GetOwnCommitsAsync(repository, others, _hasUpstream);
+        var commits = _history.GetCommitsAsync(repository, 0, PageSize, pinned, _hasUpstream);
+        await Task.WhenAll(own, commits);
+        if (generation != _graphGeneration || repository != _repositoryPath)
+        {
+            return; // a newer reload (or another repository) took over
+        }
+
+        _own = own.Result;
+        Palette = new GraphPalette(_own, _currentForGraph, _pinned, _mainBranch);
+        FillBranchColumn();
+
+        _layout = new GraphLayout();
+        var page = BuildRows(commits.Result, skip: 0);
+        Commits.Clear();
+        foreach (var row in page)
+        {
+            Commits.Add(row);
+        }
+
+        IsLoaded = true;
+        OnPropertyChanged(nameof(IsEmpty));
+        SelectedCommit = Commits.FirstOrDefault(commit => commit.Sha == selectedSha);
+    }
+
+    // Before a reload: which branches there are (and the upstream), and which are pinned. Asked side by side.
     private async Task LoadBranchesAsync(string repository)
     {
-        _localBranches = (await _branchService.GetLocalBranchesAsync(repository)).ToList();
+        var branches = _branchService.GetLocalBranchesAsync(repository);
+        var upstream = _history.HasUpstreamAsync(repository);
+        var remote = _keyedRepository == repository ? null : _git.RunAsync(repository, ["remote", "get-url", "origin"]);
+        await Task.WhenAll(branches, upstream, remote ?? Task.CompletedTask);
+
+        _localBranches = branches.Result.ToList();
+        _hasUpstream = upstream.Result;
         var names = _localBranches.Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal);
 
-        // Pins follow the repo's GitHub address (like hidden files), so moving or re-cloning keeps them.
-        var remote = await _git.RunAsync(repository, ["remote", "get-url", "origin"]);
-        _pinsKey = HiddenFilesStore.KeyFor(repository, remote.Succeeded ? remote.StandardOutput.Trim() : null);
+        if (remote is not null)
+        {
+            // Pins follow the repo's GitHub address (like hidden files), so moving or re-cloning keeps them.
+            _pinsKey = HiddenFilesStore.KeyFor(repository, remote.Result.Succeeded ? remote.Result.StandardOutput.Trim() : null);
+            _mainBranch = await _branchService.GetDefaultBranchAsync(repository, names);
+            _keyedRepository = repository;
+        }
 
         // At first, the main branch is pinned: your branch shows against what it's based on.
-        var main = await _branchService.GetDefaultBranchAsync(repository, names);
-        var pins = _pinStore.Get(_pinsKey) ?? (main is null ? [] : [main]);
+        var pins = _pinStore.Get(_pinsKey!) ?? (_mainBranch is null ? [] : [_mainBranch]);
         _pinned = pins.Where(names.Contains).ToList();
-
         _currentForGraph = _localBranches.FirstOrDefault(branch => branch.IsCurrent)?.Name;
-        var others = _pinned.Where(name => name != _currentForGraph).ToList();
-        var own = await _branchService.GetOwnCommitsAsync(repository, others);
-        Palette = new GraphPalette(own, _currentForGraph, _pinned, main);
-        FillBranchColumn();
     }
 
     private void FillBranchColumn()

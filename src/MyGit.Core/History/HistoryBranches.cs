@@ -54,7 +54,8 @@ public sealed class HistoryBranchService
     /// The commits that are yours: on HEAD (and its upstream) but on none of <paramref name="others"/>. Null when
     /// there's nothing to compare with (no other branch shown): then everything shown is yours.
     /// </summary>
-    public async Task<IReadOnlySet<string>?> GetOwnCommitsAsync(string repositoryPath, IReadOnlyList<string> others, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlySet<string>?> GetOwnCommitsAsync(
+        string repositoryPath, IReadOnlyList<string> others, bool? hasUpstream = null, CancellationToken cancellationToken = default)
     {
         if (others.Count == 0)
         {
@@ -62,8 +63,8 @@ public sealed class HistoryBranchService
         }
 
         var heads = new List<string> { "HEAD" };
-        var upstream = await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "-q", "@{u}"], cancellationToken: cancellationToken);
-        if (upstream.Succeeded)
+        hasUpstream ??= (await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "-q", "@{u}"], cancellationToken: cancellationToken)).Succeeded;
+        if (hasUpstream.Value)
         {
             heads.Add("@{u}");
         }

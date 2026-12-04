@@ -51,6 +51,12 @@ public sealed class GraphLayout
         {
             node = FreeLane(except: -1);
             Set(node, sha);
+        }
+
+        // A branch's tip takes the line over from here down, even when another branch's line got here first
+        // (a branch stacked on it, or your branch ahead of it): below its tip, the commits are that branch's.
+        if (tipOf is not null)
+        {
             _owners[node] = tipOf;
         }
 
