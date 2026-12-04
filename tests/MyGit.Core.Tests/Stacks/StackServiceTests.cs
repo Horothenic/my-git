@@ -54,6 +54,22 @@ public sealed class StackServiceTests
     }
 
     [Fact]
+    public async Task CreateOnTop_OntoTheStacksTop_WorksFromAnotherBranch()
+    {
+        // The + on a stack in the list: you can be anywhere (here on main) and still add on the stack's top.
+        using var repository = await ThreeBranchStackAsync();
+        await repository.RunAsync("switch", "-q", "main");
+
+        await Stacks.CreateOnTopAsync(repository.Path, "export", "main", onto: "save");
+
+        var stack = Assert.Single(await Stacks.GetStacksAsync(repository.Path));
+        Assert.Equal(["model", "ui", "save", "export"], stack.Branches.Select(branch => branch.Name));
+        Assert.Equal("save", stack.Top.Parent);
+        Assert.Equal("export", (await repository.RunAsync("branch", "--show-current")).StandardOutput.Trim());
+        Assert.Equal(["save work", "ui work", "model work", "base"], await LogAsync(repository, "export"));
+    }
+
+    [Fact]
     public async Task CreateOnTop_FromAFeatureBranch_MakesItTheBottom()
     {
         using var repository = await TempRepository.CreateAsync();

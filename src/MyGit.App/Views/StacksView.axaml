@@ -35,41 +35,65 @@
       <Setter Property="Padding" Value="7,1" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <!-- The + on a stack row: shows on the row under the pointer and the selected one -->
+    <Style Selector="Button.add-on-top">
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="24" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Opacity" Value="0" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Button.add-on-top, ListBoxItem:selected Button.add-on-top, Button.add-on-top:focus-visible">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="240,1,*">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="240" MinWidth="180" MaxWidth="420" />
+      <ColumnDefinition Width="Auto" />
+      <ColumnDefinition Width="*" MinWidth="420" />
+    </Grid.ColumnDefinitions>
+
     <!-- Stacks list -->
     <DockPanel Grid.Column="0">
-      <Button DockPanel.Dock="Bottom" Margin="10" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-              Command="{Binding StackOnTopCommand}" ToolTip.Tip="A new branch on top of the one you're on">
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <mi:MaterialIcon Kind="Plus" Width="16" Height="16" />
-          <TextBlock Text="Stack a branch on top" />
-        </StackPanel>
-      </Button>
       <DockPanel DockPanel.Dock="Top" Margin="12,6,8,2">
-        <Button DockPanel.Dock="Right" Classes="header-button" Command="{Binding NewStackCommand}" ToolTip.Tip="New stack from existing branches" AutomationProperties.Name="New stack">
-          <mi:MaterialIcon Kind="Plus" Width="14" Height="14" />
+        <Button DockPanel.Dock="Right" Classes="header-button" Command="{Binding NewStackCommand}" ToolTip.Tip="A stack from branches you already have">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <mi:MaterialIcon Kind="LayersPlus" Width="14" Height="14" />
+            <TextBlock Text="New stack" />
+          </StackPanel>
         </Button>
         <TextBlock Classes="caption" Text="Stacks" VerticalAlignment="Center" />
       </DockPanel>
       <Panel>
-        <ListBox ItemsSource="{Binding Stacks}" SelectedItem="{Binding SelectedStack}" Background="Transparent" IsVisible="{Binding HasStacks}">
+        <ListBox x:Name="StackList" ItemsSource="{Binding Stacks}" SelectedItem="{Binding SelectedStack}" Background="Transparent" IsVisible="{Binding HasStacks}">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:StackItemViewModel">
-              <StackPanel Spacing="1" Margin="2,2">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                <TextBlock Classes="caption" Text="{Binding Summary}" />
-              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="2,2">
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="caption" Text="{Binding Summary}" />
+                </StackPanel>
+                <!-- + : a new branch on this stack's top -->
+                <Button Grid.Column="1" Classes="add-on-top" VerticalAlignment="Center"
+                        Command="{Binding #StackList.((vm:StacksViewModel)DataContext).AddOnTopCommand}" CommandParameter="{Binding}"
+                        ToolTip.Tip="{Binding AddOnTopTip}" AutomationProperties.Name="{Binding AddOnTopTip}">
+                  <mi:MaterialIcon Kind="Plus" Width="14" Height="14" />
+                </Button>
+              </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
         <TextBlock Classes="empty-state" IsVisible="{Binding HasNoStacks}"
-                   Text="No stacks yet. Press + to make one from branches you already have, or stack a new branch on top of the one you're on. Each branch's pull request goes into the branch below it." />
+                   Text="No stacks yet. Press New stack to make one from branches you already have, or use Stack on top in the branch picker to build a new branch on the one you're on. Each branch's pull request goes into the branch below it." />
       </Panel>
     </DockPanel>
 
-    <Border Grid.Column="1" Background="{DynamicResource BorderBrush}" />
+    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" />
 
     <!-- The selected stack, drawn top to bottom (newest on top, the trunk at the bottom) -->
     <DockPanel Grid.Column="2" Margin="16,10" IsVisible="{Binding HasSelection}">
