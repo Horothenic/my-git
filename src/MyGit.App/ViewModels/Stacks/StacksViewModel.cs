@@ -108,6 +108,10 @@ public sealed partial class StacksViewModel : ObservableObject
     private readonly BranchService _branches;
     private readonly HistoryService _history;
     private readonly PullRequestService _pullRequestService;
+    private readonly GitHubStackService _gitHubStacks;
+
+    // GitHub's stack number per bottom pull request (0: in none), so the subtitle doesn't ask GitHub on every refresh.
+    private readonly Dictionary<int, int> _gitHubStackOf = [];
     private readonly PullRequestDraftService _drafts;
     private readonly PullRequestsViewModel _pullRequests;
     private readonly BranchesViewModel _branchList;
@@ -129,6 +133,7 @@ public sealed partial class StacksViewModel : ObservableObject
         BranchService branches,
         HistoryService history,
         PullRequestService pullRequestService,
+        GitHubStackService gitHubStacks,
         PullRequestDraftService drafts,
         PullRequestsViewModel pullRequests,
         BranchesViewModel branchList,
@@ -139,6 +144,7 @@ public sealed partial class StacksViewModel : ObservableObject
         _branches = branches;
         _history = history;
         _pullRequestService = pullRequestService;
+        _gitHubStacks = gitHubStacks;
         _drafts = drafts;
         _pullRequests = pullRequests;
         _branchList = branchList;
@@ -217,7 +223,14 @@ public sealed partial class StacksViewModel : ObservableObject
 
     public string SelectedTitle => SelectedStack?.Name ?? string.Empty;
 
-    public string SelectedSubtitle => SelectedStack is null ? string.Empty : $"onto {SelectedStack.Stack.Trunk}";
+    public string SelectedSubtitle => SelectedStack is null ? string.Empty
+        : GitHubStackNumber is { } number ? $"onto {SelectedStack.Stack.Trunk} · stack #{number} on GitHub"
+        : $"onto {SelectedStack.Stack.Trunk}";
+
+    /// <summary>The selected stack's number on GitHub, when its pull requests are linked as a GitHub stack.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedSubtitle))]
+    public partial int? GitHubStackNumber { get; set; }
 
     public bool SelectedNeedsRestack => SelectedStack?.Stack.NeedsRestack == true;
 
@@ -482,8 +495,8 @@ public sealed partial class StacksViewModel : ObservableObject
 
         var missing = stack.Branches.Where(branch => _pullRequests.ByBranch.GetValueOrDefault(branch.Name)?.IsActive != true).ToList();
         if (missing.Count == 0 && !await _dialogs.ConfirmAsync(
-                "Update the stack list in each pull request?",
-                "Every branch already has a pull request. This refreshes the stack list at the end of their descriptions.",
+                "Update the stack on GitHub?",
+                "Every branch already has a pull request. This links them as a stack on GitHub (adding any that aren't in it yet) and refreshes the stack list at the end of their descriptions.",
                 "Update"))
         {
             return;
@@ -558,15 +571,103 @@ public sealed partial class StacksViewModel : ObservableObject
                 }
             }
 
-            NoticeRaised?.Invoke(created.Count == 0
+            var linked = await LinkOnGitHubAsync(gitHub, stack, created);
+            NoticeRaised?.Invoke((created.Count == 0
                 ? $"Updated the stack list in {numbers.Count} pull requests"
-                : $"Created {(created.Count == 1 ? "1 pull request" : $"{created.Count} pull requests")} for {stack.Name}");
+                : $"Created {(created.Count == 1 ? "1 pull request" : $"{created.Count} pull requests")} for {stack.Name}") + linked);
 
             if (Pushed is { } pushed)
             {
                 await pushed(); // asks GitHub again, so the badges show the new PRs
             }
         });
+    }
+
+    // Makes the stack's pull requests a stack on GitHub too: creates it, or adds the new ones on top of the one GitHub has.
+    // Only the run from the bottom up without a gap counts (GitHub chains each PR onto the one below). Returns what it
+    // did, for the end of the notice ("" when nothing); a refusal from GitHub is its own message, the PRs stay made.
+    private async Task<string> LinkOnGitHubAsync(GitHubRepositoryId gitHub, Stack stack, IReadOnlyDictionary<string, PullRequestInfo> created)
+    {
+        var wanted = stack.Branches
+            .Select(branch => created.GetValueOrDefault(branch.Name) ?? _pullRequests.ByBranch.GetValueOrDefault(branch.Name))
+            .TakeWhile(pullRequest => pullRequest?.IsActive == true)
+            .Select(pullRequest => pullRequest!.Number)
+            .ToList();
+        if (wanted.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            GitHubStack? existing = null;
+            foreach (var number in wanted)
+            {
+                if ((existing = await _gitHubStacks.FindAsync(gitHub, number)) is not null)
+                {
+                    break;
+                }
+            }
+
+            GitHubStack? result;
+            var said = string.Empty;
+            switch (StackLink.Plan(wanted, existing))
+            {
+                case StackLink.Create create:
+                    result = await _gitHubStacks.CreateAsync(gitHub, create.PullRequests);
+                    said = $", linked as stack #{result.Number} on GitHub";
+                    break;
+                case StackLink.Add add:
+                    result = await _gitHubStacks.AddAsync(gitHub, add.Stack, add.PullRequests);
+                    said = $", added {string.Join(", ", add.PullRequests.Select(number => $"#{number}"))} to stack #{add.Stack} on GitHub";
+                    break;
+                case StackLink.Mismatch mismatch:
+                    MessageRaised?.Invoke($"#{wanted[0]} is in stack #{mismatch.Stack} on GitHub, which holds other pull requests than this stack, so it was left as it is.");
+                    result = existing;
+                    break;
+                default:
+                    result = existing;
+                    break;
+            }
+
+            _gitHubStackOf[wanted[0]] = result?.Number ?? 0;
+            GitHubStackNumber = result?.Number;
+            return said;
+        }
+        catch (PullRequestException exception)
+        {
+            MessageRaised?.Invoke(exception.Message);
+            return string.Empty;
+        }
+    }
+
+    // The subtitle's "stack #N on GitHub": asks GitHub once per bottom PR, quietly (no sign-in, no network: no number).
+    private async Task ShowGitHubStackAsync(Stack stack)
+    {
+        var bottom = stack.Branches.Select(branch => _pullRequests.ByBranch.GetValueOrDefault(branch.Name)).FirstOrDefault(pullRequest => pullRequest?.IsActive == true);
+        if (bottom is null || _pullRequests.Repository is not { } gitHub || !_pullRequests.IsSignedIn)
+        {
+            GitHubStackNumber = null;
+            return;
+        }
+
+        if (!_gitHubStackOf.TryGetValue(bottom.Number, out var number))
+        {
+            try
+            {
+                number = (await _gitHubStacks.FindAsync(gitHub, bottom.Number))?.Number ?? 0;
+                _gitHubStackOf[bottom.Number] = number;
+            }
+            catch (Exception exception) when (exception is PullRequestException or HttpRequestException or InvalidOperationException or System.Text.Json.JsonException)
+            {
+                number = 0;
+            }
+        }
+
+        if (SelectedStack?.Stack.Name == stack.Name)
+        {
+            GitHubStackNumber = number == 0 ? null : number;
+        }
     }
 
     /// <summary>"New stack from existing branches": pick the top, confirm the branches below it.</summary>
@@ -801,6 +902,15 @@ public sealed partial class StacksViewModel : ObservableObject
         foreach (var card in cards)
         {
             Branches.Add(card);
+        }
+
+        if (SelectedStack?.Stack is { } shown)
+        {
+            _ = ShowGitHubStackAsync(shown);
+        }
+        else
+        {
+            GitHubStackNumber = null;
         }
 
         OnPropertyChanged(nameof(Hint));
