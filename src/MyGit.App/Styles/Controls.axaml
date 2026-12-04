@@ -886,6 +886,7 @@
     <Setter Property="BorderThickness" Value="3,0,0,0" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="MinHeight" Value="38" />
+    <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Border.branch-item:pointerover">
     <Setter Property="Background" Value="{DynamicResource ToolbarHoverBrush}" />

@@ -185,6 +185,60 @@ public sealed partial class HistoryViewModel
         OnPropertyChanged(nameof(HasOtherBranches));
     }
 
+    /// <summary>
+    /// The row of a branch's last commit, for clicking it in the column: loads more pages until it shows up (a
+    /// branch that isn't drawn may not be in the list at all: then null).
+    /// </summary>
+    public async Task<CommitRowViewModel?> FindBranchTipAsync(string branch)
+    {
+        if (_repositoryPath is not { } repository)
+        {
+            return null;
+        }
+
+        var tip = await _git.RunAsync(repository, ["rev-parse", "--verify", "-q", $"refs/heads/{branch}^{{commit}}"]);
+        if (!tip.Succeeded)
+        {
+            return null;
+        }
+
+        var sha = tip.StandardOutput.Trim();
+        for (var tries = 0; tries < 40; tries++)
+        {
+            if (Commits.FirstOrDefault(commit => commit.Sha == sha) is { } row)
+            {
+                return row;
+            }
+
+            if (!_hasMore)
+            {
+                return null;
+            }
+
+            if (_loadingMore)
+            {
+                await Task.Delay(50); // a page is on its way already
+                continue;
+            }
+
+            await LoadMoreAsync();
+        }
+
+        return null;
+    }
+
+    /// <summary>Clicking a branch: its last commit's row, or null (and why) when it isn't in the graph.</summary>
+    public async Task<CommitRowViewModel?> JumpToBranchAsync(string branch)
+    {
+        var row = await FindBranchTipAsync(branch);
+        if (row is null)
+        {
+            MessageRaised?.Invoke($"{branch} isn't drawn in the graph. Pin it to see where it is.");
+        }
+
+        return row;
+    }
+
     // The branch a commit is the tip of, for its line's color: yours first, then the pins.
     private string? TipOf(CommitSummary commit)
     {
