@@ -279,8 +279,10 @@ public sealed partial class OperationViewModel : ObservableObject
 
         // Without an edit step it runs aside: the project folder (and Unity, with its locked files) is left alone, and
         // uncommitted changes stay where they are. An edit step stops in the project folder, where you change the commit.
+        // Keeping every commit still means something when the base moves (onto a branch that went ahead, like a
+        // normal rebase); only when your branch already sits on it ("from here" in History) is there nothing to do.
         var plan = window.Plan;
-        if (ChangesNothing(plan, commits))
+        if (ChangesNothing(plan, commits) && (upstream is null || await _rebase.ContainsAsync(repository, upstream)))
         {
             NoticeRaised?.Invoke("Nothing to change: every commit is kept as it is, in the same order");
             return;

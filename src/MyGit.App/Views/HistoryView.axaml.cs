@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -62,6 +64,75 @@ public sealed partial class HistoryView : UserControl
     }
 
     private HistoryViewModel? ViewModel => DataContext as HistoryViewModel;
+
+    private static readonly TimeSpan ScrollTime = TimeSpan.FromMilliseconds(380);
+
+    // Bumped by every jump: a newer click takes over the scroll.
+    private int _scrollGeneration;
+
+    // A branch in the column (not its pin button): select its last commit and glide the list to it.
+    private async void OnBranchTapped(object? sender, TappedEventArgs e)
+    {
+        if ((e.Source as Control)?.FindAncestorOfType<Button>(includeSelf: true) is not null
+            || sender is not Control { DataContext: HistoryBranchItemViewModel branch }
+            || ViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        if (await viewModel.JumpToBranchAsync(branch.Name) is not { } row)
+        {
+            return;
+        }
+
+        // Select without the list's own instant jump; the glide below brings it into view.
+        CommitList.AutoScrollToSelectedItem = false;
+        viewModel.SelectedCommit = row;
+        try
+        {
+            await GlideToAsync(viewModel.Commits.IndexOf(row));
+        }
+        finally
+        {
+            CommitList.AutoScrollToSelectedItem = true;
+        }
+    }
+
+    // Scrolls so the row sits in the middle, easing out. From far away it jumps to a few screens short first,
+    // so the glide stays short and readable.
+    private async Task GlideToAsync(int index)
+    {
+        if (index < 0 || CommitList.Scroll is not ScrollViewer scroll)
+        {
+            return;
+        }
+
+        var generation = ++_scrollGeneration;
+        CommitList.UpdateLayout();
+        var rowHeight = CommitList.GetRealizedContainers().FirstOrDefault()?.Bounds.Height is > 0 and var height ? height : 26;
+        var viewport = scroll.Viewport.Height;
+        var target = Math.Clamp(index * rowHeight - (viewport - rowHeight) / 2, 0, Math.Max(0, scroll.Extent.Height - viewport));
+
+        var start = scroll.Offset.Y;
+        if (Math.Abs(target - start) > viewport * 3)
+        {
+            start = target - Math.Sign(target - start) * viewport * 3;
+        }
+
+        var clock = Stopwatch.StartNew();
+        while (generation == _scrollGeneration)
+        {
+            var t = Math.Min(1, clock.Elapsed / ScrollTime);
+            var eased = 1 - Math.Pow(1 - t, 3);
+            scroll.Offset = new Vector(scroll.Offset.X, start + (target - start) * eased);
+            if (t >= 1)
+            {
+                break;
+            }
+
+            await Task.Delay(15);
+        }
+    }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
