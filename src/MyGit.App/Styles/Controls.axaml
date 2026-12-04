@@ -486,17 +486,20 @@
     </Style.Animations>
   </Style>
 
-  <!-- Hunk buttons show on the hunk under the pointer (like Fork), fading in -->
-  <Style Selector="StackPanel.hunk-actions">
-    <Setter Property="Opacity" Value="0" />
-    <Setter Property="Transitions">
-      <Transitions>
-        <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
-      </Transitions>
-    </Setter>
+  <!-- The diff's box (like Fork): around the hovered hunk, or the picked or selected lines -->
+  <Style Selector="Border.diff-box">
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderThickness" Value="1.5" />
+    <Setter Property="CornerRadius" Value="5" />
   </Style>
-  <Style Selector="StackPanel.hunk-actions.hovered">
-    <Setter Property="Opacity" Value="1" />
+  <!-- Its Stage / Discard buttons, floating on the box's top right edge -->
+  <Style Selector="Border.diff-box-actions">
+    <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="BoxShadow" Value="0 3 10 0 #66000000" />
   </Style>
 
   <!-- Find in the diff (Ctrl+F) -->

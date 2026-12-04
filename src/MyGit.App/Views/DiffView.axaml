@@ -33,51 +33,14 @@
 
     <DockPanel IsVisible="{Binding HasLines}">
 
-      <!-- Bar for picked lines: "2 lines selected · Discard lines · Stage lines" -->
-      <Border DockPanel.Dock="Bottom" Classes="selection-bar" IsVisible="{Binding HasSelection}">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-            <Button Classes="header-button" Content="Clear" Command="{Binding ClearPickedCommand}" ToolTip.Tip="Esc" />
-            <Button Classes="header-button" Content="Discard lines" Command="{Binding DiscardLinesCommand}"
-                    IsVisible="{Binding IsUnstaged}" ToolTip.Tip="Del" />
-            <Button Classes="header-button" Content="Stage lines" Command="{Binding ToggleStageLinesCommand}"
-                    IsVisible="{Binding IsUnstaged}" ToolTip.Tip="Enter" />
-            <Button Classes="header-button" Content="Unstage lines" Command="{Binding ToggleStageLinesCommand}"
-                    IsVisible="{Binding IsStaged}" ToolTip.Tip="Enter" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-            <TextBlock Text="{Binding SelectionText}" FontWeight="SemiBold" />
-            <TextBlock Classes="caption" Text="{x:Static services:Hotkeys.DiffPickTip}" VerticalAlignment="Center" />
-          </StackPanel>
-        </DockPanel>
-      </Border>
-
-      <Panel>
+      <Panel x:Name="DiffArea">
       <ListBox x:Name="DiffList" Classes="diff" ItemsSource="{Binding Rows}" Focusable="True">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:DiffRowViewModel">
             <Panel>
-              <!-- "@@ line 12 @@" between hunks, with its buttons -->
+              <!-- "@@ line 12 @@" between hunks (the box over the list has the buttons) -->
               <Border Classes="hunk-header" IsVisible="{Binding IsHunkHeader}">
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Classes="hunk-actions"
-                              Classes.hovered="{Binding IsHunkHovered}" IsHitTestVisible="{Binding IsHunkHovered}"
-                              IsVisible="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).CanEditLines}">
-                    <Button Classes="header-button" Content="Discard hunk"
-                            Command="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).DiscardHunkCommand}"
-                            CommandParameter="{Binding HunkIndex}"
-                            IsVisible="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).IsUnstaged}" />
-                    <Button Classes="header-button" Content="Stage hunk"
-                            Command="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).ToggleStageHunkCommand}"
-                            CommandParameter="{Binding HunkIndex}"
-                            IsVisible="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).IsUnstaged}" />
-                    <Button Classes="header-button" Content="Unstage hunk"
-                            Command="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).ToggleStageHunkCommand}"
-                            CommandParameter="{Binding HunkIndex}"
-                            IsVisible="{Binding $parent[UserControl].((vm:DiffViewModel)DataContext).IsStaged}" />
-                  </StackPanel>
-                  <TextBlock Classes="hunk-title" Text="{Binding HunkHeader}" VerticalAlignment="Center" />
-                </DockPanel>
+                <TextBlock Classes="hunk-title" Text="{Binding HunkHeader}" VerticalAlignment="Center" />
               </Border>
 
               <!-- old | new. Drag over the text to select it (Ctrl+C copies); click a red or green line number to pick that line. -->
@@ -108,6 +71,18 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
+
+      <!-- The box (like Fork): around the hunk under the pointer, or the picked or selected lines. Placed in code-behind. -->
+      <Canvas x:Name="BoxLayer" IsHitTestVisible="False" ClipToBounds="True">
+        <Border x:Name="BoxFrame" Classes="diff-box" IsVisible="False" />
+      </Canvas>
+      <Border x:Name="BoxActions" Classes="diff-box-actions" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+          <Button Classes="header-button" Content="{Binding BoxStageText}" Command="{Binding StageBoxCommand}" ToolTip.Tip="Enter (for picked or selected lines)" />
+          <Button Classes="header-button" Content="{Binding BoxDiscardText}" Command="{Binding DiscardBoxCommand}" IsVisible="{Binding IsUnstaged}"
+                  ToolTip.Tip="Del (for picked or selected lines)" />
+        </StackPanel>
+      </Border>
 
       <!-- Ctrl+F: find in this diff (both sides). Enter / Shift+Enter (or ↓ ↑, F3) move between matches, Esc closes. -->
       <Border x:Name="SearchBar" Classes="diff-search" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,18,0"
