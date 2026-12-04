@@ -232,8 +232,30 @@ public sealed partial class StacksViewModel : ObservableObject
 
     /// <summary>The selected stack's number on GitHub, when its pull requests are linked as a GitHub stack.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedSubtitle))]
+    [NotifyPropertyChangedFor(nameof(SelectedSubtitle), nameof(CanMergeOnGitHub), nameof(MergeOnGitHubTip))]
+    [NotifyCanExecuteChangedFor(nameof(MergeOnGitHubCommand))]
     public partial int? GitHubStackNumber { get; set; }
+
+    // The top branch's open pull request: merging it on GitHub merges the whole (GitHub) stack.
+    private PullRequestInfo? TopPullRequest =>
+        SelectedStack?.Stack is { } stack && _pullRequests.ByBranch.GetValueOrDefault(stack.Top.Name) is { IsActive: true } pullRequest ? pullRequest : null;
+
+    /// <summary>Merge on GitHub shows when the stack is a GitHub stack and its top branch has an open PR.</summary>
+    public bool CanMergeOnGitHub => GitHubStackNumber is not null && TopPullRequest is not null;
+
+    public string MergeOnGitHubTip => TopPullRequest is { } top
+        ? $"Opens #{top.Number}, the top of the stack, on GitHub. Merging it there merges the whole stack into {SelectedStack?.Stack.Trunk}, bottom first."
+        : string.Empty;
+
+    /// <summary>Opens the top pull request on GitHub, where merging it merges every PR below it too.</summary>
+    [RelayCommand(CanExecute = nameof(CanMergeOnGitHub))]
+    private void MergeOnGitHub()
+    {
+        if (TopPullRequest is { } top)
+        {
+            _shell.OpenUrl(top.Url);
+        }
+    }
 
     public bool SelectedNeedsRestack => SelectedStack?.Stack.NeedsRestack == true;
 
@@ -948,6 +970,11 @@ public sealed partial class StacksViewModel : ObservableObject
         {
             GitHubStackNumber = null;
         }
+
+        // The top's PR may be new (or merged) even when the GitHub stack's number didn't change.
+        OnPropertyChanged(nameof(CanMergeOnGitHub));
+        OnPropertyChanged(nameof(MergeOnGitHubTip));
+        MergeOnGitHubCommand.NotifyCanExecuteChanged();
 
         OnPropertyChanged(nameof(Hint));
         OnPropertyChanged(nameof(SelectedNeedsRestack));
