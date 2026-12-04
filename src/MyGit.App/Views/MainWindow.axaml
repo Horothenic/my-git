@@ -429,6 +429,15 @@
 
           <ScrollViewer x:Name="BranchPickerScroll">
             <StackPanel Spacing="2">
+              <!-- Branches whose pull requests were merged: one click to clean them up (not while searching) -->
+              <Border Classes="merged-bar" Margin="0,0,0,8" IsVisible="{Binding Branches.HasMerged}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                  <mi:MaterialIcon Kind="SourceMerge" Width="16" Height="16" Foreground="{DynamicResource MergedBrush}" VerticalAlignment="Center" />
+                  <TextBlock Grid.Column="1" Text="{Binding Branches.MergedText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <Button Grid.Column="2" Classes="small" Content="Clean up…" Command="{Binding Branches.CleanUpMergedCommand}"
+                          ToolTip.Tip="Delete the branches whose pull requests were merged (you pick which)" />
+                </Grid>
+              </Border>
               <TextBlock Classes="caption" Text="Your branches" Margin="6,2,0,4" />
               <TextBlock Classes="caption" Text="No local branch matches" Margin="8,2,0,4" IsVisible="{Binding Branches.HasNoLocalMatch}" />
               <ItemsControl x:Name="LocalBranchRows" ItemsSource="{Binding Branches.Local}">

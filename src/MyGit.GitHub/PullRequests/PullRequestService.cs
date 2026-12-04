@@ -19,7 +19,8 @@ public sealed record PullRequestInfo(
     string Url,
     string HeadBranch,
     string BaseBranch,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string? HeadSha = null)
 {
     public bool IsActive => State is PullRequestState.Open or PullRequestState.Draft;
 
@@ -283,6 +284,7 @@ public sealed class PullRequestService
             pullRequest.HtmlUrl,
             pullRequest.Head.Ref,
             pullRequest.Base.Ref,
-            pullRequest.UpdatedAt);
+            pullRequest.UpdatedAt,
+            pullRequest.Head.Sha);
     }
 }

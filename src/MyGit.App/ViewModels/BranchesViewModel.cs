@@ -65,9 +65,12 @@ public sealed partial class LocalBranchItemViewModel(LocalBranch branch, Branche
 
     public bool HasPullRequest => PullRequest is not null;
 
+    /// <summary>Its pull request was merged and GitHub got every commit it has: deleting it loses nothing.</summary>
+    public bool IsSafelyMerged { get; init; }
+
     /// <summary>e.g. "#12 open", "#9 merged · can delete".</summary>
     public string PullRequestBadge => PullRequest is null ? string.Empty
-        : PullRequest.State == MyGit.GitHub.PullRequests.PullRequestState.Merged && !IsCurrent ? $"{PullRequest.Badge} · can delete"
+        : IsSafelyMerged && !IsCurrent ? $"{PullRequest.Badge} · can delete"
         : PullRequest.Badge;
 
     public bool IsPullRequestOpen => PullRequest?.State == MyGit.GitHub.PullRequests.PullRequestState.Open;
@@ -263,6 +266,7 @@ public sealed partial class BranchesViewModel : ObservableObject
         }
 
         ApplyFilter();
+        await FindMergedAsync();
     }
 
     partial void OnFilterTextChanged(string value) => ApplyFilter();
@@ -417,6 +421,12 @@ public sealed partial class BranchesViewModel : ObservableObject
         }
 
         ClosePicker();
+        if (_safelyMerged.Contains(item.Name) && item.PullRequest is { } merged)
+        {
+            await DeleteMergedAsync(repository, item.Branch, merged);
+            return;
+        }
+
         if (!await _dialogs.ConfirmAsync(
                 $"Delete branch {item.Name}?",
                 "This deletes it here only, not on GitHub.",
@@ -444,6 +454,138 @@ public sealed partial class BranchesViewModel : ObservableObject
             }
         });
     }
+
+    // Its pull request was merged (GitHub squashes, so git can't tell): say so, instead of "commits that aren't anywhere else".
+    private async Task DeleteMergedAsync(string repository, LocalBranch branch, MyGit.GitHub.PullRequests.PullRequestInfo pullRequest)
+    {
+        var onGitHub = branch.Upstream is not null && !branch.UpstreamGone;
+        var title = $"Delete {branch.Name}?";
+        var message = $"#{pullRequest.Number} was merged into {pullRequest.BaseBranch} on GitHub, so nothing is lost.";
+        var (confirmed, alsoOnGitHub) = onGitHub
+            ? await _dialogs.ConfirmWithOptionAsync(title, message, "Delete", "Also delete it on GitHub", optionDefault: false, dangerous: true)
+            : (await _dialogs.ConfirmAsync(title, message, "Delete"), false);
+        if (!confirmed)
+        {
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            await _branches.DeleteAsync(repository, branch.Name, force: true);
+            if (alsoOnGitHub)
+            {
+                await _branches.DeleteOnRemoteAsync(repository, branch.Upstream!);
+            }
+
+            NoticeRaised?.Invoke(new Notice("Branch deleted", alsoOnGitHub ? $"{branch.Name}, here and on GitHub" : branch.Name));
+        });
+    }
+
+    /// <summary>The bar's "Clean up…": every merged branch in one card, ticked; Delete removes the ticked ones.</summary>
+    [RelayCommand]
+    private async Task CleanUpMergedAsync()
+    {
+        if (_repositoryPath is not { } repository)
+        {
+            return;
+        }
+
+        var branches = _all.Local
+            .Where(branch => _safelyMerged.Contains(branch.Name) && _pullRequests.ContainsKey(branch.Name))
+            .Select(branch => (Branch: branch, PullRequest: _pullRequests[branch.Name]))
+            .ToList();
+        if (branches.Count == 0)
+        {
+            return;
+        }
+
+        ClosePicker();
+        var card = new CleanUpMergedViewModel(branches.Select(item => (item.Branch.Name, item.PullRequest.Number, item.PullRequest.BaseBranch,
+            item.Branch.Upstream is not null && !item.Branch.UpstreamGone ? item.Branch.Upstream : null)));
+        if (!await _dialogs.ShowCleanUpMergedAsync(card) || card.Result is not { Count: > 0 } chosen)
+        {
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            foreach (var row in chosen)
+            {
+                await _branches.DeleteAsync(repository, row.Name, force: true);
+                if (card.AlsoOnGitHub && row.Upstream is { } upstream)
+                {
+                    await _branches.DeleteOnRemoteAsync(repository, upstream);
+                }
+            }
+
+            var where = card.AlsoOnGitHub && chosen.Any(row => row.Upstream is not null) ? ", here and on GitHub" : string.Empty;
+            NoticeRaised?.Invoke(chosen.Count == 1
+                ? new Notice("Merged branch deleted", $"{chosen[0].Name}{where}")
+                : new Notice($"{chosen.Count} merged branches deleted", $"{string.Join(", ", chosen.Select(row => row.Name))}{where}"));
+        });
+    }
+
+    // Local branches whose pull request was merged and that have nothing GitHub didn't get (their tip is in what was
+    // merged). Not the one you're on, and not one another branch is still stacked on (Sync stack handles those).
+    private HashSet<string> _safelyMerged = new(StringComparer.Ordinal);
+    private int _mergedGeneration;
+
+    private async Task FindMergedAsync()
+    {
+        var generation = ++_mergedGeneration;
+        if (_repositoryPath is not { } repository)
+        {
+            return;
+        }
+
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            var candidates = _all.Local
+                .Where(branch => !branch.IsCurrent && _pullRequests.GetValueOrDefault(branch.Name) is { State: MyGit.GitHub.PullRequests.PullRequestState.Merged, HeadSha: not null })
+                .ToList();
+            if (candidates.Count > 0)
+            {
+                var parents = await _branches.GetStackParentsAsync(repository);
+                foreach (var branch in candidates)
+                {
+                    if (await _branches.IsContainedInAsync(repository, branch.Name, _pullRequests[branch.Name].HeadSha!))
+                    {
+                        found.Add(branch.Name);
+                    }
+                }
+
+                // A branch something else is still stacked on stays (unless that one goes too).
+                found.RemoveWhere(name => parents.Any(pair => pair.Value == name && !found.Contains(pair.Key)));
+            }
+        }
+        catch (GitCommandException)
+        {
+            found.Clear();
+        }
+
+        if (generation != _mergedGeneration || repository != _repositoryPath)
+        {
+            return;
+        }
+
+        if (!found.SetEquals(_safelyMerged))
+        {
+            _safelyMerged = found;
+            ApplyFilter();
+        }
+
+        MergedCount = found.Count;
+    }
+
+    /// <summary>How many of your branches were merged on GitHub and can go (the bar at the top of the picker).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMerged), nameof(MergedText))]
+    public partial int MergedCount { get; set; }
+
+    public bool HasMerged => MergedCount > 0;
+
+    public string MergedText => MergedCount == 1 ? "1 branch was merged on GitHub" : $"{MergedCount} branches were merged on GitHub";
 
     private async Task SwitchWithAsync(string target, Func<bool, Task<SwitchOutcome>> switchTo)
     {
@@ -495,6 +637,7 @@ public sealed partial class BranchesViewModel : ObservableObject
     {
         _pullRequests = pullRequests;
         ApplyFilter();
+        _ = FindMergedAsync();
     }
 
     private void ApplyFilter()
@@ -512,6 +655,7 @@ public sealed partial class BranchesViewModel : ObservableObject
                 RebaseText = current is null ? "Rebase onto this…" : $"Rebase {current} onto {branch.Name}…",
                 InteractiveRebaseText = current is null ? "Interactively rebase onto this…" : $"Interactively rebase {current} onto {branch.Name}…",
                 PullRequest = _pullRequests.GetValueOrDefault(branch.Name),
+                IsSafelyMerged = _safelyMerged.Contains(branch.Name),
             });
         }
 

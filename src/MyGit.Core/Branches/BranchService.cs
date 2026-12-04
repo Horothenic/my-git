@@ -135,6 +135,48 @@ public sealed partial class BranchService
     }
 
     /// <summary>
+    /// True when every commit on <paramref name="branch"/> is in <paramref name="commit"/> (e.g. the branch as its
+    /// pull request was merged on GitHub): deleting the branch loses nothing. False when the commit isn't here.
+    /// </summary>
+    public async Task<bool> IsContainedInAsync(string repositoryPath, string branch, string commit, CancellationToken cancellationToken = default) =>
+        (await _git.RunAsync(repositoryPath, ["merge-base", "--is-ancestor", $"refs/heads/{branch}", commit], cancellationToken: cancellationToken)).Succeeded;
+
+    /// <summary>Deletes the GitHub branch a local branch tracks (e.g. "origin/fix-login"). Already gone there: nothing to do.</summary>
+    public async Task DeleteOnRemoteAsync(string repositoryPath, string upstream, CancellationToken cancellationToken = default)
+    {
+        var slash = upstream.IndexOf('/', StringComparison.Ordinal);
+        if (slash <= 0)
+        {
+            return;
+        }
+
+        string[] arguments = ["push", "--quiet", upstream[..slash], "--delete", upstream[(slash + 1)..]];
+        var result = await _git.RunAsync(repositoryPath, arguments, cancellationToken: cancellationToken);
+        if (!result.Succeeded && !result.StandardError.Contains("remote ref does not exist", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new GitCommandException(arguments, result);
+        }
+    }
+
+    /// <summary>Stacked branches and the branch each sits on (My Git's stacks, from local git config).</summary>
+    public async Task<IReadOnlyDictionary<string, string>> GetStackParentsAsync(string repositoryPath, CancellationToken cancellationToken = default)
+    {
+        var parents = new Dictionary<string, string>(StringComparer.Ordinal);
+        var result = await _git.RunAsync(repositoryPath, ["config", "--local", "--get-regexp", @"^branch\..*\.mygit-parent$"], cancellationToken: cancellationToken);
+        foreach (var line in result.Succeeded ? result.OutputLines : [])
+        {
+            // "branch.feature/x.mygit-parent main"
+            var space = line.IndexOf(' ');
+            if (space > 0 && line.StartsWith("branch.", StringComparison.Ordinal) && line[..space].EndsWith(".mygit-parent", StringComparison.Ordinal))
+            {
+                parents[line["branch.".Length..(space - ".mygit-parent".Length)]] = line[(space + 1)..].Trim();
+            }
+        }
+
+        return parents;
+    }
+
+    /// <summary>
     /// Brings a branch you're not on up to date with its GitHub copy, without switching to it.
     /// Only moves forward: if the branch has its own commits, nothing changes.
     /// </summary>
