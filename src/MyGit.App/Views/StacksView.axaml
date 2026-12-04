@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MyGit.App.ViewModels.Stacks"
+             xmlns:controls="using:MyGit.App.Controls"
              xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="MyGit.App.Views.StacksView"
              x:DataType="vm:StacksViewModel">
@@ -93,7 +94,7 @@
       </Panel>
     </DockPanel>
 
-    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" />
+    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" controls:SplitterMemory.Key="Stacks.List" />
 
     <!-- The selected stack, drawn top to bottom (newest on top, the trunk at the bottom) -->
     <DockPanel Grid.Column="2" Margin="16,10" IsVisible="{Binding HasSelection}">

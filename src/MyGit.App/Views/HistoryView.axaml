@@ -69,7 +69,7 @@
       </ScrollViewer>
     </DockPanel>
 
-    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" />
+    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" controls:SplitterMemory.Key="History.Branches" />
 
   <Grid Grid.Column="2">
     <Grid.RowDefinitions>
@@ -148,7 +148,7 @@
                  IsVisible="{Binding IsEmpty}" />
     </Panel>
 
-    <GridSplitter Grid.Row="1" ResizeDirection="Rows" Classes="thin" />
+    <GridSplitter Grid.Row="1" ResizeDirection="Rows" Classes="thin" controls:SplitterMemory.Key="History.Details" />
 
     <!-- ===== Selected commit: details + files | diff ===== -->
     <Grid Grid.Row="2">
@@ -187,7 +187,7 @@
         </ListBox>
       </DockPanel>
 
-      <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" IsVisible="{Binding HasSelection}" />
+      <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" IsVisible="{Binding HasSelection}" controls:SplitterMemory.Key="History.Files" />
 
       <!-- Visibility on a wrapper: inside, DataContext is the diff, whose HasSelection means something else. -->
       <Panel Grid.Column="2" IsVisible="{Binding HasSelection}">
