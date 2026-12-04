@@ -60,7 +60,7 @@
 
     <!-- Stacks list -->
     <DockPanel Grid.Column="0">
-      <DockPanel DockPanel.Dock="Top" Margin="12,6,8,2">
+      <DockPanel DockPanel.Dock="Top" Margin="12,10,8,8">
         <Button DockPanel.Dock="Right" Classes="header-button" Command="{Binding NewStackCommand}" ToolTip.Tip="A stack from branches you already have">
           <StackPanel Orientation="Horizontal" Spacing="5">
             <mi:MaterialIcon Kind="LayersPlus" Width="14" Height="14" />
