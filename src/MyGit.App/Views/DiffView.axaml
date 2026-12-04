@@ -12,12 +12,12 @@
     Used by the Changes tab (editable: hunk and line actions) and the History tab (read-only).
   -->
   <Panel>
-    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="{Binding EmptyText}"
-               IsVisible="{Binding IsNone}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="Loading…"
-               IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="Binary file changed. There's no text diff to show."
-               IsVisible="{Binding IsBinary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <TextBlock Classes="empty-state" Text="{Binding EmptyText}"
+               IsVisible="{Binding IsNone}" />
+    <TextBlock Classes="empty-state" Text="Loading…"
+               IsVisible="{Binding IsLoading}" />
+    <TextBlock Classes="empty-state" Text="Binary file changed. There's no text diff to show."
+               IsVisible="{Binding IsBinary}" />
     <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="{Binding NoTextChangesText}"
                IsVisible="{Binding IsNoTextChanges}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     <!-- Big files and big diffs (Unity assets, generated fonts) wait for a click instead of opening by themselves -->

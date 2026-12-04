@@ -108,7 +108,7 @@
           <TreeView.ContextMenu>
             <ContextMenu>
               <MenuItem x:Name="UnstagedStageItem" Header="Stage" InputGesture="Enter" />
-              <MenuItem x:Name="UnstagedDiscardItem" Header="Discard changes…" InputGesture="Delete" />
+              <MenuItem x:Name="UnstagedDiscardItem" Classes="danger" Header="Discard changes…" InputGesture="Delete" />
               <MenuItem x:Name="UnstagedHideItem" Header="Hide" InputGesture="H" />
               <MenuItem x:Name="UnstagedStashItem" Header="Stash…" />
               <Separator />
@@ -118,8 +118,8 @@
             </ContextMenu>
           </TreeView.ContextMenu>
         </TreeView>
-        <TextBlock Classes="caption" Text="{Binding UnstagedEmptyText}" IsVisible="{Binding IsUnstagedEmpty}"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="16" />
+        <TextBlock Classes="empty-state" Text="{Binding UnstagedEmptyText}" IsVisible="{Binding IsUnstagedEmpty}"
+                   />
       </Panel>
 
       <GridSplitter Grid.Row="3" ResizeDirection="Rows" Classes="thin" />
@@ -149,8 +149,8 @@
               </ContextMenu>
             </TreeView.ContextMenu>
           </TreeView>
-          <TextBlock Classes="caption" Text="Select files above and press Enter to stage them." IsVisible="{Binding IsStagedEmpty}"
-                     HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="16" />
+          <TextBlock Classes="empty-state" Text="Select files above and press Enter to stage them." IsVisible="{Binding IsStagedEmpty}"
+                     />
         </Panel>
       </DockPanel>
 
@@ -181,7 +181,7 @@
                       <MenuItem Header="Apply (keep the stash)" Command="{Binding ApplyCommand}" />
                       <MenuItem Header="Pop (apply and remove)" Command="{Binding PopCommand}" />
                       <Separator />
-                      <MenuItem Header="Delete…" Command="{Binding DropCommand}" />
+                      <MenuItem Classes="danger" Header="Delete…" Command="{Binding DropCommand}" />
                     </ContextMenu>
                   </Grid.ContextMenu>
                   <mi:MaterialIcon Grid.Column="0" Kind="ArchiveOutline" Width="14" Height="14" />
