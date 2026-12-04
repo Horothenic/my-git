@@ -45,6 +45,9 @@ public sealed class AppSettings
 
     public double? WindowHeight { get; set; }
 
+    /// <summary>Where the splitters were dragged, by name (e.g. "History.Branches": the branch column's width).</summary>
+    public Dictionary<string, double> SplitterSizes { get; set; } = [];
+
     /// <summary>Whether "Assign to me" starts ticked when creating a pull request (the last choice).</summary>
     public bool AssignPullRequestsToMe { get; set; } = true;
 

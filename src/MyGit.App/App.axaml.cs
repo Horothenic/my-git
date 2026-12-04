@@ -56,6 +56,7 @@ public sealed class App : Application
             var themeService = new ThemeService(settingsStore);
             themeService.ApplySaved();
 
+            MyGit.App.Controls.SplitterMemory.Store = settingsStore;
             var window = new MainWindow();
             WindowPlacement.Remember(window, settingsStore);
             var shell = new ShellService(window, settingsStore);
