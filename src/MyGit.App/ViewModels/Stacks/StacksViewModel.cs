@@ -659,6 +659,13 @@ public sealed partial class StacksViewModel : ObservableObject
             return false;
         }
 
+        // Every branch already matches GitHub: say so, instead of "Pushed 3 branches" for a push that sent nothing.
+        if (Branches.Count == stack.Branches.Count && Branches.All(branch => !branch.NeedsPush))
+        {
+            NoticeRaised?.Invoke($"{stack.Name} is already up to date on GitHub");
+            return true;
+        }
+
         var pushed = false;
         await RunAsync(async () =>
         {
