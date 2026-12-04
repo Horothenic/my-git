@@ -12,22 +12,22 @@
     Used by the Changes tab (editable: hunk and line actions) and the History tab (read-only).
   -->
   <Panel>
-    <TextBlock Classes="caption" FontSize="13" Text="{Binding EmptyText}"
+    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="{Binding EmptyText}"
                IsVisible="{Binding IsNone}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <TextBlock Classes="caption" FontSize="13" Text="Loading…"
+    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="Loading…"
                IsVisible="{Binding IsLoading}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <TextBlock Classes="caption" FontSize="13" Text="Binary file changed. There's no text diff to show."
+    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="Binary file changed. There's no text diff to show."
                IsVisible="{Binding IsBinary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <TextBlock Classes="caption" FontSize="13" Text="{Binding NoTextChangesText}"
+    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="{Binding NoTextChangesText}"
                IsVisible="{Binding IsNoTextChanges}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     <!-- Big files and big diffs (Unity assets, generated fonts) wait for a click instead of opening by themselves -->
     <StackPanel IsVisible="{Binding IsTooLarge}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="520">
       <mi:MaterialIcon Kind="FileAlertOutline" Width="30" Height="30" Foreground="{DynamicResource TextMutedBrush}" />
-      <TextBlock Classes="caption" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding LargeText}" />
+      <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" TextAlignment="Center" TextWrapping="Wrap" Text="{Binding LargeText}" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
         <Button Classes="accent" Content="Show diff anyway" Command="{Binding LoadAnywayCommand}" />
-        <Button Content="Open in editor" Command="{Binding OpenInEditorCommand}" IsVisible="{Binding CanOpenFile}" />
-        <Button Content="Open in default app" Command="{Binding OpenInDefaultAppCommand}" IsVisible="{Binding CanOpenFile}" />
+        <Button Classes="small" Content="Open in editor" Command="{Binding OpenInEditorCommand}" IsVisible="{Binding CanOpenFile}" />
+        <Button Classes="small" Content="Open in default app" Command="{Binding OpenInDefaultAppCommand}" IsVisible="{Binding CanOpenFile}" />
       </StackPanel>
     </StackPanel>
 
@@ -118,7 +118,7 @@
                    Classes.none="{Binding HasNoMatches}" />
           <TextBlock Classes="caption" VerticalAlignment="Center" MinWidth="58" Text="{Binding SearchSummary}" />
           <ToggleButton Classes="diff-search-button" IsChecked="{Binding MatchCase}" ToolTip.Tip="Match case">
-            <TextBlock Text="Aa" FontSize="12" />
+            <TextBlock Text="Aa" FontSize="{StaticResource FontSizeCaption}" />
           </ToggleButton>
           <Button Classes="diff-search-button" Command="{Binding PreviousMatchCommand}" ToolTip.Tip="Previous match (Shift+Enter)">
             <mi:MaterialIcon Kind="ChevronUp" Width="15" Height="15" />

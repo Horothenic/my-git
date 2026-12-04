@@ -11,9 +11,9 @@
   <StackPanel Margin="22,20" Spacing="10">
     <StackPanel Orientation="Horizontal" Spacing="10">
       <mi:MaterialIcon Kind="AlertOutline" Width="20" Height="20" Foreground="{DynamicResource DangerBrush}" />
-      <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" MaxWidth="340" VerticalAlignment="Center" />
+      <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" TextWrapping="Wrap" MaxWidth="340" VerticalAlignment="Center" />
     </StackPanel>
-    <TextBlock x:Name="MessageText" Classes="caption" FontSize="13" TextWrapping="Wrap" />
+    <TextBlock x:Name="MessageText" Classes="caption" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" />
     <CheckBox x:Name="Option" IsVisible="False" />
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
       <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />

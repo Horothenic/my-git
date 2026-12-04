@@ -474,7 +474,8 @@ public sealed partial class StacksViewModel : ObservableObject
                 [new BaseSuggestion(branch.Parent, "the branch below in the stack", null)],
                 [branch.Parent],
                 loadDraft: async _ => (
-                    await _drafts.GetCommitSubjectsAsync(repository, branch.Parent == _trunk ? $"origin/{_trunk}" : branch.Parent),
+                    // this branch's own commits, not the checked-out branch's (that's usually the top of the stack)
+                    await _drafts.GetCommitSubjectsAsync(repository, branch.Parent == _trunk ? $"origin/{_trunk}" : branch.Parent, head),
                     templates),
                 create: (@base, title, body, draft) => _pullRequestService.CreateAsync(gitHub, head, @base, title, body, draft))
             {

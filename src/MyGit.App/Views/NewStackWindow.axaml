@@ -13,7 +13,7 @@
   <StackPanel Margin="22,18" Spacing="8">
     <StackPanel Orientation="Horizontal" Spacing="8">
       <mi:MaterialIcon Kind="LayersOutline" Width="18" Height="18" />
-      <TextBlock FontWeight="SemiBold" FontSize="14" Text="New stack from existing branches" VerticalAlignment="Center" />
+      <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" Text="New stack from existing branches" VerticalAlignment="Center" />
     </StackPanel>
 
     <StackPanel Orientation="Horizontal" Spacing="8">

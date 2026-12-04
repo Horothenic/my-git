@@ -20,11 +20,11 @@
     <StackPanel DockPanel.Dock="Top" Spacing="6">
       <StackPanel Orientation="Horizontal" Spacing="8">
         <mi:MaterialIcon Kind="SourcePull" Width="18" Height="18" />
-        <TextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Heading}" VerticalAlignment="Center" />
+        <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" Text="{Binding Heading}" VerticalAlignment="Center" />
       </StackPanel>
 
       <TextBlock Classes="caption" Text="From" Margin="0,6,0,0" />
-      <TextBlock Text="{Binding Head}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12" />
+      <TextBlock Text="{Binding Head}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeCaption}" />
 
       <TextBlock Classes="caption" Text="Into" Margin="0,6,0,0" />
       <Button x:Name="BaseButton" Classes="base-picker" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
@@ -32,14 +32,17 @@
         <DockPanel>
           <mi:MaterialIcon DockPanel.Dock="Right" Kind="ChevronDown" Width="16" Height="16" IsVisible="{Binding CanChooseBase}" />
           <mi:MaterialIcon Kind="SourceBranch" Width="15" Height="15" Margin="0,0,8,0" />
-          <TextBlock Text="{Binding SelectedBase}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding SelectedBase}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" />
           <TextBlock Classes="caption" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                      Text="{Binding SelectedBaseDetail}" />
         </DockPanel>
       </Button>
 
-      <!-- The finder: opens under "Into" -->
-      <Border Classes="base-finder" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsBaseFinderOpen}">
+      <!-- The finder: floats under "Into" (over the form, so nothing below moves) -->
+      <Popup PlacementTarget="{Binding #BaseButton}" Placement="BottomEdgeAlignedLeft" VerticalOffset="4"
+             ShouldUseOverlayLayer="True" IsLightDismissEnabled="False" IsOpen="{Binding IsBaseFinderOpen}"
+             Width="{Binding #BaseButton.Bounds.Width}">
+      <Border Classes="base-finder palette">
         <DockPanel>
           <TextBox x:Name="BaseSearchBox" DockPanel.Dock="Top" Text="{Binding BaseQuery}" PlaceholderText="Search branches on GitHub" />
           <TextBlock DockPanel.Dock="Top" Classes="caption" Margin="4,8,0,2" Text="Suggested" IsVisible="{Binding IsShowingSuggestions}" />
@@ -52,7 +55,7 @@
                   <mi:MaterialIcon Kind="Check" Width="14" Height="14" Margin="0,0,8,0" Foreground="{DynamicResource AccentBrush}"
                                    IsVisible="{Binding IsSelected}" />
                   <Panel Width="22" IsVisible="{Binding !IsSelected}" />
-                  <TextBlock Text="{Binding Name}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12"
+                  <TextBlock Text="{Binding Name}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeCaption}"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </DockPanel>
               </DataTemplate>
@@ -60,6 +63,7 @@
           </ListBox>
         </DockPanel>
       </Border>
+      </Popup>
 
       <TextBlock Classes="caption" Text="Title" Margin="0,8,0,0" />
       <TextBox x:Name="TitleBox" Text="{Binding Title}" />
@@ -86,7 +90,7 @@
                     <Border Classes="reviewer-chip">
                       <StackPanel Orientation="Horizontal" Spacing="4">
                         <mi:MaterialIcon Kind="AccountGroup" Width="13" Height="13" IsVisible="{Binding IsTeam}" />
-                        <TextBlock Text="{Binding Login}" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Login}" FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" />
                         <Button Classes="chip-remove" Command="{Binding $parent[ItemsControl].((vm:ReviewerPickerViewModel)DataContext).RemoveCommand}"
                                 CommandParameter="{Binding}" ToolTip.Tip="Remove">
                           <mi:MaterialIcon Kind="Close" Width="11" Height="11" />
@@ -100,7 +104,11 @@
                        PlaceholderText="Add people or teams" />
             </WrapPanel>
           </Border>
-          <Border Classes="base-finder" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsListShown}">
+          <!-- Suggestions float under the field (over the description, so nothing moves) -->
+          <Popup PlacementTarget="{Binding #ReviewerField}" Placement="BottomEdgeAlignedLeft" VerticalOffset="4"
+                 ShouldUseOverlayLayer="True" IsLightDismissEnabled="False" IsOpen="{Binding IsListShown}"
+                 Width="{Binding #ReviewerField.Bounds.Width}">
+          <Border Classes="base-finder palette">
             <DockPanel>
               <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="4,2,0,0" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <ListBox x:Name="ReviewerList" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Focusable="False"
@@ -111,13 +119,14 @@
                       <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Detail}" Margin="12,0,0,0" VerticalAlignment="Center" />
                       <mi:MaterialIcon Kind="AccountGroup" Width="14" Height="14" Margin="0,0,6,0" IsVisible="{Binding IsTeam}" />
                       <mi:MaterialIcon Kind="Account" Width="14" Height="14" Margin="0,0,6,0" IsVisible="{Binding !IsTeam}" />
-                      <TextBlock Text="{Binding Login}" FontSize="12" VerticalAlignment="Center" />
+                      <TextBlock Text="{Binding Login}" FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" />
                     </DockPanel>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
             </DockPanel>
           </Border>
+          </Popup>
         </StackPanel>
       </Grid>
 
@@ -153,6 +162,6 @@
 
     <!-- The description fills whatever height is left, and grows with the window -->
     <TextBox x:Name="BodyBox" Text="{Binding Body}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" Margin="0,4,0,0"
-             VerticalContentAlignment="Top" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12" />
+             VerticalContentAlignment="Top" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeCaption}" />
   </DockPanel>
 </Window>

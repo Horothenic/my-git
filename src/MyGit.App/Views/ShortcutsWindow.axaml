@@ -12,14 +12,14 @@
   <StackPanel Margin="22,18" Spacing="10">
     <StackPanel Orientation="Horizontal" Spacing="8">
       <mi:MaterialIcon Kind="KeyboardOutline" Width="18" Height="18" />
-      <TextBlock FontWeight="SemiBold" FontSize="14" Text="Keyboard shortcuts" VerticalAlignment="Center" />
+      <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" Text="Keyboard shortcuts" VerticalAlignment="Center" />
     </StackPanel>
     <ItemsControl x:Name="List">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="views:ShortcutsWindow+Row">
           <Grid ColumnDefinitions="150,*" Margin="0,3">
             <Border HorizontalAlignment="Left" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="6,1">
-              <TextBlock FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12" Text="{Binding Keys}" />
+              <TextBlock FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeCaption}" Text="{Binding Keys}" />
             </Border>
             <TextBlock Grid.Column="1" Text="{Binding Action}" VerticalAlignment="Center" />
           </Grid>

@@ -46,6 +46,21 @@ public sealed class PullRequestDraftTests
     }
 
     [Fact]
+    public async Task CommitSubjects_OfAStackedBranch_LeaveOutTheBranchesOnTopOfIt()
+    {
+        // Creating a stack's PRs from its top branch: the bottom PR has only the bottom branch's commits.
+        using var repository = await TempRepository.CreateAsync();
+        await repository.CommitFileAsync("a.txt", "a", "base");
+        await repository.RunAsync("checkout", "-q", "-b", "bottom");
+        await repository.CommitFileAsync("b.txt", "b", "bottom work");
+        await repository.RunAsync("checkout", "-q", "-b", "top");
+        await repository.CommitFileAsync("c.txt", "c", "top work");
+
+        Assert.Equal(["bottom work"], await _drafts.GetCommitSubjectsAsync(repository.Path, "main", "bottom"));
+        Assert.Equal(["top work"], await _drafts.GetCommitSubjectsAsync(repository.Path, "bottom", "top"));
+    }
+
+    [Fact]
     public async Task NoTemplate_FindsNothing()
     {
         using var repository = await TempRepository.CreateAsync();

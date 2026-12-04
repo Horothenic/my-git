@@ -10,12 +10,64 @@
   <Style Selector="Window">
     <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+  </Style>
+
+  <!-- ===== Building blocks (colors and sizes come from Fluent.axaml) =====
+       Buttons: plain is "normal"; Classes="accent" primary; "quiet" no box; "danger" solid red (a confirm);
+       "danger-soft" red outline (Abort, Discard); "small" for headers and rows. -->
+  <Style Selector="Button.small">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="Padding" Value="10,2" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+  <Style Selector="Button.quiet">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ButtonBackgroundPointerOver}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="Button.danger-soft">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.danger-soft:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.danger-soft:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="Button.danger-soft:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrushDisabled}" />
+    <Setter Property="Foreground" Value="{DynamicResource ButtonForegroundDisabled}" />
+  </Style>
+
+  <!-- Tooltips: a small rounded card -->
+  <Style Selector="ToolTip">
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+  </Style>
+
+  <!-- Dropdown lists open as a palette card -->
+  <Style Selector="ComboBox /template/ Border#PopupBorder">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="BoxShadow" Value="0 8 24 0 #66000000" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="Margin" Value="0,1" />
   </Style>
 
   <!-- Text -->
   <Style Selector="TextBlock.caption">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
   <Style Selector="TextBlock.title">
@@ -23,7 +75,7 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
   <Style Selector="TextBlock.heading">
-    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
@@ -118,7 +170,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.tag > TextBlock">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
@@ -139,7 +191,7 @@
 
   <!-- Compact tabs (clone dialog and others) -->
   <Style Selector="TabItem">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
     <Setter Property="MinHeight" Value="34" />
     <Setter Property="Padding" Value="14,0" />
   </Style>
@@ -204,14 +256,12 @@
   </Style>
 
   <!-- Small buttons in those headers: Stage all, eye, tree/flat -->
+  <!-- The small button (same as Classes="small"), in headers and rows -->
   <Style Selector="Button.header-button">
-    <Setter Property="FontSize" Value="11" />
-    <Setter Property="Padding" Value="7,2" />
-    <Setter Property="MinHeight" Value="22" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="Padding" Value="10,2" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="CornerRadius" Value="5" />
   </Style>
   <Style Selector="Button.header-button.on">
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
@@ -227,7 +277,7 @@
   <!-- M / A / D / ? / ! letters -->
   <Style Selector="TextBlock.status-letter">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Width" Value="14" />
     <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -268,7 +318,7 @@
   </Style>
   <Style Selector="TextBlock.hunk-title">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource HunkHeaderTextBrush}" />
   </Style>
 
@@ -306,20 +356,20 @@
   <Style Selector="TextBlock.line-number">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     <Setter Property="TextAlignment" Value="Right" />
     <Setter Property="Padding" Value="0,1,10,1" />
   </Style>
   <Style Selector="TextBlock.code">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Padding" Value="0,1,8,1" />
   </Style>
   <Style Selector="controls|DiffCodeText.code">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="Padding" Value="0,1,8,1" />
     <Setter Property="Background" Value="Transparent" />
@@ -418,7 +468,7 @@
   </Style>
   <Style Selector="TextBox.diff-search-box">
     <Setter Property="MinHeight" Value="26" />
-    <Setter Property="Padding" Value="6,3" />
+    <Setter Property="Padding" Value="8,3" />
   </Style>
   <Style Selector="TextBox.diff-search-box.none">
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
@@ -504,7 +554,7 @@
   </Style>
   <!-- A commit's "5d2b739 · 2 files" and its branch chip -->
   <Style Selector="TextBlock.toast-meta">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
     <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
   </Style>
@@ -514,17 +564,17 @@
     <Setter Property="Padding" Value="7,3" />
   </Style>
   <Style Selector="Border.toast-chip TextBlock">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
   <Style Selector="TextBlock.toast-body">
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
   <!-- With no title (an error that doesn't say what failed), the message leads -->
   <Style Selector="TextBlock.toast-body.lead">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="Margin" Value="0,5,0,0" />
   </Style>
@@ -544,7 +594,7 @@
     <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
   </Style>
   <Style Selector="TextBlock.toast-title">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Border.toast-count">
@@ -553,7 +603,7 @@
     <Setter Property="Padding" Value="6,0" />
   </Style>
   <Style Selector="Border.toast-count TextBlock">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
   <Style Selector="Border.toast-details">
@@ -567,7 +617,7 @@
     <Setter Property="Margin" Value="0,2,6,0" />
     <Setter Property="Padding" Value="10,3" />
     <Setter Property="MinHeight" Value="24" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Background" Value="{DynamicResource ToolbarHoverBrush}" />
     <Setter Property="BorderThickness" Value="1" />
@@ -618,9 +668,10 @@
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
   </Style>
   <Style Selector="Button.row-action">
-    <Setter Property="Padding" Value="9,2" />
+    <Setter Property="Padding" Value="10,2" />
     <Setter Property="MinHeight" Value="24" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
   </Style>
 
   <!-- Branch picker rows: room for long names (they wrap instead of being cut) -->
@@ -635,7 +686,7 @@
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
   </Style>
   <Style Selector="TextBlock.branch-name">
-    <Setter Property="FontSize" Value="15" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeHeading}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
@@ -656,7 +707,7 @@
   </Style>
   <Style Selector="Border.key TextBlock">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
@@ -724,7 +775,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.pr-badge TextBlock">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
   </Style>
 
   <!-- Status bar at the bottom: a stopped rebase / merge / cherry-pick / revert, and messages -->
@@ -742,20 +793,20 @@
   <Style Selector="Button.status-button">
     <Setter Property="Padding" Value="10,1" />
     <Setter Property="MinHeight" Value="22" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- Built-in conflict resolver (VS Code style) -->
   <Style Selector="SelectableTextBlock.code">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="LineHeight" Value="19" />
   </Style>
   <Style Selector="TextBlock.conflict-header">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="Padding" Value="12,1" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
@@ -771,7 +822,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     <Setter Property="Cursor" Value="Hand" />
   </Style>
@@ -781,7 +832,7 @@
   </Style>
   <Style Selector="TextBox.conflict-result">
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BorderThickness" Value="0" />
@@ -839,7 +890,7 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.ref TextBlock">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
   </Style>
   <Style Selector="Border.ref.local">
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
@@ -868,9 +919,7 @@
   <!-- The branch you're on: solid, so it stands out from the outlined ones -->
   <!-- History: the branch column, and commits that aren't yours (faded) -->
   <Style Selector="TextBox.branch-filter">
-    <Setter Property="MinHeight" Value="26" />
-    <Setter Property="Padding" Value="8,3" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
   </Style>
   <Style Selector="TextBlock.column-caption">
     <Setter Property="FontSize" Value="10" />
@@ -903,7 +952,7 @@
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
   <Style Selector="TextBlock.branch-item-name">
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
   </Style>
   <Style Selector="TextBlock.branch-item-badge">
     <Setter Property="FontSize" Value="9" />
@@ -954,6 +1003,14 @@
   <!-- Red button for destructive confirmations -->
   <Style Selector="Button.danger">
     <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
-    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnDangerBrush}" />
+  </Style>
+  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter,
+                   Button.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource OnDangerBrush}" />
+    <Setter Property="Opacity" Value="0.88" />
   </Style>
 </Styles>

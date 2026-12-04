@@ -31,7 +31,7 @@
                     <Ellipse Grid.Column="0" Width="10" Height="10" Fill="{Binding Brush}" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Classes="branch-item-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="caption" FontSize="11" Text="{Binding When}" />
+                      <TextBlock Classes="caption" FontSize="{StaticResource FontSizeSmall}" Text="{Binding When}" />
                     </StackPanel>
                     <Button Grid.Column="2" Classes="pin-button" IsVisible="{Binding CanUnpin}"
                             Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).UnpinCommand}" CommandParameter="{Binding}"
@@ -53,7 +53,7 @@
                     <Ellipse Grid.Column="0" Width="10" Height="10" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Classes="branch-item-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="caption" FontSize="11" Text="{Binding When}" />
+                      <TextBlock Classes="caption" FontSize="{StaticResource FontSizeSmall}" Text="{Binding When}" />
                     </StackPanel>
                     <Button Grid.Column="2" Classes="pin-button"
                             Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).PinCommand}" CommandParameter="{Binding}"
@@ -71,7 +71,12 @@
 
     <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" />
 
-  <Grid Grid.Column="2" RowDefinitions="*,4,320">
+  <Grid Grid.Column="2">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*" MinHeight="120" />
+      <RowDefinition Height="4" />
+      <RowDefinition Height="320" MinHeight="160" />
+    </Grid.RowDefinitions>
 
     <!-- ===== Commit list with graph ===== -->
     <Panel Grid.Row="0">
@@ -134,15 +139,20 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <TextBlock Classes="caption" FontSize="13" Text="No commits yet. Make your first one in the Changes tab."
+      <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="No commits yet. Make your first one in the Changes tab."
                  IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Panel>
 
     <GridSplitter Grid.Row="1" ResizeDirection="Rows" Classes="thin" />
 
     <!-- ===== Selected commit: details + files | diff ===== -->
-    <Grid Grid.Row="2" ColumnDefinitions="300,4,*">
-      <TextBlock Grid.ColumnSpan="3" Classes="caption" FontSize="13" Text="Select a commit to see its details."
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="300" MinWidth="240" MaxWidth="560" />
+        <ColumnDefinition Width="4" />
+        <ColumnDefinition Width="*" MinWidth="320" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Grid.ColumnSpan="3" Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="Select a commit to see its details."
                  IsVisible="{Binding !HasSelection}" HorizontalAlignment="Center" VerticalAlignment="Center" />
 
       <DockPanel Grid.Column="0" IsVisible="{Binding HasSelection}">
@@ -152,7 +162,7 @@
             <TextBlock Classes="caption" Text="{Binding DetailsMeta}" TextWrapping="Wrap" />
             <Button Classes="link" Command="{Binding CopyDetailsShaCommand}" ToolTip.Tip="Copy the full commit id" Padding="0">
               <StackPanel Orientation="Horizontal" Spacing="4">
-                <TextBlock Text="{Binding DetailsShortSha}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="12" />
+                <TextBlock Text="{Binding DetailsShortSha}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeCaption}" />
                 <mi:MaterialIcon Kind="ContentCopy" Width="12" Height="12" />
               </StackPanel>
             </Button>

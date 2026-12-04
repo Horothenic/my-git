@@ -14,7 +14,7 @@
   <Window.Styles>
     <Style Selector="TextBlock.section">
       <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
       <Setter Property="Margin" Value="0,14,0,6" />
     </Style>
     <Style Selector="Grid.settings > TextBlock">
@@ -25,7 +25,7 @@
   <StackPanel Margin="22,18">
     <StackPanel Orientation="Horizontal" Spacing="8">
       <mi:MaterialIcon Kind="CogOutline" Width="18" Height="18" />
-      <TextBlock FontWeight="SemiBold" FontSize="14" Text="Settings" VerticalAlignment="Center" />
+      <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" Text="Settings" VerticalAlignment="Center" />
     </StackPanel>
 
     <TextBlock Classes="section" Text="APPEARANCE" />

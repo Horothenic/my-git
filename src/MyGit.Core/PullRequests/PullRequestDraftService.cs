@@ -39,10 +39,11 @@ public sealed class PullRequestDraftService
     /// <summary>"- subject" per commit, oldest first.</summary>
     public static string CommitList(IReadOnlyList<string> subjects) => string.Join("\n", subjects.Select(subject => $"- {subject}"));
 
-    /// <summary>The subjects of the commits on HEAD that <paramref name="baseRef"/> doesn't have, oldest first.</summary>
-    public async Task<IReadOnlyList<string>> GetCommitSubjectsAsync(string repositoryPath, string baseRef, CancellationToken cancellationToken = default)
+    /// <summary>The subjects of the commits on <paramref name="headRef"/> that <paramref name="baseRef"/> doesn't have, oldest first.</summary>
+    public async Task<IReadOnlyList<string>> GetCommitSubjectsAsync(
+        string repositoryPath, string baseRef, string headRef = "HEAD", CancellationToken cancellationToken = default)
     {
-        var result = await _git.RunAsync(repositoryPath, ["log", "--reverse", "--no-merges", "--format=%s", $"{baseRef}..HEAD"], cancellationToken: cancellationToken);
+        var result = await _git.RunAsync(repositoryPath, ["log", "--reverse", "--no-merges", "--format=%s", $"{baseRef}..{headRef}"], cancellationToken: cancellationToken);
         return result.Succeeded ? result.OutputLines : [];
     }
 
