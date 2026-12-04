@@ -95,6 +95,7 @@ public sealed class App : Application
                     new BranchService(git),
                     historyService,
                     new MyGit.GitHub.PullRequests.PullRequestService(accounts),
+                    new MyGit.GitHub.PullRequests.GitHubStackService(accounts),
                     new MyGit.Core.PullRequests.PullRequestDraftService(git),
                     pullRequests,
                     branches,
