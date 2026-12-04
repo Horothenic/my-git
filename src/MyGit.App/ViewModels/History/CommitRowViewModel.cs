@@ -1,4 +1,5 @@
 using System.Globalization;
+using MyGit.App.Controls;
 using MyGit.Core.History;
 
 namespace MyGit.App.ViewModels.History;
@@ -25,10 +26,11 @@ public sealed class RefLabelViewModel(RefLabel label, bool isCurrent = false)
 /// <summary>One row of the History list: graph, labels, message, author, date.</summary>
 public sealed class CommitRowViewModel
 {
-    public CommitRowViewModel(CommitSummary commit, GraphRow graph)
+    public CommitRowViewModel(CommitSummary commit, GraphRow graph, GraphPalette palette)
     {
         Commit = commit;
         Graph = graph;
+        Palette = palette;
         Refs = Labels(commit.Refs);
         DateText = Describe(commit.AuthoredAt);
         DateToolTip = commit.AuthoredAt.ToString("f", CultureInfo.CurrentCulture);
@@ -55,6 +57,15 @@ public sealed class CommitRowViewModel
     public CommitSummary Commit { get; }
 
     public GraphRow Graph { get; }
+
+    /// <summary>How the graph is colored (shared by every row of one load).</summary>
+    public GraphPalette Palette { get; }
+
+    /// <summary>Not your commit (it's on a pinned branch too, or only there): drawn faded.</summary>
+    public bool IsDimmed => !Palette.IsYours(Sha);
+
+    /// <summary>The tip of the branch you're on: its row is highlighted.</summary>
+    public bool IsCurrentTip => Refs.Any(label => label.IsCurrent);
 
     public string Sha => Commit.Sha;
 

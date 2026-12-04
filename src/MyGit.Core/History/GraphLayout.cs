@@ -11,10 +11,13 @@ public enum GraphHalf
 }
 
 /// <summary>A line in one half of a row, from lane <paramref name="From"/> to lane <paramref name="To"/>.</summary>
-public readonly record struct GraphEdge(int From, int To, GraphHalf Half);
+/// <param name="Toward">The commit the line leads down to (its color can follow that commit).</param>
+/// <param name="Owner">The branch whose line it is (see <see cref="GraphLayout.Add"/>), or null.</param>
+public readonly record struct GraphEdge(int From, int To, GraphHalf Half, string? Toward = null, string? Owner = null);
 
 /// <summary>How to draw the graph next to one commit: the dot's lane and the lines around it.</summary>
-public sealed record GraphRow(int NodeLane, IReadOnlyList<GraphEdge> Edges, int LaneCount);
+/// <param name="NodeOwner">The branch whose line the commit is on, or null.</param>
+public sealed record GraphRow(int NodeLane, IReadOnlyList<GraphEdge> Edges, int LaneCount, string? NodeOwner = null);
 
 /// <summary>
 /// Assigns commits to vertical lanes and works out the connecting lines, one row at a time,
@@ -28,10 +31,18 @@ public sealed class GraphLayout
 {
     private readonly List<string?> _lanes = [];
 
-    /// <summary>Lays out the next commit (commits must come newest first, in topological order).</summary>
-    public GraphRow Add(string sha, IReadOnlyList<string> parents)
+    // Whose line each lane is: the branch whose tip opened it (first parents carry it down), or null.
+    private readonly List<string?> _owners = [];
+
+    /// <summary>
+    /// Lays out the next commit (commits must come newest first, in topological order). <paramref name="tipOf"/>
+    /// names the branch a commit is the tip of: a line that starts there is that branch's line, down to where it
+    /// joins another.
+    /// </summary>
+    public GraphRow Add(string sha, IReadOnlyList<string> parents, string? tipOf = null)
     {
         var before = _lanes.ToList();
+        var ownersBefore = _owners.ToList();
         var edges = new List<GraphEdge>();
 
         // 1. Find (or open) this commit's lane.
@@ -40,14 +51,17 @@ public sealed class GraphLayout
         {
             node = FreeLane(except: -1);
             Set(node, sha);
+            _owners[node] = tipOf;
         }
+
+        var owner = _owners[node];
 
         // 2. Top half: lanes coming in from above either end in this commit or pass straight through.
         for (var lane = 0; lane < before.Count; lane++)
         {
             if (before[lane] is { } waiting)
             {
-                edges.Add(new GraphEdge(lane, waiting == sha ? node : lane, GraphHalf.Top));
+                edges.Add(new GraphEdge(lane, waiting == sha ? node : lane, GraphHalf.Top, waiting, ownersBefore[lane]));
             }
         }
 
@@ -57,6 +71,7 @@ public sealed class GraphLayout
             if (_lanes[lane] == sha)
             {
                 _lanes[lane] = null;
+                _owners[lane] = null;
             }
         }
 
@@ -69,14 +84,15 @@ public sealed class GraphLayout
             if (existing >= 0)
             {
                 // Another lane already leads to this parent: join it.
-                edges.Add(new GraphEdge(node, existing, GraphHalf.Bottom));
+                edges.Add(new GraphEdge(node, existing, GraphHalf.Bottom, parent, owner));
             }
             else
             {
-                // The first parent continues this commit's lane; merge parents open new lanes.
+                // The first parent continues this commit's lane (and its owner); merge parents open new lanes.
                 var lane = i == 0 && _lanes[node] is null ? node : FreeLane(except: node);
                 Set(lane, parent);
-                edges.Add(new GraphEdge(node, lane, GraphHalf.Bottom));
+                _owners[lane] = i == 0 ? owner : null;
+                edges.Add(new GraphEdge(node, lane, GraphHalf.Bottom, parent, owner));
             }
         }
 
@@ -85,7 +101,7 @@ public sealed class GraphLayout
         {
             if (lane != node && before[lane] is { } waiting && waiting != sha && lane < _lanes.Count && _lanes[lane] == waiting)
             {
-                edges.Add(new GraphEdge(lane, lane, GraphHalf.Bottom));
+                edges.Add(new GraphEdge(lane, lane, GraphHalf.Bottom, waiting, _owners[lane]));
             }
         }
 
@@ -96,9 +112,10 @@ public sealed class GraphLayout
         while (_lanes.Count > 0 && _lanes[^1] is null)
         {
             _lanes.RemoveAt(_lanes.Count - 1);
+            _owners.RemoveAt(_owners.Count - 1);
         }
 
-        return new GraphRow(node, edges, laneCount);
+        return new GraphRow(node, edges, laneCount, owner);
     }
 
     private int FreeLane(int except)
@@ -112,6 +129,7 @@ public sealed class GraphLayout
         }
 
         _lanes.Add(null);
+        _owners.Add(null);
         return _lanes.Count - 1;
     }
 
@@ -120,6 +138,7 @@ public sealed class GraphLayout
         while (_lanes.Count <= lane)
         {
             _lanes.Add(null);
+            _owners.Add(null);
         }
 
         _lanes[lane] = sha;

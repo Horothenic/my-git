@@ -8,7 +8,65 @@
              x:Class="MyGit.App.Views.HistoryView"
              x:DataType="vm:HistoryViewModel">
 
-  <Grid RowDefinitions="*,4,320">
+  <Grid ColumnDefinitions="230,4,*">
+
+    <!-- ===== Branch column: yours, the pinned ones (each its own line in the graph), the rest ===== -->
+    <DockPanel Grid.Column="0" Background="{DynamicResource PanelBackgroundBrush}">
+      <Border DockPanel.Dock="Top" Classes="list-header">
+        <TextBox x:Name="BranchFilterBox" Classes="branch-filter" PlaceholderText="Filter branches" Text="{Binding BranchFilter}" />
+      </Border>
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="6,6,6,10" Spacing="2">
+          <TextBlock Classes="column-caption" Text="SHOWN IN THE GRAPH" />
+          <ItemsControl ItemsSource="{Binding ShownBranches}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:HistoryBranchItemViewModel">
+                <Border Classes="branch-item" Classes.current="{Binding IsCurrent}" ToolTip.Tip="{Binding Name}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Ellipse Grid.Column="0" Width="10" Height="10" Fill="{Binding Brush}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Classes="branch-item-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="caption" FontSize="11" Text="{Binding When}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="pin-button" IsVisible="{Binding CanUnpin}"
+                            Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).UnpinCommand}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Unpin: stop drawing this branch">
+                      <mi:MaterialIcon Kind="Pin" Width="14" Height="14" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock Classes="column-caption" Text="OTHER BRANCHES" Margin="6,12,0,4" IsVisible="{Binding HasOtherBranches}" />
+          <ItemsControl ItemsSource="{Binding OtherBranches}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:HistoryBranchItemViewModel">
+                <Border Classes="branch-item other" ToolTip.Tip="{Binding Name}">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                    <Ellipse Grid.Column="0" Width="10" Height="10" Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.5" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Classes="branch-item-name" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="caption" FontSize="11" Text="{Binding When}" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="pin-button"
+                            Command="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).PinCommand}" CommandParameter="{Binding}"
+                            ToolTip.Tip="Pin: draw this branch in the graph">
+                      <mi:MaterialIcon Kind="PinOutline" Width="14" Height="14" />
+                    </Button>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+
+    <GridSplitter Grid.Column="1" ResizeDirection="Columns" Classes="thin" />
+
+  <Grid Grid.Column="2" RowDefinitions="*,4,320">
 
     <!-- ===== Commit list with graph ===== -->
     <Panel Grid.Row="0">
@@ -34,8 +92,9 @@
         </ListBox.ContextMenu>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:CommitRowViewModel">
-            <Grid ColumnDefinitions="Auto,*,140,110" Height="26" Background="Transparent">
-              <controls:GraphCell Grid.Column="0" Row="{Binding Graph}" VerticalAlignment="Stretch"
+            <Grid ColumnDefinitions="Auto,*,140,110" Height="26" Classes="commit-row"
+                  Classes.dimmed="{Binding IsDimmed}" Classes.current-tip="{Binding IsCurrentTip}">
+              <controls:GraphCell Grid.Column="0" Row="{Binding Graph}" Sha="{Binding Sha}" Palette="{Binding Palette}" VerticalAlignment="Stretch"
                                   Width="{Binding $parent[UserControl].((vm:HistoryViewModel)DataContext).GraphWidth}" />
 
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" ClipToBounds="True">
@@ -115,5 +174,6 @@
         <views:DiffView DataContext="{Binding Diff}" />
       </Panel>
     </Grid>
+  </Grid>
   </Grid>
 </UserControl>

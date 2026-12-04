@@ -24,12 +24,15 @@ public sealed class HistoryService
     }
 
     /// <summary>
-    /// Commits reachable from where you are (HEAD) and from its upstream (so commits to pull show too),
-    /// newest first in topological order. Use <paramref name="skip"/> to page through long histories.
+    /// Commits reachable from where you are (HEAD), from its upstream (so commits to pull show too) and from the
+    /// local branches in <paramref name="alsoShow"/> (pinned in History), newest first in topological order.
+    /// Use <paramref name="skip"/> to page through long histories.
     /// </summary>
-    public async Task<IReadOnlyList<CommitSummary>> GetCommitsAsync(string repositoryPath, int skip, int count, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CommitSummary>> GetCommitsAsync(
+        string repositoryPath, int skip, int count, IReadOnlyList<string>? alsoShow = null, CancellationToken cancellationToken = default)
     {
         var heads = new List<string> { "HEAD" };
+        heads.AddRange((alsoShow ?? []).Select(branch => $"refs/heads/{branch}"));
 
         var upstream = await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "-q", "@{u}"], cancellationToken: cancellationToken);
         if (upstream.Succeeded)
