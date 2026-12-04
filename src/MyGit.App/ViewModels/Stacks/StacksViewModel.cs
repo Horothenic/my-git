@@ -192,7 +192,7 @@ public sealed partial class StacksViewModel : ObservableObject
 
     public bool HasMerged => MergedCount > 0;
 
-    /// <summary>e.g. "inventory-model (#14) was merged into main. Sync stack rebases ...".</summary>
+    /// <summary>e.g. "inventory-model (#14) was merged. Sync stack moves the rest onto main." The confirm card has the details.</summary>
     public string MergedText
     {
         get
@@ -203,12 +203,9 @@ public sealed partial class StacksViewModel : ObservableObject
             }
 
             var merged = stack.Branches.Take(MergedCount).Select(DescribeBranch).ToList();
-            var rest = stack.Branches.Skip(MergedCount).ToList();
-            var names = string.Join(" and ", merged);
-            return rest.Count == 0
-                ? $"Everything in this stack was merged into {stack.Trunk}. Sync stack deletes its branches."
-                : $"{names} {(merged.Count == 1 ? "was" : "were")} merged into {stack.Trunk}. Sync stack rebases the branches above onto {stack.Trunk} " +
-                  $"without {(merged.Count == 1 ? "its" : "their")} commits, points {DescribeBranch(rest[0])} at {stack.Trunk}, and removes the merged {(merged.Count == 1 ? "branch" : "branches")}.";
+            return MergedCount == stack.Branches.Count
+                ? "Everything was merged. Sync stack deletes the branches."
+                : $"{string.Join(" and ", merged)} {(merged.Count == 1 ? "was" : "were")} merged. Sync stack moves the rest onto {stack.Trunk}.";
         }
     }
 

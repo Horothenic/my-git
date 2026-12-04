@@ -21,6 +21,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     // The branch the Branch dropdown's list was loaded on (reloaded ahead after a switch).
     private string? _branchesLoadedFor;
 
+    // When a refresh last asked GitHub about pull requests. A refresh (F5, coming back to the window, files changing)
+    // asks again once this is old, so a PR merged in the browser shows as merged without a Fetch.
+    private DateTime _askedGitHubAt = DateTime.MinValue;
+    private static readonly TimeSpan AskGitHubEvery = TimeSpan.FromSeconds(20);
+
     // Switch to the Changes tab once per stop, so you can still look elsewhere while resolving.
     private bool _conflictsShown;
 
@@ -315,7 +320,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 _branchesLoadedFor = branch;
                 _ = Branches.LoadAsync(CurrentRepository.Path);
             }
-            await PullRequests.RefreshAsync(CurrentRepository.Path, branch, askGitHub: branch != PullRequests.Branch);
+            var askGitHub = branch != PullRequests.Branch || DateTime.UtcNow - _askedGitHubAt >= AskGitHubEvery;
+            if (askGitHub)
+            {
+                _askedGitHubAt = DateTime.UtcNow;
+            }
+
+            await PullRequests.RefreshAsync(CurrentRepository.Path, branch, askGitHub);
             await Changes.RefreshAsync();
             await Stacks.RefreshAsync(CurrentRepository.Path, branch, Operation.IsActive);
         }
