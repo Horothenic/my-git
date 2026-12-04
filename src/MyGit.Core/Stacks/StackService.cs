@@ -93,13 +93,13 @@ public sealed class StackService
     }
 
     /// <summary>
-    /// Creates <paramref name="name"/> on top of the checked-out branch and switches to it. A branch that isn't
-    /// in a stack yet becomes the bottom of a new one (on <paramref name="trunk"/>); on the trunk itself, the new
-    /// branch starts a stack. Throws when the checked-out branch already has a branch stacked on it.
+    /// Creates <paramref name="name"/> on top of <paramref name="onto"/> (default: the checked-out branch) and switches
+    /// to it. A branch that isn't in a stack yet becomes the bottom of a new one (on <paramref name="trunk"/>); on the
+    /// trunk itself, the new branch starts a stack. Throws when that branch already has a branch stacked on it.
     /// </summary>
-    public async Task CreateOnTopAsync(string repositoryPath, string name, string trunk, CancellationToken cancellationToken = default)
+    public async Task CreateOnTopAsync(string repositoryPath, string name, string trunk, string? onto = null, CancellationToken cancellationToken = default)
     {
-        var current = (await _git.RunCheckedAsync(repositoryPath, ["branch", "--show-current"], cancellationToken: cancellationToken)).StandardOutput.Trim();
+        var current = onto ?? (await _git.RunCheckedAsync(repositoryPath, ["branch", "--show-current"], cancellationToken: cancellationToken)).StandardOutput.Trim();
         if (current.Length == 0)
         {
             throw new InvalidOperationException("Switch to a branch first: you're not on one.");
@@ -118,7 +118,7 @@ public sealed class StackService
         }
 
         var tip = await TipAsync(repositoryPath, current, cancellationToken);
-        await _git.RunCheckedAsync(repositoryPath, ["switch", "--quiet", "--create", name], cancellationToken: cancellationToken);
+        await _git.RunCheckedAsync(repositoryPath, ["switch", "--quiet", "--create", name, current], cancellationToken: cancellationToken);
         await SetAsync(repositoryPath, name, current, tip, cancellationToken);
     }
 

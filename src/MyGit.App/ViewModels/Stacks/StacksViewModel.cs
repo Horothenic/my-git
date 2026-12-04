@@ -17,8 +17,11 @@ namespace MyGit.App.ViewModels.Stacks;
 public sealed partial class StackItemViewModel(Stack stack) : ObservableObject
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Name), nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Name), nameof(Summary), nameof(AddOnTopTip))]
     public partial Stack Stack { get; set; } = stack;
+
+    /// <summary>The + on the row.</summary>
+    public string AddOnTopTip => $"New branch on top of {Stack.Top.Name}";
 
     public string Name => Stack.Name;
 
@@ -363,6 +366,33 @@ public sealed partial class StacksViewModel : ObservableObject
         }
     }
 
+    /// <summary>The + on a stack in the list: a new branch on that stack's top branch (switches to it).</summary>
+    [RelayCommand(CanExecute = nameof(CanAct))]
+    private async Task AddOnTopAsync(StackItemViewModel? item)
+    {
+        if (_repositoryPath is not { } repository || item?.Stack is not { } stack)
+        {
+            return;
+        }
+
+        var top = stack.Top.Name;
+        var answer = await _dialogs.AskNameAsync(new NameDialogOptions(
+            $"New branch on {top}",
+            $"Goes on top of {stack.Name}: its pull request will go into {top}. Your uncommitted changes come along.",
+            "feature/next-step",
+            "Create and switch",
+            name => _history.ValidateBranchNameAsync(repository, name)));
+
+        if (answer is not null)
+        {
+            await RunAsync(async () =>
+            {
+                await _stacks.CreateOnTopAsync(repository, answer.Name, _trunk, onto: top);
+                NoticeRaised?.Invoke($"Created {answer.Name} on top of {top}");
+            });
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanActOnSelection))]
     private Task RestackAsync() => RestackSelectedAsync(then: null);
 
@@ -657,6 +687,13 @@ public sealed partial class StacksViewModel : ObservableObject
         if (SelectedStack?.Stack is not { } stack || _repositoryPath is not { } repository)
         {
             return false;
+        }
+
+        // Every branch already matches GitHub: say so, instead of "Pushed 3 branches" for a push that sent nothing.
+        if (Branches.Count == stack.Branches.Count && Branches.All(branch => !branch.NeedsPush))
+        {
+            NoticeRaised?.Invoke($"{stack.Name} is already up to date on GitHub");
+            return true;
         }
 
         var pushed = false;
