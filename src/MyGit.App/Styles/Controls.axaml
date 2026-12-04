@@ -610,6 +610,14 @@
     <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
+  <!-- The branch picker's "3 branches were merged on GitHub · Clean up…" -->
+  <Style Selector="Border.merged-bar">
+    <Setter Property="BorderBrush" Value="{DynamicResource MergedBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="10,6" />
+  </Style>
+
   <!-- A pull request in the "created" toast: a quiet row that opens it -->
   <Style Selector="Button.toast-pr-row">
     <Setter Property="Background" Value="Transparent" />

@@ -185,6 +185,51 @@ public sealed class BranchServiceTests : IAsyncLifetime
         Assert.DoesNotContain((await _branches.ListAsync(Me)).Local, b => b.Name == "unmerged");
     }
 
+    [Fact]
+    public async Task IsContainedIn_TrueForWhatWasMerged_FalseOnceTheBranchHasMore()
+    {
+        await Git(Me, "switch", "-q", "-c", "feature");
+        await CommitAsync(Me, "a.txt", "a", "feature work");
+        var merged = (await Git(Me, "rev-parse", "HEAD")).StandardOutput.Trim();
+        await Git(Me, "switch", "-q", "main");
+
+        Assert.True(await _branches.IsContainedInAsync(Me, "feature", merged));
+
+        await Git(Me, "switch", "-q", "feature");
+        await CommitAsync(Me, "b.txt", "b", "after the merge");
+        await Git(Me, "switch", "-q", "main");
+
+        Assert.False(await _branches.IsContainedInAsync(Me, "feature", merged));
+        Assert.False(await _branches.IsContainedInAsync(Me, "feature", "0000000000000000000000000000000000000000"));
+    }
+
+    [Fact]
+    public async Task DeleteOnRemote_DeletesTheGitHubBranch_AndIsFineWhenItsAlreadyGone()
+    {
+        await Git(Me, "switch", "-q", "-c", "feature");
+        await CommitAsync(Me, "a.txt", "a", "feature work");
+        await Git(Me, "push", "-q", "-u", "origin", "feature");
+        await Git(Me, "switch", "-q", "main");
+
+        await _branches.DeleteOnRemoteAsync(Me, "origin/feature");
+        var left = await _git.RunAsync(Remote, ["rev-parse", "--verify", "--quiet", "refs/heads/feature"]);
+        Assert.False(left.Succeeded);
+
+        await _branches.DeleteOnRemoteAsync(Me, "origin/feature"); // already gone: no error
+    }
+
+    [Fact]
+    public async Task StackParents_ReadsMyGitsConfig()
+    {
+        await Git(Me, "config", "branch.feature/x.mygit-parent", "main");
+        await Git(Me, "config", "branch.ui.mygit-parent", "feature/x");
+
+        var parents = await _branches.GetStackParentsAsync(Me);
+
+        Assert.Equal("main", parents["feature/x"]);
+        Assert.Equal("feature/x", parents["ui"]);
+    }
+
     private async Task CommitAsync(string repository, string file, string content, string message)
     {
         await File.WriteAllTextAsync(Path.Combine(repository, file), content);

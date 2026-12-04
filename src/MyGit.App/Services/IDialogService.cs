@@ -32,6 +32,9 @@ public interface IDialogService
     /// <summary>Shows "New stack from existing branches". Returns true when the user pressed Create stack.</summary>
     Task<bool> ShowNewStackAsync(ViewModels.Stacks.NewStackViewModel viewModel);
 
+    /// <summary>Shows "Delete 3 merged branches?". Returns true when the user pressed Delete.</summary>
+    Task<bool> ShowCleanUpMergedAsync(ViewModels.CleanUpMergedViewModel viewModel);
+
     /// <summary>Shows the Settings window (changes apply as they're made).</summary>
     Task ShowSettingsAsync();
 

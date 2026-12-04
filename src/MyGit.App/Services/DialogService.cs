@@ -129,6 +129,13 @@ public sealed class DialogService : IDialogService
         return viewModel.Result is not null;
     }
 
+    public async Task<bool> ShowCleanUpMergedAsync(ViewModels.CleanUpMergedViewModel viewModel)
+    {
+        var window = new CleanUpMergedWindow { DataContext = viewModel };
+        await _host.ShowAsync(window);
+        return viewModel.Result is not null;
+    }
+
     private async Task<bool> ShowSignInOnTopAsync()
     {
         var viewModel = _createSignIn();
