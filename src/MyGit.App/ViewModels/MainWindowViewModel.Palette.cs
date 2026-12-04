@@ -56,10 +56,8 @@ public sealed partial class MainWindowViewModel
         {
             if (e.PropertyName == nameof(UpdatesViewModel.IsReady) && updates.IsReady)
             {
-                Notifications.Show(
-                    ToastKind.Success,
-                    updates.ReadyText,
-                    "Restart to use it now, or keep working: it's put in place the next time My Git starts.",
+                Notifications.ShowNotice(
+                    new Notice(updates.ReadyText, "Restart to use it now, or keep working: it's put in place the next time My Git starts."),
                     [new ToastAction("Restart now", () => updates.RestartToUpdateCommand.Execute(null))],
                     sticky: true);
             }

@@ -23,6 +23,16 @@ public sealed record CommitToast(string Verb, string Details, string Summary, st
     public string Text => $"{Verb} “{Summary}” to {Branch} · {Details}";
 }
 
+/// <summary>
+/// A success note: a short title that says what happened ("Fetched") and a subtitle with the rest
+/// ("Up to date with origin/main"). The toast shows the title bold and the subtitle under it.
+/// </summary>
+public sealed record Notice(string Title, string? Subtitle = null)
+{
+    /// <summary>One line, for the bell's list, Copy and the toast's buttons.</summary>
+    public string Text => Subtitle is null ? Title : $"{Title} · {Subtitle}";
+}
+
 /// <summary>One pull request in a "created" toast: a row that opens it on GitHub.</summary>
 public sealed record PullRequestToastRow(int Number, string Title, ToastAction Open)
 {
@@ -61,16 +71,16 @@ public sealed partial class ToastViewModel : ObservableObject
     private readonly NotificationsViewModel _owner;
 
     public ToastViewModel(NotificationsViewModel owner, ToastKind kind, string title, string? details, IReadOnlyList<ToastAction> actions, bool sticky,
-        CommitToast? commit = null, PullRequestToast? pullRequests = null)
+        CommitToast? commit = null, PullRequestToast? pullRequests = null, Notice? notice = null)
     {
         _owner = owner;
         Commit = commit;
         PullRequests = pullRequests;
         Kind = kind;
-        (Title, Body) = Split(title);
+        (Title, Body) = notice is not null ? (notice.Title, notice.Subtitle) : Split(title);
 
         // git's own words don't make a title: an error that doesn't say what failed shows as plain text.
-        if (kind == ToastKind.Error && !IsNamedFailure(title))
+        if (notice is null && kind == ToastKind.Error && !IsNamedFailure(title))
         {
             (Title, Body) = (string.Empty, title);
         }
@@ -272,8 +282,12 @@ public sealed partial class NotificationsViewModel : ObservableObject
     public ToastViewModel ShowPullRequests(PullRequestToast pullRequests, IReadOnlyList<ToastAction> actions) =>
         Show(ToastKind.Success, pullRequests.Text, actions: actions, pullRequests: pullRequests);
 
+    /// <summary>A success note: its title bold, its subtitle under it.</summary>
+    public ToastViewModel ShowNotice(Notice notice, IReadOnlyList<ToastAction>? actions = null, bool sticky = false) =>
+        Show(ToastKind.Success, notice.Text, actions: actions, sticky: sticky, notice: notice);
+
     public ToastViewModel Show(ToastKind kind, string title, string? details = null, IReadOnlyList<ToastAction>? actions = null, bool sticky = false,
-        CommitToast? commit = null, PullRequestToast? pullRequests = null)
+        CommitToast? commit = null, PullRequestToast? pullRequests = null, Notice? notice = null)
     {
         // The same message again: one toast with a count, brought back to the top.
         var same = _active.FirstOrDefault(toast => toast.Kind == kind && toast.Text == title && toast.Details == details);
@@ -288,7 +302,7 @@ public sealed partial class NotificationsViewModel : ObservableObject
             return same;
         }
 
-        var toast = new ToastViewModel(this, kind, title, details, actions ?? [], sticky, commit, pullRequests);
+        var toast = new ToastViewModel(this, kind, title, details, actions ?? [], sticky, commit, pullRequests, notice);
         _active.Insert(0, toast);
         History.Insert(0, toast);
         while (History.Count > MaxHistory)
