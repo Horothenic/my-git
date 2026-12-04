@@ -429,7 +429,7 @@
 
           <ScrollViewer x:Name="BranchPickerScroll">
             <StackPanel Spacing="2">
-              <!-- Branches whose pull requests were merged: one click to clean them up (not while searching) -->
+              <!-- Branches whose pull requests were merged: one click to clean them up -->
               <Border Classes="merged-bar" Margin="0,0,0,8" IsVisible="{Binding Branches.HasMerged}">
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
                   <mi:MaterialIcon Kind="SourceMerge" Width="16" Height="16" Foreground="{DynamicResource MergedBrush}" VerticalAlignment="Center" />
