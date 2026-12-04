@@ -8,8 +8,8 @@
         WindowStartupLocation="CenterOwner">
 
   <StackPanel Margin="22,20" Spacing="10">
-    <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="14" />
-    <TextBlock x:Name="DescriptionText" Classes="caption" FontSize="12" TextWrapping="Wrap" />
+    <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" />
+    <TextBlock x:Name="DescriptionText" Classes="caption" FontSize="{StaticResource FontSizeCaption}" TextWrapping="Wrap" />
     <TextBox x:Name="NameBox" />
     <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" IsVisible="False" />
     <TextBox x:Name="MessageBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" IsVisible="False" />

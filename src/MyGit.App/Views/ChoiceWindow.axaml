@@ -8,8 +8,8 @@
         WindowStartupLocation="CenterOwner">
 
   <StackPanel Margin="22,20" Spacing="10">
-    <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
-    <TextBlock x:Name="MessageText" Classes="caption" FontSize="13" TextWrapping="Wrap" />
+    <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" TextWrapping="Wrap" />
+    <TextBlock x:Name="MessageText" Classes="caption" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" />
     <!-- Buttons are added in code: the last one is focused first (usually Cancel). -->
     <StackPanel x:Name="Buttons" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0" />
   </StackPanel>

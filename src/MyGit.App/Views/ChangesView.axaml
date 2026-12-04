@@ -276,9 +276,9 @@
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="520" Margin="24"
                     IsVisible="{Binding !Resolver.IsActive}">
           <mi:MaterialIcon Kind="SourceMerge" Width="32" Height="32" Foreground="{DynamicResource TextMutedBrush}" />
-          <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsNotRunningTool}"
+          <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding IsNotRunningTool}"
                      Text="This file was changed on both sides. Keep one side with the buttons above, resolve it in a merge tool, or open it in your editor and then Mark resolved." />
-          <TextBlock FontSize="13" TextAlignment="Center" Text="{Binding RunningTool}" IsVisible="{Binding !IsNotRunningTool}" />
+          <TextBlock FontSize="{StaticResource FontSizeBody}" TextAlignment="Center" Text="{Binding RunningTool}" IsVisible="{Binding !IsNotRunningTool}" />
           <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding OursExplanation}" />
           <TextBlock Classes="caption" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding TheirsExplanation}" />
         </StackPanel>
@@ -358,7 +358,7 @@
                         <!-- Decided: what was taken, with Undo -->
                         <StackPanel IsVisible="{Binding IsResolved}">
                           <StackPanel Orientation="Horizontal" Spacing="6" Margin="12,2">
-                            <TextBlock FontSize="12" Foreground="{DynamicResource SuccessBrush}" Text="{Binding ResolvedNote}" VerticalAlignment="Center" />
+                            <TextBlock FontSize="{StaticResource FontSizeCaption}" Foreground="{DynamicResource SuccessBrush}" Text="{Binding ResolvedNote}" VerticalAlignment="Center" />
                             <TextBlock Classes="caption" Text="·" VerticalAlignment="Center" />
                             <Button Classes="lens" Content="Undo" Command="{Binding UndoCommand}" />
                           </StackPanel>
@@ -393,7 +393,7 @@
               <Button DockPanel.Dock="Right" Classes="accent" Content="Continue" Command="{Binding StoppedOperation.ContinueCommand}"
                       ToolTip.ShowOnDisabled="True" ToolTip.Tip="Available once every conflict is resolved: commits the resolved files and goes on" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Abort" Command="{Binding StoppedOperation.AbortCommand}" ToolTip.Tip="Cancel it and put everything back as it was" />
+                <Button Classes="danger-soft" Content="Abort" Command="{Binding StoppedOperation.AbortCommand}" ToolTip.Tip="Cancel it and put everything back as it was" />
                 <Button Content="Skip this commit" Command="{Binding StoppedOperation.SkipCommand}" IsVisible="{Binding StoppedOperation.CanSkip}"
                         ToolTip.Tip="Drop this commit's changes and go on" />
               </StackPanel>

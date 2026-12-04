@@ -8,13 +8,13 @@
         WindowStartupLocation="CenterOwner">
 
   <StackPanel Margin="22,20" Spacing="10">
-    <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+    <TextBlock x:Name="TitleText" FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" TextWrapping="Wrap" />
 
     <Border Classes="reset-option">
       <RadioButton x:Name="SoftOption" GroupName="mode">
         <StackPanel Spacing="2">
           <TextBlock><Run Text="Keep changes staged" FontWeight="SemiBold" /><Run Text="  (soft)" Foreground="{DynamicResource TextSecondaryBrush}" /></TextBlock>
-          <TextBlock x:Name="SoftText" Classes="caption" FontSize="12" TextWrapping="Wrap" />
+          <TextBlock x:Name="SoftText" Classes="caption" FontSize="{StaticResource FontSizeCaption}" TextWrapping="Wrap" />
         </StackPanel>
       </RadioButton>
     </Border>
@@ -23,7 +23,7 @@
       <RadioButton x:Name="MixedOption" GroupName="mode" IsChecked="True">
         <StackPanel Spacing="2">
           <TextBlock><Run Text="Keep changes unstaged" FontWeight="SemiBold" /><Run Text="  (mixed, git's default)" Foreground="{DynamicResource TextSecondaryBrush}" /></TextBlock>
-          <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap" Text="Same, but the changes go to Unstaged." />
+          <TextBlock Classes="caption" FontSize="{StaticResource FontSizeCaption}" TextWrapping="Wrap" Text="Same, but the changes go to Unstaged." />
         </StackPanel>
       </RadioButton>
     </Border>
@@ -32,7 +32,7 @@
       <RadioButton x:Name="HardOption" GroupName="mode">
         <StackPanel Spacing="2">
           <TextBlock><Run Text="Discard everything" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" /><Run Text="  (hard)" Foreground="{DynamicResource TextSecondaryBrush}" /></TextBlock>
-          <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap"
+          <TextBlock Classes="caption" FontSize="{StaticResource FontSizeCaption}" TextWrapping="Wrap"
                      Text="Throws away those commits and all your uncommitted changes. Undo can bring the commits back, not uncommitted work." />
         </StackPanel>
       </RadioButton>

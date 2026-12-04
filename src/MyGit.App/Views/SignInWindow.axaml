@@ -14,7 +14,7 @@
   <StackPanel Margin="28,24" Spacing="12" HorizontalAlignment="Stretch">
     <mi:MaterialIcon Kind="Github" Width="32" Height="32" HorizontalAlignment="Center" />
     <TextBlock Classes="heading" Text="Sign in to GitHub" HorizontalAlignment="Center" />
-    <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" TextAlignment="Center"
                IsVisible="{Binding HasCode}"
                Text="Enter this code on GitHub. It's already copied, and your browser opens automatically." />
 
@@ -38,7 +38,7 @@
       </StackPanel>
     </Button>
 
-    <TextBlock Classes="caption" FontSize="12" HorizontalAlignment="Center"
+    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeCaption}" HorizontalAlignment="Center"
                Text="{Binding Status}" IsVisible="{Binding !HasError}" />
 
     <TextBlock Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" TextAlignment="Center"

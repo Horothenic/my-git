@@ -30,7 +30,7 @@
                   AutomationProperties.Name="Stopped operation" ToolTip.Tip="{Binding Operation.Title}" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <mi:MaterialIcon Kind="SourceBranchSync" Width="14" Height="14" Foreground="{DynamicResource WarningTextBrush}" />
-              <TextBlock Text="{Binding StoppedPillText}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource WarningTextBrush}" />
+              <TextBlock Text="{Binding StoppedPillText}" FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" Foreground="{DynamicResource WarningTextBrush}" />
             </StackPanel>
           </Button>
           <!-- What's working in the background (only while something is); a click lists them -->
@@ -38,7 +38,7 @@
                   AutomationProperties.Name="Running in the background" ToolTip.Tip="Working in the background" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Foreground="{DynamicResource AccentBrush}" />
-              <TextBlock Text="{Binding Activity.CountText}" FontSize="12" VerticalAlignment="Center" />
+              <TextBlock Text="{Binding Activity.CountText}" FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
           <!-- This session's messages; the number counts unread warnings and errors -->
@@ -212,7 +212,7 @@
                   Spacing="10" MaxWidth="380">
         <Image Source="/Assets/my-git-128.png" Width="64" Height="64" HorizontalAlignment="Center" />
         <TextBlock Classes="heading" Text="Open a repository" HorizontalAlignment="Center" />
-        <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+        <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" TextAlignment="Center"
                    Text="Clone one of your GitHub repositories, or add a folder that's already a git repository." />
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,6,0,0">
           <Button Command="{Binding CloneCommand}">
@@ -317,7 +317,7 @@
                               </Panel>
                               <StackPanel Grid.Column="2">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                  <TextBlock Text="{Binding Name}" FontSize="14" />
+                                  <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSizeHeading}" />
                                   <TextBlock Text="(missing)" Foreground="{DynamicResource DangerBrush}"
                                              IsVisible="{Binding IsMissing}" />
                                 </StackPanel>
@@ -401,9 +401,9 @@
               <Panel IsVisible="{Binding Branches.HasSelectedLocal}">
                 <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding Branches.SelectedLocal}" x:DataType="vm:LocalBranchItemViewModel">
                   <Button Classes="accent" Content="Switch to it" Command="{Binding SwitchCommand}" IsVisible="{Binding IsNotCurrent}" />
-                  <Button Content="New branch from it…" Command="{Binding NewBranchFromCommand}" />
-                  <Button Content="Stack on top…" Command="{Binding StackOnTopCommand}" IsVisible="{Binding IsCurrent}" />
-                  <Button Content="⋯" ToolTip.Tip="Rebase onto it, fast-forward, rename, delete">
+                  <Button Classes="small" Content="New branch from it…" Command="{Binding NewBranchFromCommand}" />
+                  <Button Classes="small" Content="Stack on top…" Command="{Binding StackOnTopCommand}" IsVisible="{Binding IsCurrent}" />
+                  <Button Classes="small" Content="⋯" ToolTip.Tip="Rebase onto it, fast-forward, rename, delete">
                     <Button.Flyout>
                       <MenuFlyout>
                           <MenuItem Header="{Binding RebaseText}" Command="{Binding RebaseOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
@@ -421,7 +421,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="8" DataContext="{Binding Branches.SelectedRemote}" x:DataType="vm:RemoteBranchItemViewModel">
                   <Button Classes="accent" Content="Check it out" Command="{Binding CheckoutCommand}"
                           ToolTip.Tip="A local branch that tracks it, and switch to it" />
-                  <Button Content="New branch from it…" Command="{Binding NewBranchFromCommand}"
+                  <Button Classes="small" Content="New branch from it…" Command="{Binding NewBranchFromCommand}"
                           ToolTip.Tip="A new branch starting where it is (it isn't checked out)" />
                   <TextBlock Classes="caption" VerticalAlignment="Center" Text="On GitHub, not checked out here" />
                 </StackPanel>
@@ -581,7 +581,7 @@
                   </StackPanel>
                   <TextBlock Classes="toast-body" Classes.lead="{Binding !HasTitle}" Text="{Binding Body}" TextWrapping="Wrap" IsVisible="{Binding HasBody}" />
                   <Border Classes="toast-details" IsVisible="{Binding IsDetailsShown}">
-                    <SelectableTextBlock Text="{Binding Details}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11" />
+                    <SelectableTextBlock Text="{Binding Details}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeSmall}" />
                   </Border>
                   <WrapPanel IsVisible="{Binding HasActions}" Margin="0,5,0,0">
                     <ItemsControl ItemsSource="{Binding Actions}">
@@ -624,7 +624,7 @@
                 <DockPanel Margin="0,3">
                   <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding ElapsedText}" VerticalAlignment="Center" />
                   <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Margin="0,0,8,0" Foreground="{DynamicResource AccentBrush}" />
-                  <TextBlock Text="{Binding Description}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Description}" FontSize="{StaticResource FontSizeCaption}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </DockPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -642,7 +642,7 @@
                   <!-- Signed out -->
                   <StackPanel Spacing="8" IsVisible="{Binding Account.IsSignedOut}">
                     <TextBlock FontWeight="SemiBold" Text="Sign in to GitHub" />
-                    <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap"
+                    <TextBlock Classes="caption" FontSize="{StaticResource FontSizeCaption}" TextWrapping="Wrap"
                                Text="One account for all your repositories. Used for clone, fetch, pull and push." />
                     <Button Command="{Binding Account.SignInCommand}" Margin="0,4,0,0">
                       <StackPanel Orientation="Horizontal" Spacing="6">
@@ -747,9 +747,9 @@
                       <mi:MaterialIcon Classes="history-icon error" Kind="CloseCircleOutline" IsVisible="{Binding IsError}" />
                     </Panel>
                     <StackPanel Grid.Column="1" Spacing="2">
-                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
+                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="{StaticResource FontSizeCaption}" />
                       <SelectableTextBlock Classes="caption" Text="{Binding Details}" TextWrapping="Wrap" IsVisible="{Binding HasDetails}"
-                                           FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11" />
+                                           FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeSmall}" />
                     </StackPanel>
                     <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TimeText}" VerticalAlignment="Top" />
                   </Grid>
@@ -776,7 +776,7 @@
           <DockPanel>
             <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Operation.ProgressText}" VerticalAlignment="Center" Margin="10,0,0,0" />
             <mi:MaterialIcon DockPanel.Dock="Left" Kind="Loading" Width="18" Height="18" Classes="spin" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" />
-            <TextBlock Text="{Binding BlockedTitle}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding BlockedTitle}" FontSize="{StaticResource FontSizeHeading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </DockPanel>
           <ProgressBar IsIndeterminate="{Binding !Operation.IsProgressKnown}" Value="{Binding Operation.ProgressValue}" Maximum="100" Height="4" MinHeight="4" />
           <ScrollViewer MaxHeight="320" IsVisible="{Binding Operation.HasProgressRows}">
@@ -789,9 +789,9 @@
                       <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" />
                       <mi:MaterialIcon Kind="CircleOutline" Width="12" Height="12" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsWaiting}" />
                     </Panel>
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding ShortSha}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding ShortSha}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeSmall}"
                                Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
-                    <TextBlock Text="{Binding Subject}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding Subject}" FontSize="{StaticResource FontSizeCaption}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                Classes.waiting="{Binding IsWaiting}" />
                   </DockPanel>
                 </DataTemplate>

@@ -40,7 +40,7 @@
           <!-- Signed out -->
           <StackPanel IsVisible="{Binding !IsSignedIn}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="320">
             <mi:MaterialIcon Kind="Github" Width="32" Height="32" />
-            <TextBlock Classes="caption" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"
+            <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" TextAlignment="Center"
                        Text="Sign in to see your repositories. You can still clone any public repository from the URL tab." />
             <Button HorizontalAlignment="Center" Content="Sign in with GitHub" Command="{Binding SignInCommand}" />
           </StackPanel>
@@ -103,7 +103,7 @@
     <StackPanel Orientation="Horizontal" Spacing="10">
       <mi:MaterialIcon Kind="CloudDownloadOutline" Width="24" Height="24" />
       <StackPanel>
-        <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding CloningName, StringFormat='Cloning {0}'}" />
+        <TextBlock FontSize="{StaticResource FontSizeHeading}" FontWeight="SemiBold" Text="{Binding CloningName, StringFormat='Cloning {0}'}" />
         <TextBlock Classes="caption" Text="{Binding CloningSource}" TextTrimming="CharacterEllipsis" />
       </StackPanel>
     </StackPanel>
@@ -152,7 +152,7 @@
         <mi:MaterialIcon Kind="AlertCircleOutline" Width="18" Height="18" Foreground="{DynamicResource DangerBrush}" />
         <TextBlock Text="Clone failed" FontWeight="SemiBold" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center" />
       </StackPanel>
-      <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap"
+      <TextBlock Classes="caption" FontSize="{StaticResource FontSizeCaption}" TextWrapping="Wrap"
                  Text="{Binding CloneError, StringFormat='{}{0} The partial folder was removed.'}" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Content="Back" Command="{Binding BackCommand}" />
