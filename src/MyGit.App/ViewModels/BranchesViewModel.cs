@@ -305,8 +305,6 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        ClosePicker();
-
         var answer = await _dialogs.AskNameAsync(new NameDialogOptions(
             "New branch",
             startPoint == "HEAD"
@@ -325,6 +323,16 @@ public sealed partial class BranchesViewModel : ObservableObject
                 await _history.CreateBranchAsync(repository, answer.Name, startPoint, answer.IsChecked);
                 NoticeRaised?.Invoke(new Notice("Branch created", answer.IsChecked ? $"{answer.Name}, and you're on it now" : answer.Name));
             });
+
+            // Switched to it: done here. Otherwise the picker stays, with the new branch selected.
+            if (answer.IsChecked)
+            {
+                ClosePicker();
+            }
+            else
+            {
+                await ReloadKeepingAsync(repository, answer.Name);
+            }
         }
     }
 
@@ -387,7 +395,7 @@ public sealed partial class BranchesViewModel : ObservableObject
     }
 
     // Reloads the list in place (the search text stays) and selects the branch again, e.g. after a fast-forward.
-    private async Task ReloadKeepingAsync(string repository, string selected)
+    private async Task ReloadKeepingAsync(string repository, string? selected)
     {
         try
         {
@@ -421,7 +429,6 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        ClosePicker();
         var note = item.Branch.Upstream is { } upstream
             ? $"Renames it here only. It stays linked to {upstream} on GitHub."
             : "Renames it here only.";
@@ -440,6 +447,7 @@ public sealed partial class BranchesViewModel : ObservableObject
                 await _branches.RenameAsync(repository, item.Name, answer.Name);
                 NoticeRaised?.Invoke(new Notice("Branch renamed", $"{item.Name} is now {answer.Name}"));
             });
+            await ReloadKeepingAsync(repository, answer.Name);
         }
     }
 
@@ -450,45 +458,94 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        ClosePicker();
+        // The picker stays open: cleaning up a few branches in a row is common.
         if (_safelyMerged.Contains(item.Name) && item.PullRequest is { } merged)
         {
             await DeleteMergedAsync(repository, item.Branch, merged);
+            await ReloadKeepingAsync(repository, null);
             return;
         }
 
-        if (!await _dialogs.ConfirmAsync(
+        var onGitHub = OnGitHub(item.Branch);
+        var (confirmed, alsoOnGitHub) = onGitHub is not null
+            ? await _dialogs.ConfirmWithOptionAsync(
                 $"Delete branch {item.Name}?",
-                "This deletes it here only, not on GitHub.",
-                "Delete"))
+                "This deletes it here. Tick the box to delete it on GitHub too.",
+                "Delete",
+                $"Also delete it on GitHub ({onGitHub})",
+                optionDefault: false,
+                dangerous: true)
+            : (await _dialogs.ConfirmAsync($"Delete branch {item.Name}?", "This deletes it here. It isn't on GitHub.", "Delete"), false);
+        if (!confirmed)
         {
             return;
+        }
+
+        if (alsoOnGitHub)
+        {
+            alsoOnGitHub = await ConfirmDeleteOnGitHubAsync([item.Branch]);
         }
 
         await RunAsync(async () =>
         {
-            if (await _branches.DeleteAsync(repository, item.Name) != DeleteOutcome.NotMerged)
+            if (await _branches.DeleteAsync(repository, item.Name) == DeleteOutcome.NotMerged)
             {
-                NoticeRaised?.Invoke(new Notice("Branch deleted", item.Name));
-                return;
+                if (!await _dialogs.ConfirmAsync(
+                        $"{item.Name} has commits that aren't anywhere else",
+                        "They're not merged into another branch or pushed. Deleting the branch loses them " +
+                        "(they can still be recovered for a while with git reflog).",
+                        "Delete anyway"))
+                {
+                    return;
+                }
+
+                await _branches.DeleteAsync(repository, item.Name, force: true);
             }
 
-            if (await _dialogs.ConfirmAsync(
-                    $"{item.Name} has commits that aren't anywhere else",
-                    "They're not merged into another branch or pushed. Deleting the branch loses them " +
-                    "(they can still be recovered for a while with git reflog).",
-                    "Delete anyway"))
+            if (alsoOnGitHub)
             {
-                await _branches.DeleteAsync(repository, item.Name, force: true);
-                NoticeRaised?.Invoke(new Notice("Branch deleted", item.Name));
+                await _branches.DeleteOnRemoteAsync(repository, onGitHub!);
             }
+
+            NoticeRaised?.Invoke(new Notice("Branch deleted", alsoOnGitHub ? $"{item.Name}, here and on GitHub" : item.Name));
         });
+        await ReloadKeepingAsync(repository, null);
+    }
+
+    // Its GitHub branch ("origin/x"), when it's still there.
+    private static string? OnGitHub(LocalBranch branch) => branch.Upstream is { } upstream && !branch.UpstreamGone ? upstream : null;
+
+    // Deleting on GitHub goes for everyone (and closes an open pull request), so it's asked a second time.
+    // "Keep it on GitHub" still deletes the local branches.
+    private async Task<bool> ConfirmDeleteOnGitHubAsync(IReadOnlyList<LocalBranch> branches)
+    {
+        var upstreams = branches.Select(OnGitHub).OfType<string>().ToList();
+        if (upstreams.Count == 0)
+        {
+            return false;
+        }
+
+        var open = branches.Select(branch => _pullRequests.GetValueOrDefault(branch.Name)).OfType<MyGit.GitHub.PullRequests.PullRequestInfo>()
+            .Where(pullRequest => pullRequest.IsActive).Select(pullRequest => $"#{pullRequest.Number}").ToList();
+        var closes = open.Count switch
+        {
+            0 => string.Empty,
+            1 => $" {open[0]} is still open: GitHub closes it.",
+            _ => $" {string.Join(", ", open)} are still open: GitHub closes them.",
+        };
+
+        var choice = await _dialogs.ChooseAsync(
+            upstreams.Count == 1 ? $"Delete {upstreams[0]} on GitHub?" : $"Delete {upstreams.Count} branches on GitHub?",
+            $"{(upstreams.Count == 1 ? "It goes" : "They go")} for everyone, not just here.{closes}",
+            ["Delete on GitHub", "Keep it on GitHub"],
+            dangerIndex: 0);
+        return choice == 0;
     }
 
     // Its pull request was merged (GitHub squashes, so git can't tell): say so, instead of "commits that aren't anywhere else".
     private async Task DeleteMergedAsync(string repository, LocalBranch branch, MyGit.GitHub.PullRequests.PullRequestInfo pullRequest)
     {
-        var onGitHub = branch.Upstream is not null && !branch.UpstreamGone;
+        var onGitHub = OnGitHub(branch) is not null;
         var title = $"Delete {branch.Name}?";
         var message = $"#{pullRequest.Number} was merged into {pullRequest.BaseBranch} on GitHub, so nothing is lost.";
         var (confirmed, alsoOnGitHub) = onGitHub
@@ -497,6 +554,11 @@ public sealed partial class BranchesViewModel : ObservableObject
         if (!confirmed)
         {
             return;
+        }
+
+        if (alsoOnGitHub)
+        {
+            alsoOnGitHub = await ConfirmDeleteOnGitHubAsync([branch]);
         }
 
         await RunAsync(async () =>
@@ -529,7 +591,6 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        ClosePicker();
         var card = new CleanUpMergedViewModel(branches.Select(item => (item.Branch.Name, item.PullRequest.Number, item.PullRequest.BaseBranch,
             item.Branch.Upstream is not null && !item.Branch.UpstreamGone ? item.Branch.Upstream : null)));
         if (!await _dialogs.ShowCleanUpMergedAsync(card) || card.Result is not { Count: > 0 } chosen)
@@ -537,22 +598,26 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
+        var alsoOnGitHub = card.AlsoOnGitHub && await ConfirmDeleteOnGitHubAsync(
+            chosen.Select(row => branches.First(item => item.Branch.Name == row.Name).Branch).ToList());
+
         await RunAsync(async () =>
         {
             foreach (var row in chosen)
             {
                 await _branches.DeleteAsync(repository, row.Name, force: true);
-                if (card.AlsoOnGitHub && row.Upstream is { } upstream)
+                if (alsoOnGitHub && row.Upstream is { } upstream)
                 {
                     await _branches.DeleteOnRemoteAsync(repository, upstream);
                 }
             }
 
-            var where = card.AlsoOnGitHub && chosen.Any(row => row.Upstream is not null) ? ", here and on GitHub" : string.Empty;
+            var where = alsoOnGitHub && chosen.Any(row => row.Upstream is not null) ? ", here and on GitHub" : string.Empty;
             NoticeRaised?.Invoke(chosen.Count == 1
                 ? new Notice("Merged branch deleted", $"{chosen[0].Name}{where}")
                 : new Notice($"{chosen.Count} merged branches deleted", $"{string.Join(", ", chosen.Select(row => row.Name))}{where}"));
         });
+        await ReloadKeepingAsync(repository, null);
     }
 
     // Local branches whose pull request was merged and that have nothing GitHub didn't get (their tip is in what was
