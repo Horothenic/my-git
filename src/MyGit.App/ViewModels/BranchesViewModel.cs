@@ -364,7 +364,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             return;
         }
 
-        ClosePicker();
+        // The picker stays open: fast-forwarding a few branches in a row is common, and the row shows the result.
         await RunAsync(async () =>
         {
             var before = await _branches.GetTipAsync(repository, item.Name);
@@ -382,6 +382,36 @@ public sealed partial class BranchesViewModel : ObservableObject
                 _ => new Notice("Fast-forwarded", $"{item.Name} moved ahead {moved} commits"),
             });
         });
+
+        await ReloadKeepingAsync(repository, item.Name);
+    }
+
+    // Reloads the list in place (the search text stays) and selects the branch again, e.g. after a fast-forward.
+    private async Task ReloadKeepingAsync(string repository, string selected)
+    {
+        try
+        {
+            var loaded = await _branches.ListAsync(repository);
+            if (repository != _repositoryPath)
+            {
+                return;
+            }
+
+            _all = loaded;
+        }
+        catch (GitCommandException exception)
+        {
+            MessageRaised?.Invoke(exception.Message);
+            return;
+        }
+
+        ApplyFilter();
+        if (Local.FirstOrDefault(row => row.Name == selected) is { } row)
+        {
+            Select(row);
+        }
+
+        await FindMergedAsync();
     }
 
     public async Task RenameAsync(LocalBranchItemViewModel item)
