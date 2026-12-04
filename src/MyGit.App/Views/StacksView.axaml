@@ -99,6 +99,14 @@
     <DockPanel Grid.Column="2" Margin="16,10" IsVisible="{Binding HasSelection}">
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <!-- The goal of a stack: merge it all. On GitHub, merging the top PR merges every one below it. -->
+          <Button Command="{Binding MergeOnGitHubCommand}" IsVisible="{Binding CanMergeOnGitHub}" ToolTip.Tip="{Binding MergeOnGitHubTip}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <mi:MaterialIcon Kind="SourceMerge" Width="16" Height="16" />
+              <TextBlock Text="Merge on GitHub" />
+              <mi:MaterialIcon Kind="OpenInNew" Width="12" Height="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+          </Button>
           <Button Command="{Binding RestackCommand}" ToolTip.Tip="Replay the branches above a changed one onto its new version">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <mi:MaterialIcon Kind="LayersTripleOutline" Width="16" Height="16" />
