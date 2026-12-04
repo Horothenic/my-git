@@ -14,7 +14,8 @@ namespace MyGit.App.Views;
 /// Text, like a read-only editor: drag over one side to select, double-click a word, triple-click a line, Shift+click to
 /// extend, Ctrl+A for the whole side, Ctrl+C copies (cut long lines are copied whole).
 /// Picking lines (the Changes tab): click a red or green line number, Shift+click for a range, Ctrl+click to add, drag to
-/// extend; Enter stages (or unstages), Del discards, Esc clears.
+/// extend. Selected text picks its changed lines too (like Fork). A box goes around the picked lines (else the hunk under
+/// the pointer) with Stage and Discard at its top right; Enter stages (or unstages) the lines, Del discards, Esc clears.
 /// </summary>
 public sealed partial class DiffView : UserControl
 {
@@ -50,9 +51,13 @@ public sealed partial class DiffView : UserControl
         }, RoutingStrategies.Tunnel);
         DiffList.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
 
-        // The hunk under the pointer shows its Stage / Discard buttons.
+        // The hunk under the pointer gets the box. Leaving the list for the box's buttons keeps it (they're in DiffArea).
         DiffList.AddHandler(PointerMovedEvent, (_, e) => ViewModel?.HoverHunk(RowAt(e.Source)?.HunkIndex), RoutingStrategies.Bubble, handledEventsToo: true);
-        DiffList.PointerExited += (_, _) => ViewModel?.HoverHunk(null);
+        DiffArea.PointerExited += (_, _) => ViewModel?.HoverHunk(null);
+
+        // The box follows its rows as the list scrolls or resizes.
+        DiffList.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => PlaceBox(), RoutingStrategies.Bubble, handledEventsToo: true);
+        DiffArea.SizeChanged += (_, _) => PlaceBox();
 
         // Search: keys in the box, focus when it opens, and scrolling to the current match.
         SearchBox.AddHandler(KeyDownEvent, OnSearchKeyDown, RoutingStrategies.Tunnel);
@@ -77,8 +82,93 @@ public sealed partial class DiffView : UserControl
                 viewModel.MatchShown += ScrollToMatch;
                 viewModel.PropertyChanged -= OnViewModelPropertyChanged;
                 viewModel.PropertyChanged += OnViewModelPropertyChanged;
+                viewModel.BoxChanged -= OnBoxChanged;
+                viewModel.BoxChanged += OnBoxChanged;
             }
         };
+    }
+
+    // After the rows are laid out (a new file realizes its rows a moment later).
+    private void OnBoxChanged()
+    {
+        PlaceBox();
+        Avalonia.Threading.Dispatcher.UIThread.Post(PlaceBox, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    // Draws the box over its rows (only the part in view) and puts the buttons on its top right edge, kept in view
+    // while the box's top is scrolled away.
+    private void PlaceBox()
+    {
+        if (ViewModel is not { Box: { } box, HasLines: true })
+        {
+            BoxFrame.IsVisible = false;
+            BoxActions.IsVisible = false;
+            return;
+        }
+
+        int? firstShown = null;
+        var lastShown = -1;
+        double? top = null;
+        double bottom = 0;
+        double left = 0;
+        double width = 0;
+        foreach (var container in DiffList.GetRealizedContainers())
+        {
+            var index = DiffList.IndexFromContainer(container);
+            if (index < 0 || !container.IsVisible)
+            {
+                continue;
+            }
+
+            firstShown = firstShown is { } shown ? Math.Min(shown, index) : index;
+            lastShown = Math.Max(lastShown, index);
+            if (index < box.First || index > box.Last || container.TranslatePoint(new Point(0, 0), BoxLayer) is not { } at)
+            {
+                continue;
+            }
+
+            // A hunk header has a gap above it (its margin): the box starts at the header itself.
+            var gap = index == box.First && ViewModel.Rows[index].IsHunkHeader ? 6 : 0;
+            top = top is { } y ? Math.Min(y, at.Y + gap) : at.Y + gap;
+            bottom = Math.Max(bottom, at.Y + container.Bounds.Height);
+            left = at.X;
+            width = container.Bounds.Width;
+        }
+
+        if (top is not { } boxTop || firstShown is not { } first)
+        {
+            BoxFrame.IsVisible = false;
+            BoxActions.IsVisible = false;
+            return;
+        }
+
+        // Rows above or below the realized ones: the box runs off that edge.
+        if (box.First < first)
+        {
+            boxTop = -4;
+        }
+
+        if (box.Last > lastShown)
+        {
+            bottom = BoxLayer.Bounds.Height + 4;
+        }
+
+        // One side's lines: the box covers that column only (old | 1 px line | new).
+        if (ViewModel.BoxSide is { } side)
+        {
+            var half = (width - 1) / 2;
+            left = side == DiffSide.Left ? left : left + half + 1;
+            width = half;
+        }
+
+        Canvas.SetLeft(BoxFrame, left + 2);
+        Canvas.SetTop(BoxFrame, boxTop);
+        BoxFrame.Width = Math.Max(0, width - 4);
+        BoxFrame.Height = Math.Max(0, bottom - boxTop);
+        BoxFrame.IsVisible = true;
+
+        BoxActions.Margin = new Thickness(0, Math.Clamp(boxTop - 13, 2, Math.Max(2, BoxLayer.Bounds.Height - 34)), Math.Max(0, BoxLayer.Bounds.Width - left - width) + 12, 0);
+        BoxActions.IsVisible = true;
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -295,7 +385,7 @@ public sealed partial class DiffView : UserControl
             return;
         }
 
-        if (!viewModel.HasSelection)
+        if (!viewModel.HasChosenLines)
         {
             return;
         }
@@ -303,11 +393,11 @@ public sealed partial class DiffView : UserControl
         switch (e.Key)
         {
             case Key.Enter:
-                viewModel.ToggleStageLinesCommand.Execute(null);
+                viewModel.StageBoxCommand.Execute(null);
                 e.Handled = true;
                 break;
             case Key.Delete when viewModel.IsUnstaged:
-                viewModel.DiscardLinesCommand.Execute(null);
+                viewModel.DiscardBoxCommand.Execute(null);
                 e.Handled = true;
                 break;
             case Key.Escape:

@@ -275,6 +275,7 @@ public sealed partial class DiffViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(SelectionText));
+        UpdateBox();
     }
 
     /// <summary>Shows a file of a commit (read-only), or clears the panel when <paramref name="file"/> is null.</summary>
@@ -557,10 +558,117 @@ public sealed partial class DiffViewModel : ObservableObject
         }
 
         _hoveredHunk = hunk;
-        foreach (var row in Rows.Where(row => row.IsHunkHeader))
+        UpdateBox();
+    }
+
+    // ---- The box (like Fork): around the picked or selected lines, else the hunk under the pointer, with its
+    // Stage / Discard buttons at its top right ----
+
+    private IReadOnlySet<DiffLineRef> _boxLines = new HashSet<DiffLineRef>();
+
+    /// <summary>The first and last row the box goes around (null: no box).</summary>
+    public (int First, int Last)? Box { get; private set; }
+
+    /// <summary>The box is around chosen lines (picked, or under the text selection), not a whole hunk.</summary>
+    public bool IsBoxLines { get; private set; }
+
+    /// <summary>The side the chosen lines are on (each side is staged on its own); null for a hunk, or picks on both.</summary>
+    public DiffSide? BoxSide { get; private set; }
+
+    /// <summary>Raised when the box moves, grows or goes away.</summary>
+    public event Action? BoxChanged;
+
+    public bool HasBox => Box is not null;
+
+    /// <summary>"Stage hunk", "Stage 3 lines", "Unstage 1 line"…</summary>
+    public string BoxStageText => (IsStaged ? "Unstage " : "Stage ") +
+        (!IsBoxLines ? "hunk" : _boxLines.Count == 1 ? "1 line" : $"{_boxLines.Count} lines");
+
+    public string BoxDiscardText => "Discard…";
+
+    /// <summary>The lines Enter and Del act on: the picked ones, else the changed lines under the text selection.</summary>
+    public IReadOnlySet<DiffLineRef> ChosenLines => IsBoxLines ? _boxLines : new HashSet<DiffLineRef>();
+
+    public bool HasChosenLines => IsBoxLines && _boxLines.Count > 0;
+
+    [RelayCommand]
+    private Task StageBoxAsync() => RequestAsync(DiffAction.ToggleStage, _boxLines.ToHashSet());
+
+    [RelayCommand]
+    private Task DiscardBoxAsync() => IsStaged ? Task.CompletedTask : RequestAsync(DiffAction.Discard, _boxLines.ToHashSet());
+
+    private void UpdateBox()
+    {
+        (int First, int Last)? box = null;
+        IReadOnlySet<DiffLineRef> lines = new HashSet<DiffLineRef>();
+        var isLines = false;
+        DiffSide? boxSide = null;
+
+        if (CanEditLines)
         {
-            row.IsHunkHovered = row.HunkIndex == hunk;
+            if (_selection.Count > 0)
+            {
+                var picked = Enumerable.Range(0, Rows.Count).Where(i => Rows[i].IsLeftSelected || Rows[i].IsRightSelected).ToList();
+                if (picked.Count > 0)
+                {
+                    box = (picked[0], picked[^1]);
+                    lines = _selection.ToHashSet();
+                    isLines = true;
+                    var left = picked.Any(i => Rows[i].IsLeftSelected);
+                    var right = picked.Any(i => Rows[i].IsRightSelected);
+                    boxSide = left && !right ? DiffSide.Left : right && !left ? DiffSide.Right : null;
+                }
+            }
+            else if (HasTextSelection)
+            {
+                // The changed lines under the selection, on the side it's on (like Fork, one side at a time).
+                var (start, end) = OrderedSelection();
+                var chosen = new HashSet<DiffLineRef>();
+                int? first = null;
+                var last = 0;
+                for (var i = start.Row; i <= end.Row && i < Rows.Count; i++)
+                {
+                    if (Rows[i].RefFor(_textSide) is { } line)
+                    {
+                        chosen.Add(line);
+                        first ??= i;
+                        last = i;
+                    }
+                }
+
+                if (first is { } from)
+                {
+                    box = (from, last);
+                    lines = chosen;
+                    isLines = true;
+                    boxSide = _textSide;
+                }
+            }
+
+            if (box is null && _hoveredHunk is { } hunk)
+            {
+                var rows = Enumerable.Range(0, Rows.Count).Where(i => Rows[i].HunkIndex == hunk).ToList();
+                if (rows.Count > 0)
+                {
+                    box = (rows[0], rows[^1]);
+                    lines = HunkLines(hunk);
+                }
+            }
         }
+
+        if (box == Box && isLines == IsBoxLines && boxSide == BoxSide && lines.SetEquals(_boxLines))
+        {
+            return;
+        }
+
+        Box = box;
+        IsBoxLines = isLines;
+        BoxSide = boxSide;
+        _boxLines = lines;
+        OnPropertyChanged(nameof(HasBox));
+        OnPropertyChanged(nameof(BoxStageText));
+        OnPropertyChanged(nameof(HasChosenLines));
+        BoxChanged?.Invoke();
     }
 
     // ---- Text selection: drag across one side like a read-only editor, then copy ----
@@ -676,6 +784,7 @@ public sealed partial class DiffViewModel : ObservableObject
 
         _highlighted = null;
         _textAnchor = null;
+        UpdateBox();
     }
 
     /// <summary>The selected text, whole (lines cut for display are copied in full), or null when nothing is selected.</summary>
@@ -747,6 +856,7 @@ public sealed partial class DiffViewModel : ObservableObject
         }
 
         _highlighted = (start.Row, end.Row);
+        UpdateBox();
     }
 
     // Letters, digits and _ make a word; a run of spaces or of other symbols is selected together too.

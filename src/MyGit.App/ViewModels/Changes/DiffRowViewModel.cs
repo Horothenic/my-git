@@ -136,10 +136,6 @@ public sealed partial class DiffRowViewModel : ObservableObject
     [ObservableProperty]
     public partial IReadOnlyList<Controls.TextHighlight> RightHighlights { get; set; } = [];
 
-    /// <summary>The pointer is over this hunk (its header shows Stage / Discard).</summary>
-    [ObservableProperty]
-    public partial bool IsHunkHovered { get; set; }
-
     /// <summary>The whole line, for searching (not the cut one shown).</summary>
     public string? FullLine(DiffSide side) => side == DiffSide.Left ? _leftFull : _rightFull;
 
