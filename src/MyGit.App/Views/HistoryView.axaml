@@ -117,11 +117,16 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RefLabelViewModel">
                       <Border Classes="ref" Classes.head="{Binding IsHead}" Classes.local="{Binding IsLocal}"
-                              Classes.remote="{Binding IsRemote}" Classes.tag="{Binding IsTag}" Classes.current="{Binding IsCurrent}">
+                              Classes.remote="{Binding IsRemote}" Classes.tag="{Binding IsTag}" Classes.current="{Binding IsCurrent}"
+                              Classes.joined="{Binding HasJoinedRemote}" ToolTip.Tip="{Binding ToolTip}">
                         <StackPanel Orientation="Horizontal" Spacing="3">
                           <mi:MaterialIcon Kind="TagOutline" Width="11" Height="11" IsVisible="{Binding IsTag}" />
                           <mi:MaterialIcon Kind="Check" Width="11" Height="11" IsVisible="{Binding IsCurrent}" />
                           <TextBlock Text="{Binding Name}" />
+                          <!-- Same commit on origin: "origin" joined on the end -->
+                          <Border Classes="ref-remote" IsVisible="{Binding HasJoinedRemote}">
+                            <TextBlock Text="{Binding JoinedRemote}" />
+                          </Border>
                         </StackPanel>
                       </Border>
                     </DataTemplate>

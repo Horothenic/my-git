@@ -1070,6 +1070,20 @@
     <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
+  <!-- A branch and its origin copy on one commit: "main | origin", the origin part grey and flush to the right edge -->
+  <Style Selector="Border.ref.joined">
+    <Setter Property="Padding" Value="5,0,0,0" />
+  </Style>
+  <Style Selector="Border.ref-remote">
+    <Setter Property="Background" Value="{DynamicResource ToolbarHoverBrush}" />
+    <Setter Property="CornerRadius" Value="0,3,3,0" />
+    <Setter Property="Padding" Value="5,0" />
+    <Setter Property="Margin" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Border.ref Border.ref-remote TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
 
   <!-- Red button for destructive confirmations -->
   <Style Selector="Button.danger">
