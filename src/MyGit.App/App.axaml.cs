@@ -57,6 +57,7 @@ public sealed class App : Application
             themeService.ApplySaved();
 
             var window = new MainWindow();
+            WindowPlacement.Remember(window, settingsStore);
             var shell = new ShellService(window, settingsStore);
 
             // Settings needs parts of the main view model, which needs the dialogs: filled in right below.
