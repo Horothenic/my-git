@@ -48,9 +48,10 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RefLabelViewModel">
                       <Border Classes="ref" Classes.head="{Binding IsHead}" Classes.local="{Binding IsLocal}"
-                              Classes.remote="{Binding IsRemote}" Classes.tag="{Binding IsTag}">
+                              Classes.remote="{Binding IsRemote}" Classes.tag="{Binding IsTag}" Classes.current="{Binding IsCurrent}">
                         <StackPanel Orientation="Horizontal" Spacing="3">
                           <mi:MaterialIcon Kind="TagOutline" Width="11" Height="11" IsVisible="{Binding IsTag}" />
+                          <mi:MaterialIcon Kind="Check" Width="11" Height="11" IsVisible="{Binding IsCurrent}" />
                           <TextBlock Text="{Binding Name}" />
                         </StackPanel>
                       </Border>

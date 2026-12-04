@@ -105,13 +105,6 @@ public sealed class DialogService : IDialogService
         return window.Result;
     }
 
-    public async Task<bool> ShowInteractiveRebaseAsync(ViewModels.Rebase.InteractiveRebaseViewModel viewModel)
-    {
-        var window = new InteractiveRebaseWindow { DataContext = viewModel };
-        await window.ShowDialog(_owner);
-        return viewModel.Started;
-    }
-
     public async Task<string?> PickBranchAsync(ViewModels.PickBranchViewModel viewModel)
     {
         var window = new PickBranchWindow { DataContext = viewModel };

@@ -39,6 +39,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         _dialogs = dialogs;
         _shell = shell;
         Diff = new DiffViewModel(diffs) { EmptyText = "Select a file to see what this commit changed in it." };
+        Diff.MessageRaised += message => MessageRaised?.Invoke(message);
     }
 
     /// <summary>Raised with an error for the message bar.</summary>

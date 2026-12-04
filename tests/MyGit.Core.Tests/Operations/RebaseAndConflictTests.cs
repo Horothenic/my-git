@@ -46,6 +46,21 @@ public sealed class RebaseAndConflictTests
     }
 
     [Fact]
+    public async Task RebaseDone_ListsTheCommitsTakenSoFar_TheLastBeingReplayed()
+    {
+        using var repository = await ConflictingBranchesAsync();
+        var operations = new OperationService(_git);
+        Assert.Empty(await operations.GetRebaseDoneAsync(repository.Path)); // nothing running
+
+        var first = (await repository.RunAsync("rev-parse", "feature~1")).StandardOutput.Trim();
+        await new RebaseService(_git).RebaseAsync(repository.Path, "main", autoStash: false);
+
+        // Stopped on the first commit: it's the one (and only one) taken so far.
+        var done = await operations.GetRebaseDoneAsync(repository.Path);
+        Assert.StartsWith(Assert.Single(done), first, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task UseYours_ThenContinue_FinishesTheRebase()
     {
         using var repository = await ConflictingBranchesAsync();

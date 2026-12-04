@@ -52,6 +52,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Branches = branches;
         Undo = undo;
         Operation = operation;
+        Changes.StoppedOperation = operation; // the Changes tab shows a stop, with Abort, Skip, Continue
         PullRequests = pullRequests;
         PullRequests.EnsurePushed = Sync.EnsurePushedAsync;
         Notifications = new NotificationsViewModel(text => CopyText?.Invoke(text) ?? Task.CompletedTask);
@@ -78,7 +79,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(Operation.IsActive))
             {
-                OnPropertyChanged(nameof(IsStatusBarVisible));
+                OnPropertyChanged(nameof(IsStoppedPillVisible));
+                OnPropertyChanged(nameof(StoppedPillText));
             }
 
             // A rebase (from anywhere: Stacks, History, a branch) stopped on conflicts: show where to resolve them.
@@ -229,11 +231,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>For a toast's Copy button (set by the app: the clipboard needs the window).</summary>
     public Func<string, Task>? CopyText { get; set; }
 
-    /// <summary>The bottom bar only shows a stopped rebase, merge, cherry-pick or revert (messages are toasts).</summary>
-    public bool IsStatusBarVisible => Operation.IsActive;
+    /// <summary>
+    /// A stopped rebase, merge, cherry-pick or revert shows in the Changes tab (with Abort, Skip, Continue). From the
+    /// other tabs, a pill in the toolbar says so and goes there.
+    /// </summary>
+    public bool IsStoppedPillVisible => Operation.IsActive && SelectedTabIndex != 0;
+
+    public string StoppedPillText => Operation.State.Kind switch
+    {
+        Core.Operations.OperationKind.Merge => "Merge stopped",
+        Core.Operations.OperationKind.CherryPick => "Cherry-pick stopped",
+        Core.Operations.OperationKind.Revert => "Revert stopped",
+        _ => Operation.Side?.IsCherryPick == true ? "Cherry-pick stopped" : "Rebase stopped",
+    };
 
     /// <summary>0 Changes, 1 History, 2 Stacks.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStoppedPillVisible))]
     public partial int SelectedTabIndex { get; set; }
 
     /// <summary>Reopens the repository that was open last time.</summary>

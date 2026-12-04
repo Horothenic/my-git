@@ -133,6 +133,35 @@ public sealed class OperationService
         throw new GitCommandException([CommandFor(kind), action], result);
     }
 
+    /// <summary>
+    /// While a rebase runs in <paramref name="repositoryPath"/>: the commits git has taken from its list so far, oldest
+    /// first (the last one is the one being replayed now). Empty when no rebase is running there. Read-only, so it's
+    /// safe to call while git works.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> GetRebaseDoneAsync(string repositoryPath, CancellationToken cancellationToken = default)
+    {
+        var gitDir = (await _git.RunAsync(repositoryPath, ["rev-parse", "--absolute-git-dir"], cancellationToken: cancellationToken)).StandardOutput.Trim();
+        var done = Path.Combine(gitDir, "rebase-merge", "done");
+        if (gitDir.Length == 0 || !File.Exists(done))
+        {
+            return [];
+        }
+
+        try
+        {
+            // "pick 1a2b3c4 subject", "fixup 5d6e7f8 subject", "exec git commit --amend …": only the commit lines count.
+            return File.ReadAllLines(done)
+                .Select(line => line.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries))
+                .Where(parts => parts.Length >= 2 && parts[0] is not ("exec" or "x" or "#") && !parts[0].StartsWith('#'))
+                .Select(parts => parts[1])
+                .ToList();
+        }
+        catch (IOException)
+        {
+            return []; // git is writing it right now; the next read gets it
+        }
+    }
+
     private async Task<OperationState> ReadRebaseAsync(string repositoryPath, string folder, bool interactiveStyle, CancellationToken cancellationToken)
     {
         var headName = ReadFirstLine(Path.Combine(folder, "head-name"));

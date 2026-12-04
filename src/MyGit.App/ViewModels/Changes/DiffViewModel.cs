@@ -304,6 +304,9 @@ public sealed partial class DiffViewModel : ObservableObject
     /// <summary>The notice's Open in editor / Open in default app (true = the editor). The Changes tab opens the file.</summary>
     public event Action<bool>? OpenFileRequested;
 
+    /// <summary>Raised when the diff couldn't be loaded (the window shows it as a toast).</summary>
+    public event Action<string>? MessageRaised;
+
     /// <summary>Only for working-copy files (not a commit's file in History).</summary>
     public bool CanOpenFile => !IsReadOnly && Change is not null && Change.Kind != ChangeKind.Deleted;
 
@@ -398,6 +401,7 @@ public sealed partial class DiffViewModel : ObservableObject
             {
                 ErrorText = exception.Message;
                 State = DiffState.Error;
+                MessageRaised?.Invoke($"Couldn't show the diff: {exception.Message}");
             }
         }
         finally

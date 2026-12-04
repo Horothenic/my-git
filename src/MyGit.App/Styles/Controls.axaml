@@ -448,6 +448,24 @@
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
   </Style>
 
+  <!-- A stopped rebase in the Changes tab (where the commit box is) -->
+  <Style Selector="Border.stopped-card">
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="12,10" />
+  </Style>
+
+  <!-- The rebase card: commits still waiting are dimmed -->
+  <Style Selector="TextBlock.waiting">
+    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+  </Style>
+  <!-- The "Rebase stopped" pill (on History and Stacks) -->
+  <Style Selector="Button.activity-pill.stopped">
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}" />
+  </Style>
+
   <!-- The "N running" pill in the toolbar -->
   <Style Selector="Button.activity-pill">
     <Setter Property="Background" Value="Transparent" />
@@ -846,6 +864,18 @@
   </Style>
   <Style Selector="Border.ref.tag mi|MaterialIcon">
     <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+  </Style>
+  <!-- The branch you're on: solid, so it stands out from the outlined ones -->
+  <Style Selector="Border.ref.current">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Border.ref.current TextBlock">
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.ref.current mi|MaterialIcon">
+    <Setter Property="Foreground" Value="White" />
   </Style>
   <Style Selector="Border.ref.head">
     <Setter Property="Background" Value="{DynamicResource DiffAddedBrush}" />

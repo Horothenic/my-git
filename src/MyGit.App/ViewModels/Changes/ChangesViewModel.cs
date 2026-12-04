@@ -67,6 +67,8 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         _shell = shell;
 
         Diff = new DiffViewModel(diffs);
+        Diff.MessageRaised += message => MessageRaised?.Invoke(message);
+        Resolver.SaveRefused += () => MessageRaised?.Invoke("Decide every conflict first (or edit them away by hand), then save.");
         Diff.OpenFileRequested += inEditor =>
         {
             if (RepositoryPath is { } repository && Diff.Change is { } file)
@@ -151,7 +153,10 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         nameof(OursExplanation), nameof(TheirsExplanation), nameof(IsCommitBoxVisible), nameof(IsOperationActive))]
     public partial Core.Operations.OperationState Operation { get; set; } = Core.Operations.OperationState.Idle;
 
-    /// <summary>During a rebase / merge / cherry-pick / revert, Continue (in the banner) commits; the box is hidden.</summary>
+    /// <summary>The stopped rebase / merge / cherry-pick / revert, for its panel (where the commit box is), set by the window.</summary>
+    public OperationViewModel? StoppedOperation { get; set; }
+
+    /// <summary>During a rebase / merge / cherry-pick / revert, Continue (in its panel) commits; the box is hidden.</summary>
     public bool IsCommitBoxVisible => !Operation.IsActive;
 
     public bool IsOperationActive => Operation.IsActive;

@@ -20,8 +20,6 @@
                IsVisible="{Binding IsBinary}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     <TextBlock Classes="caption" FontSize="13" Text="{Binding NoTextChangesText}"
                IsVisible="{Binding IsNoTextChanges}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    <TextBlock Foreground="{DynamicResource DangerBrush}" Text="{Binding ErrorText}" TextWrapping="Wrap"
-               IsVisible="{Binding IsError}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" />
     <!-- Big files and big diffs (Unity assets, generated fonts) wait for a click instead of opening by themselves -->
     <StackPanel IsVisible="{Binding IsTooLarge}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="520">
       <mi:MaterialIcon Kind="FileAlertOutline" Width="30" Height="30" Foreground="{DynamicResource TextMutedBrush}" />

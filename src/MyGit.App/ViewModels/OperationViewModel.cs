@@ -8,7 +8,7 @@ using MyGit.Core.Operations;
 namespace MyGit.App.ViewModels;
 
 /// <summary>
-/// The status bar shown while a rebase, merge, cherry-pick or revert is stopped
+/// The panel shown (in the Changes tab) while a rebase, merge, cherry-pick or revert is stopped
 /// (Continue / Skip / Abort), and starting a rebase.
 /// </summary>
 public sealed partial class OperationViewModel : ObservableObject
@@ -87,7 +87,10 @@ public sealed partial class OperationViewModel : ObservableObject
         _ => string.Empty,
     };
 
-    public string Details
+    /// <summary>Under the title: how far it got and what's left, as a sentence.</summary>
+    public string Details => DetailsText is { Length: > 0 } text ? char.ToUpperInvariant(text[0]) + text[1..] : string.Empty;
+
+    private string DetailsText
     {
         get
         {
@@ -177,11 +180,12 @@ public sealed partial class OperationViewModel : ObservableObject
                 return;
             }
 
-            await RunAsync(async () =>
-            {
-                var plan = (await _rebase.GetCommitsToRebaseAsync(repository, onto)).Select(commit => new RebaseStep(commit, RebaseAction.Pick)).ToList();
-                ReportSide(await _side.RebaseAsync(repository, current, onto, plan), current, $"Rebased {branch} onto {ontoLabel}");
-            });
+            var toReplay = await _rebase.GetCommitsToRebaseAsync(repository, onto);
+            var plan = toReplay.Select(commit => new RebaseStep(commit, RebaseAction.Pick)).ToList();
+            await RunAsync(
+                async () => ReportSide(await _side.RebaseAsync(repository, current, onto, plan), current, $"Rebased {branch} onto {ontoLabel}"),
+                $"Rebasing {branch} onto {ontoLabel}",
+                toReplay);
             return;
         }
 
@@ -213,7 +217,7 @@ public sealed partial class OperationViewModel : ObservableObject
                     MessageRaised?.Invoke("The rebase stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
                     break;
             }
-        });
+        }, $"Rebasing {branch} onto {ontoLabel}", await _rebase.GetCommitsToRebaseAsync(repository, onto));
     }
 
     /// <summary>Interactive rebase of the current branch onto another branch (its commits that aren't on it).</summary>
@@ -268,7 +272,7 @@ public sealed partial class OperationViewModel : ObservableObject
         }
 
         var window = new InteractiveRebaseViewModel(description, commits, flattensMerges) { AutoStash = AutoStashByDefault() };
-        if (!await _dialogs.ShowInteractiveRebaseAsync(window))
+        if (!await PlanAsync(window))
         {
             return;
         }
@@ -282,13 +286,15 @@ public sealed partial class OperationViewModel : ObservableObject
             return;
         }
 
+        // The card lists the commits that are replayed (dropped ones aren't), in the new order.
+        var replayed = plan.Where(step => step.Action != RebaseAction.Drop).Select(step => step.Commit).ToList();
         if (!plan.Any(step => step.Action == RebaseAction.Edit) && await _side.GetCurrentBranchAsync(repository) is { } current)
         {
-            await RunAsync(async () => ReportSide(await _side.RebaseAsync(repository, current, upstream, plan), current));
+            await RunAsync(async () => ReportSide(await _side.RebaseAsync(repository, current, upstream, plan), current), $"Rebasing {description}", replayed);
             return;
         }
 
-        await RunAsync(async () => Report(await _rebase.RebaseInteractiveAsync(repository, upstream, plan, window.AutoStash), branch));
+        await RunAsync(async () => Report(await _rebase.RebaseInteractiveAsync(repository, upstream, plan, window.AutoStash), branch), $"Rebasing {description}", replayed);
     }
 
     /// <summary>Raised after a commit was cherry-picked onto another branch: (branch, commit subject). The window offers "Switch to it".</summary>
@@ -345,7 +351,7 @@ public sealed partial class OperationViewModel : ObservableObject
                     MessageRaised?.Invoke($"The cherry-pick onto {target} stopped on a conflict. Resolve the files under Conflicts in the Changes tab, then press Continue.");
                     break;
             }
-        });
+        }, $"Cherry-picking onto {target}");
     }
 
     private void ReportSide(SideRebaseOutcome outcome, string branch, string? doneText = null)
@@ -434,7 +440,7 @@ public sealed partial class OperationViewModel : ObservableObject
             await RestoreStashAsync(repository);
             Ended?.Invoke(true);
             NoticeRaised?.Invoke("Aborted. Everything is back to how it was.");
-        });
+        }, "Aborting: putting everything back");
     }
 
     private bool CanSkipNow() => State.IsActive && CanSkip && !IsBusy;
@@ -451,6 +457,7 @@ public sealed partial class OperationViewModel : ObservableObject
         var kind = State.Kind;
         var side = Side;
         var running = State.IsActive;
+        var title = Title; // e.g. "Rebasing feature onto main": the card says what goes on
         await RunAsync(async () =>
         {
             if (running && await step(path, kind) == ContinueOutcome.StoppedAgain)
@@ -490,7 +497,7 @@ public sealed partial class OperationViewModel : ObservableObject
             await RestoreStashAsync(repository);
             Ended?.Invoke(false);
             NoticeRaised?.Invoke(kind == OperationKind.Rebase ? "Rebase finished" : "Done");
-        });
+        }, title);
     }
 
     // A clash leaves the clashing files as conflicts, and the window says so (with "Show conflicts").

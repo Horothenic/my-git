@@ -9,17 +9,16 @@ using MyGit.App.ViewModels.Rebase;
 namespace MyGit.App.Views;
 
 /// <summary>
-/// The interactive rebase window. Rows are reordered by dragging their handle or with Alt+↑/↓,
-/// and P / R / E / S / F / D set the selected row's action.
+/// The interactive rebase plan, shown in the window's popup (like the branch picker). Rows are reordered by dragging
+/// their handle or with Alt+↑/↓, and P / R / E / S / F / D set the selected row's action. Esc cancels.
 /// </summary>
-public sealed partial class InteractiveRebaseWindow : Window
+public sealed partial class InteractiveRebasePanel : UserControl
 {
     private RebaseRowViewModel? _dragged;
 
-    public InteractiveRebaseWindow()
+    public InteractiveRebasePanel()
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
 
         RowList.AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         RowList.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
@@ -27,12 +26,12 @@ public sealed partial class InteractiveRebaseWindow : Window
         RowList.PointerCaptureLost += (_, _) => _dragged = null;
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
 
-        Opened += (_, _) =>
+        // A new plan: the list takes the keys right away.
+        DataContextChanged += (_, _) =>
         {
-            RowList.Focus();
-            if (DataContext is InteractiveRebaseViewModel viewModel)
+            if (DataContext is InteractiveRebaseViewModel)
             {
-                viewModel.Finished += Close;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => RowList.Focus(), Avalonia.Threading.DispatcherPriority.Input);
             }
         };
     }
@@ -85,6 +84,14 @@ public sealed partial class InteractiveRebaseWindow : Window
     {
         if (ViewModel is not { } viewModel)
         {
+            return;
+        }
+
+        // Esc cancels (unless it closes an open dropdown first).
+        if (e.Key == Key.Escape && (e.Source as Visual)?.FindAncestorOfType<ComboBox>(includeSelf: true) is not { IsDropDownOpen: true })
+        {
+            viewModel.CancelCommand.Execute(null);
+            e.Handled = true;
             return;
         }
 

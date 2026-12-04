@@ -23,9 +23,6 @@ public interface IDialogService
     /// <summary>Asks for a name (branch, tag). Returns null when cancelled.</summary>
     Task<NameDialogResult?> AskNameAsync(NameDialogOptions options);
 
-    /// <summary>Shows the interactive rebase window. Returns true when the user pressed Start.</summary>
-    Task<bool> ShowInteractiveRebaseAsync(ViewModels.Rebase.InteractiveRebaseViewModel viewModel);
-
     /// <summary>Shows a branch picker; returns the chosen branch, or null when cancelled.</summary>
     Task<string?> PickBranchAsync(ViewModels.PickBranchViewModel viewModel);
 
