@@ -225,6 +225,8 @@ public sealed partial class StacksViewModel : ObservableObject
             : "Every branch sits on the one below it. Push stack sends them all to GitHub.";
 
     /// <summary>Re-reads the stacks. Call on every window refresh (local git only, no network).</summary>
+    private int _refreshGeneration;
+
     public async Task RefreshAsync(string? repositoryPath, string? currentBranch, bool operationActive)
     {
         var repositoryChanged = repositoryPath != _repositoryPath;
@@ -246,10 +248,19 @@ public sealed partial class StacksViewModel : ObservableObject
             return;
         }
 
+        // Refreshes can overlap (a push's own one, and one the file watcher started while git was still writing):
+        // only the newest one's view of the stacks is shown, so an older read can't land last and look stale.
+        var generation = ++_refreshGeneration;
         try
         {
-            _trunk = await _stacks.GetTrunkAsync(repositoryPath);
+            var trunk = await _stacks.GetTrunkAsync(repositoryPath);
             var stacks = await _stacks.GetStacksAsync(repositoryPath);
+            if (generation != _refreshGeneration)
+            {
+                return;
+            }
+
+            _trunk = trunk;
             var selectedName = SelectedStack?.Name;
 
             _refreshing = true;
