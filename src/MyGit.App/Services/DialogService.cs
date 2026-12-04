@@ -5,17 +5,19 @@ using MyGit.App.Views;
 namespace MyGit.App.Services;
 
 /// <summary>
-/// <see cref="IDialogService"/> that opens modal windows on top of the main window.
+/// <see cref="IDialogService"/> that shows every dialog as a card inside the main window (see <see cref="DialogHost"/>):
+/// the window dims and the card sits on top, like the branch picker.
 /// </summary>
 public sealed class DialogService : IDialogService
 {
     private readonly Window _owner;
+    private readonly DialogHost _host;
     private readonly Func<SignInViewModel> _createSignIn;
     private readonly Func<IFolderPicker, CloneViewModel> _createClone;
     private readonly Func<IFolderPicker, SettingsViewModel> _createSettings;
 
-    /// <param name="createClone">Builds the clone view model; gets a folder picker owned by the clone window.</param>
-    /// <param name="createSettings">Builds the Settings view model; gets a folder picker owned by the Settings window.</param>
+    /// <param name="createClone">Builds the clone view model; gets a folder picker owned by the main window.</param>
+    /// <param name="createSettings">Builds the Settings view model; gets a folder picker owned by the main window.</param>
     public DialogService(
         Window owner,
         Func<SignInViewModel> createSignIn,
@@ -23,6 +25,7 @@ public sealed class DialogService : IDialogService
         Func<IFolderPicker, SettingsViewModel> createSettings)
     {
         _owner = owner;
+        _host = ((MainWindow)owner).Dialogs;
         _createSignIn = createSignIn;
         _createClone = createClone;
         _createSettings = createSettings;
@@ -31,18 +34,18 @@ public sealed class DialogService : IDialogService
     public async Task ShowSettingsAsync()
     {
         var window = new SettingsWindow();
-        window.DataContext = _createSettings(new FolderPicker(window));
-        await window.ShowDialog(_owner);
+        window.DataContext = _createSettings(new FolderPicker(_owner));
+        await _host.ShowAsync(window);
     }
 
-    public Task ShowShortcutsAsync() => new ShortcutsWindow().ShowDialog(_owner);
+    public Task ShowShortcutsAsync() => _host.ShowAsync(new ShortcutsWindow());
 
-    public Task<bool> ShowSignInAsync() => ShowSignInAsync(_owner);
+    public Task<bool> ShowSignInAsync() => ShowSignInOnTopAsync();
 
     public async Task<string?> ShowCloneAsync()
     {
         var window = new CloneWindow();
-        var viewModel = _createClone(new FolderPicker(window));
+        var viewModel = _createClone(new FolderPicker(_owner));
         window.DataContext = viewModel;
         string? clonedPath = null;
 
@@ -54,79 +57,79 @@ public sealed class DialogService : IDialogService
 
         viewModel.SignInRequested += async () =>
         {
-            if (await ShowSignInAsync(window))
+            if (await ShowSignInOnTopAsync())
             {
                 await viewModel.OnSignedInAsync();
             }
         };
 
-        window.Opened += (_, _) => _ = viewModel.LoadAsync();
+        window.Opened += () => _ = viewModel.LoadAsync();
 
-        // Closing with the window's X while a clone runs cancels it too.
-        // (StopCloning, not CancelCommand: that would ask the closing window to close again.)
-        window.Closing += (_, _) => viewModel.StopCloning();
+        // Esc while a clone runs cancels it too.
+        // (StopCloning, not CancelCommand: that would ask the closing card to close again.)
+        window.Cancelling = viewModel.StopCloning;
 
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return clonedPath;
     }
 
     public async Task<bool> ConfirmAsync(string title, string message, string confirmText)
     {
         var window = new ConfirmWindow(title, message, confirmText);
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return window.Confirmed;
     }
 
     public async Task<(bool Confirmed, bool Option)> ConfirmWithOptionAsync(string title, string message, string confirmText, string optionText, bool optionDefault, bool dangerous)
     {
         var window = new ConfirmWindow(title, message, confirmText, optionText, optionDefault, dangerous);
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return (window.Confirmed, window.IsOptionChecked);
     }
 
     public async Task<int> ChooseAsync(string title, string message, IReadOnlyList<string> choices, int dangerIndex = -1)
     {
         var window = new ChoiceWindow(title, message, choices, dangerIndex);
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return window.Choice;
     }
 
     public async Task<NameDialogResult?> AskNameAsync(NameDialogOptions options)
     {
         var window = new NameWindow(options);
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return window.Result;
     }
 
     public async Task<MyGit.Core.History.ResetMode?> AskResetAsync(string branch, string shortSha, int commitsUndone)
     {
         var window = new ResetWindow(branch, shortSha, commitsUndone);
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return window.Result;
     }
 
     public async Task<string?> PickBranchAsync(ViewModels.PickBranchViewModel viewModel)
     {
         var window = new PickBranchWindow { DataContext = viewModel };
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return viewModel.Chosen;
     }
 
     public async Task<bool> ShowCreatePullRequestAsync(ViewModels.PullRequests.CreatePullRequestViewModel viewModel)
     {
         var window = new CreatePullRequestWindow { DataContext = viewModel };
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return viewModel.Created is not null;
     }
 
     public async Task<bool> ShowNewStackAsync(ViewModels.Stacks.NewStackViewModel viewModel)
     {
         var window = new NewStackWindow { DataContext = viewModel };
-        await window.ShowDialog(_owner);
+        await _host.ShowAsync(window);
         return viewModel.Result is not null;
     }
 
-    private async Task<bool> ShowSignInAsync(Window owner)
+    private async Task<bool> ShowSignInOnTopAsync()
     {
         var viewModel = _createSignIn();
         var window = new SignInWindow { DataContext = viewModel };
@@ -138,13 +141,13 @@ public sealed class DialogService : IDialogService
             window.Close();
         };
 
-        window.Opened += (_, _) => _ = viewModel.StartAsync();
+        window.Opened += () => _ = viewModel.StartAsync();
 
-        // Closing with the window's X stops waiting for GitHub.
-        // (StopWaiting, not CancelCommand: that would ask the closing window to close again.)
-        window.Closing += (_, _) => viewModel.StopWaiting();
+        // Esc stops waiting for GitHub.
+        // (StopWaiting, not CancelCommand: that would ask the closing card to close again.)
+        window.Cancelling = viewModel.StopWaiting;
 
-        await window.ShowDialog(owner);
+        await _host.ShowAsync(window);
         return signedIn;
     }
 }

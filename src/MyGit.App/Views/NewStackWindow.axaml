@@ -1,14 +1,12 @@
-<Window xmlns="https://github.com/avaloniaui"
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MyGit.App.ViewModels.Stacks"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.NewStackWindow"
         x:DataType="vm:NewStackViewModel"
-        Icon="/Assets/my-git.ico"
         Title="New stack"
-        Width="580" SizeToContent="Height" MinWidth="460"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
+        Width="580">
 
   <StackPanel Margin="22,18" Spacing="8">
     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -62,8 +60,8 @@
     <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Summary}" />
 
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,6,0,0">
-      <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button Content="Cancel" Command="{Binding CancelCommand}" />
       <Button Classes="accent" Content="Create stack" Command="{Binding CreateCommand}" />
     </StackPanel>
   </StackPanel>
-</Window>
+</card:CardView>

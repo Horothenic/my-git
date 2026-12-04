@@ -802,5 +802,7 @@
         </StackPanel>
       </Border>
     </Border>
+    <!-- Popups (confirm, Settings, Create PR, ...): cards over the dimmed window, always on top -->
+    <views:DialogHost x:Name="Dialogs" />
   </Panel>
 </Window>

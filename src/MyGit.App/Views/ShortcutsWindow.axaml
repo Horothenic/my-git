@@ -1,14 +1,11 @@
-<Window xmlns="https://github.com/avaloniaui"
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:views="using:MyGit.App.Views"
         x:Class="MyGit.App.Views.ShortcutsWindow"
-        Icon="/Assets/my-git.ico"
         Title="Keyboard shortcuts"
-        Width="460" SizeToContent="Height"
-        CanResize="False"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
+        Width="520">
   <StackPanel Margin="22,18" Spacing="10">
     <StackPanel Orientation="Horizontal" Spacing="8">
       <mi:MaterialIcon Kind="KeyboardOutline" Width="18" Height="18" />
@@ -27,6 +24,6 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <TextBlock Classes="caption" TextWrapping="Wrap" Text="The file keys (Enter, Ctrl+A, Delete, H) work in the Changes tab's file lists." />
-    <Button x:Name="CloseButton" Classes="accent" Content="Close" HorizontalAlignment="Right" IsDefault="True" IsCancel="True" />
+    <Button x:Name="CloseButton" Classes="accent default" Content="Close" HorizontalAlignment="Right" />
   </StackPanel>
-</Window>
+</card:CardView>

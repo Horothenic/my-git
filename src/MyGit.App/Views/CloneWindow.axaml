@@ -1,15 +1,12 @@
-<Window xmlns="https://github.com/avaloniaui"
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MyGit.App.ViewModels"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.CloneWindow"
         x:DataType="vm:CloneViewModel"
         Title="{Binding WindowTitle}"
-        Icon="/Assets/my-git.ico"
-        Width="560" Height="600"
-        MinWidth="460" MinHeight="460"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
+        Width="560" Height="600">
 
   <Panel>
   <!-- ===== Form: pick a repository and folder ===== -->
@@ -27,7 +24,7 @@
 
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
           <Button Content="Cancel" Command="{Binding CancelCommand}" />
-          <Button Content="Clone" Classes="accent" Command="{Binding CloneCommand}" IsEnabled="{Binding CanClone}" IsDefault="True" />
+          <Button Content="Clone" Classes="accent default" Command="{Binding CloneCommand}" IsEnabled="{Binding CanClone}" />
         </StackPanel>
       </StackPanel>
     </Border>
@@ -161,4 +158,4 @@
     </StackPanel>
   </StackPanel>
   </Panel>
-</Window>
+</card:CardView>

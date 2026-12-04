@@ -7,7 +7,7 @@ namespace MyGit.App.Views;
 /// A dialog with a question and a few buttons, e.g. "Pull, then push" / "Force push…" / "Cancel".
 /// <see cref="Choice"/> is the index of the clicked button, or -1 when closed with the X.
 /// </summary>
-public sealed partial class ChoiceWindow : Window
+public sealed partial class ChoiceWindow : CardView
 {
     // Needed by the XAML loader and previewer.
     public ChoiceWindow()
@@ -20,7 +20,6 @@ public sealed partial class ChoiceWindow : Window
     public ChoiceWindow(string title, string message, IReadOnlyList<string> choices, int dangerIndex)
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
 
         Title = title;
         TitleText.Text = title;
@@ -52,7 +51,7 @@ public sealed partial class ChoiceWindow : Window
         }
 
         // Focus the last button (Cancel) so Enter by reflex never runs anything destructive.
-        Opened += (_, _) => last?.Focus();
+        Opened += () => last?.Focus();
     }
 
     public int Choice { get; private set; } = -1;

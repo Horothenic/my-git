@@ -1,4 +1,5 @@
-<Window xmlns="https://github.com/avaloniaui"
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MyGit.App.ViewModels.PullRequests"
         xmlns:gh="using:MyGit.GitHub.PullRequests"
@@ -6,11 +7,8 @@
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.CreatePullRequestWindow"
         x:DataType="vm:CreatePullRequestViewModel"
-        Icon="/Assets/my-git.ico"
         Title="Create pull request"
-        Width="900" Height="720" MinWidth="760" MinHeight="640"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
+        Width="900" Height="720">
 
   <!--
     Sized to about 75% of the main window when it opens (code-behind). The description takes the leftover height.
@@ -141,7 +139,7 @@
 
     <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-        <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+        <Button Content="Cancel" Command="{Binding CancelCommand}" />
         <Button Content="Skip" Command="{Binding SkipCommand}" IsVisible="{Binding CanSkip}" ToolTip.Tip="Don't create this one; go on to the next" />
         <Button Command="{Binding FinishOnGitHubCommand}" IsVisible="{Binding CanFinishOnGitHub}"
                 ToolTip.Tip="Opens GitHub's pull request page with the title and description filled in, to add images and create it there. Pick the assignee and reviewers on that page.">
@@ -164,4 +162,4 @@
     <TextBox x:Name="BodyBox" Text="{Binding Body}" AcceptsReturn="True" AcceptsTab="True" TextWrapping="Wrap" Margin="0,4,0,0"
              VerticalContentAlignment="Top" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeCaption}" />
   </DockPanel>
-</Window>
+</card:CardView>

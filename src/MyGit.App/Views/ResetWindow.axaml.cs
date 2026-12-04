@@ -7,7 +7,7 @@ namespace MyGit.App.Views;
 /// <summary>
 /// "Reset branch to here": three plain-language choices. <see cref="Result"/> is null when cancelled.
 /// </summary>
-public sealed partial class ResetWindow : Window
+public sealed partial class ResetWindow : CardView
 {
     // Needed by the XAML loader and previewer.
     public ResetWindow()
@@ -18,7 +18,6 @@ public sealed partial class ResetWindow : Window
     public ResetWindow(string branch, string shortSha, int commitsUndone)
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
 
         Title = $"Reset {branch}";
         TitleText.Text = $"Reset {branch} to {shortSha}?";
@@ -37,7 +36,7 @@ public sealed partial class ResetWindow : Window
             Result = HardOption.IsChecked == true ? ResetMode.Hard : SoftOption.IsChecked == true ? ResetMode.Soft : ResetMode.Mixed;
             Close();
         };
-        Opened += (_, _) => MixedOption.Focus();
+        Opened += () => MixedOption.Focus();
     }
 
     public ResetMode? Result { get; private set; }

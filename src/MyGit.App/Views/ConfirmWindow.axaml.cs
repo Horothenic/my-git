@@ -7,7 +7,7 @@ namespace MyGit.App.Views;
 /// A small "are you sure?" dialog with a red confirm button. Cancel is focused first,
 /// so pressing Enter by reflex never destroys anything.
 /// </summary>
-public sealed partial class ConfirmWindow : Window
+public sealed partial class ConfirmWindow : CardView
 {
     // Needed by the XAML loader and previewer.
     public ConfirmWindow()
@@ -25,7 +25,6 @@ public sealed partial class ConfirmWindow : Window
     public ConfirmWindow(string title, string message, string confirmText, string? optionText, bool optionDefault, bool dangerous)
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
 
         Title = title;
         TitleText.Text = title;
@@ -52,7 +51,7 @@ public sealed partial class ConfirmWindow : Window
         };
         CancelButton.Click += (_, _) => Close();
         // Enter confirms, Esc cancels: what you just asked for is one key away.
-        Opened += (_, _) => ConfirmButton.Focus();
+        Opened += () => ConfirmButton.Focus();
     }
 
     public bool Confirmed { get; private set; }

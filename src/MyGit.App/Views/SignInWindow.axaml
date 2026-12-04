@@ -1,15 +1,12 @@
-<Window xmlns="https://github.com/avaloniaui"
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MyGit.App.ViewModels"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.SignInWindow"
         x:DataType="vm:SignInViewModel"
         Title="Sign in to GitHub"
-        Icon="/Assets/my-git.ico"
-        Width="420" SizeToContent="Height"
-        CanResize="False"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
+        Width="420">
 
   <StackPanel Margin="28,24" Spacing="12" HorizontalAlignment="Stretch">
     <mi:MaterialIcon Kind="Github" Width="32" Height="32" HorizontalAlignment="Center" />
@@ -46,4 +43,4 @@
 
     <Button HorizontalAlignment="Center" Command="{Binding CancelCommand}" Content="Cancel" />
   </StackPanel>
-</Window>
+</card:CardView>

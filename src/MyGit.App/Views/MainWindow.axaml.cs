@@ -312,6 +312,18 @@ public sealed partial class MainWindow : Window
     // Ctrl+B (⌘B): the branch picker. Ctrl+R (⌘R): the Repository dropdown, ready to type a filter.
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
+        // A card (confirm, Settings, ...) is open: it takes the keys. Esc goes on to it (it cancels the top card);
+        // the window's shortcuts wait.
+        if (Dialogs.IsOpen)
+        {
+            if (e.Key != Key.Escape && KeyBindings.Any(binding => binding.Gesture?.Matches(e) == true))
+            {
+                e.Handled = true;
+            }
+
+            return;
+        }
+
         // Esc closes the open popup wherever the focus is (after switching repositories it isn't inside the popup).
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && ViewModel is { } open && CloseTopPopup(open))
         {

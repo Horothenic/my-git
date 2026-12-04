@@ -1,14 +1,12 @@
-<Window xmlns="https://github.com/avaloniaui"
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MyGit.App.ViewModels"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.PickBranchWindow"
         x:DataType="vm:PickBranchViewModel"
-        Icon="/Assets/my-git.ico"
         Title="{Binding Title}"
-        Width="560" Height="480" MinWidth="420" MinHeight="320"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
+        Width="560" Height="480">
 
   <!-- Pick one of your local branches: search, ↑ ↓, Enter; branches that can't be picked say why -->
   <DockPanel Margin="20,16">
@@ -20,7 +18,7 @@
     <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Query}" PlaceholderText="Search your branches" />
 
     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,12,0,0">
-      <Button Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True" />
+      <Button Content="Cancel" Command="{Binding CancelCommand}" />
       <Button Classes="accent" Content="{Binding ActionText}" Command="{Binding PickCommand}" />
     </StackPanel>
 
@@ -40,4 +38,4 @@
       </ListBox>
     </Panel>
   </DockPanel>
-</Window>
+</card:CardView>
