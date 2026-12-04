@@ -123,6 +123,13 @@ public sealed partial class MainWindow : Window
 
         // The branch picker: half the window wide, at least 560 px (but never wider than the window).
         // As tall as its branches need (a handful of rows for most), up to the window's height when a search lists many.
+        // The interactive rebase plan: up to 820 px wide and the window's height (its list scrolls).
+        RebasePlanOverlay.SizeChanged += (_, e) =>
+        {
+            RebasePlanPanel.Width = Math.Min(820, Math.Max(0, e.NewSize.Width - 40));
+            RebasePlanPanel.MaxHeight = Math.Max(240, e.NewSize.Height - 72);
+        };
+
         BranchPickerOverlay.SizeChanged += (_, e) =>
         {
             BranchPickerPanel.Width = Math.Min(Math.Max(BranchPickerMinWidth, e.NewSize.Width / 2), Math.Max(0, e.NewSize.Width - 40));
@@ -140,6 +147,10 @@ public sealed partial class MainWindow : Window
         if (viewModel.Palette.IsOpen)
         {
             viewModel.Palette.Close();
+        }
+        else if (viewModel.Operation.Planner is { } plan)
+        {
+            plan.CancelCommand.Execute(null);
         }
         else if (viewModel.RepositoryPicker.IsOpen)
         {

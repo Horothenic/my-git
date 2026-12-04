@@ -318,8 +318,6 @@
                   <TranslateTransform />
                 </Button.RenderTransform>
               </Button>
-              <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap"
-                         Text="Decide every conflict (or edit them away by hand), then save." />
             </DockPanel>
           </Border>
 
@@ -387,10 +385,27 @@
 
       <GridSplitter Grid.Row="2" ResizeDirection="Rows" Classes="thin" />
 
-      <!-- While a rebase / merge / cherry-pick / revert is stopped, Continue commits instead -->
-      <Border Grid.Row="3" Background="{DynamicResource PanelBackgroundBrush}" Padding="14,12" IsVisible="{Binding IsOperationActive}">
-        <TextBlock Classes="caption" FontSize="12" TextWrapping="Wrap"
-                   Text="Resolve the conflicts, then press Continue in the bar at the bottom: it commits the resolved files and goes on. No need to commit here." />
+      <!-- While a rebase / merge / cherry-pick / revert is stopped: where, and Abort / Skip / Continue (Continue commits) -->
+      <Border Grid.Row="3" Background="{DynamicResource PanelBackgroundBrush}" Padding="12,10" IsVisible="{Binding IsOperationActive}">
+        <Border Classes="stopped-card">
+          <DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+              <Button DockPanel.Dock="Right" Classes="accent" Content="Continue" Command="{Binding StoppedOperation.ContinueCommand}"
+                      ToolTip.ShowOnDisabled="True" ToolTip.Tip="Available once every conflict is resolved: commits the resolved files and goes on" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Abort" Command="{Binding StoppedOperation.AbortCommand}" ToolTip.Tip="Cancel it and put everything back as it was" />
+                <Button Content="Skip this commit" Command="{Binding StoppedOperation.SkipCommand}" IsVisible="{Binding StoppedOperation.CanSkip}"
+                        ToolTip.Tip="Drop this commit's changes and go on" />
+              </StackPanel>
+            </DockPanel>
+            <mi:MaterialIcon DockPanel.Dock="Left" Kind="SourceBranchSync" Width="18" Height="18" VerticalAlignment="Top" Margin="0,1,10,0"
+                             Foreground="{DynamicResource WarningTextBrush}" />
+            <StackPanel Spacing="3">
+              <TextBlock Text="{Binding StoppedOperation.Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Classes="caption" Text="{Binding StoppedOperation.Details}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
       </Border>
 
       <!-- Commit box, plus the confirmation strip for the commit just made -->

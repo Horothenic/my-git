@@ -14,9 +14,9 @@ public sealed class GraphLayoutTests
         var a = layout.Add("a", []);
 
         Assert.All(new[] { c, b, a }, row => Assert.Equal(0, row.NodeLane));
-        Assert.Equal([new GraphEdge(0, 0, GraphHalf.Bottom)], c.Edges);                                         // newest: only down
-        Assert.Equal([new GraphEdge(0, 0, GraphHalf.Top), new GraphEdge(0, 0, GraphHalf.Bottom)], b.Edges);     // middle: up and down
-        Assert.Equal([new GraphEdge(0, 0, GraphHalf.Top)], a.Edges);                                            // first commit: only up
+        Assert.Equal([new GraphEdge(0, 0, GraphHalf.Bottom)], Lines(c));                                         // newest: only down
+        Assert.Equal([new GraphEdge(0, 0, GraphHalf.Top), new GraphEdge(0, 0, GraphHalf.Bottom)], Lines(b));     // middle: up and down
+        Assert.Equal([new GraphEdge(0, 0, GraphHalf.Top)], Lines(a));                                            // first commit: only up
     }
 
     [Fact]
@@ -32,17 +32,17 @@ public sealed class GraphLayoutTests
 
         var m = layout.Add("m", ["b", "f"]);
         Assert.Equal(0, m.NodeLane);
-        Assert.Contains(new GraphEdge(0, 0, GraphHalf.Bottom), m.Edges);
-        Assert.Contains(new GraphEdge(0, 1, GraphHalf.Bottom), m.Edges); // line out to the merged branch
+        Assert.Contains(new GraphEdge(0, 0, GraphHalf.Bottom), Lines(m));
+        Assert.Contains(new GraphEdge(0, 1, GraphHalf.Bottom), Lines(m)); // line out to the merged branch
 
         var b = layout.Add("b", ["a"]);
         Assert.Equal(0, b.NodeLane);
-        Assert.Contains(new GraphEdge(1, 1, GraphHalf.Top), b.Edges);    // feature lane passes by
-        Assert.Contains(new GraphEdge(1, 1, GraphHalf.Bottom), b.Edges);
+        Assert.Contains(new GraphEdge(1, 1, GraphHalf.Top), Lines(b));    // feature lane passes by
+        Assert.Contains(new GraphEdge(1, 1, GraphHalf.Bottom), Lines(b));
 
         var f = layout.Add("f", ["a"]);
         Assert.Equal(1, f.NodeLane);
-        Assert.Contains(new GraphEdge(1, 0, GraphHalf.Bottom), f.Edges); // joins main's lane, which waits for "a"
+        Assert.Contains(new GraphEdge(1, 0, GraphHalf.Bottom), Lines(f)); // joins main's lane, which waits for "a"
 
         var a = layout.Add("a", []);
         Assert.Equal(0, a.NodeLane);
@@ -61,7 +61,10 @@ public sealed class GraphLayoutTests
 
         Assert.Equal(0, mine.NodeLane);
         Assert.Equal(1, theirs.NodeLane);
-        Assert.Contains(new GraphEdge(1, 0, GraphHalf.Bottom), theirs.Edges);
+        Assert.Contains(new GraphEdge(1, 0, GraphHalf.Bottom), Lines(theirs));
         Assert.Equal(0, shared.NodeLane);
     }
+
+    // Just where the lines go (not which commit or branch they're for).
+    private static List<GraphEdge> Lines(GraphRow row) => row.Edges.Select(edge => edge with { Toward = null, Owner = null }).ToList();
 }

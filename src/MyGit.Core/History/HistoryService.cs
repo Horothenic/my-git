@@ -24,15 +24,23 @@ public sealed class HistoryService
     }
 
     /// <summary>
-    /// Commits reachable from where you are (HEAD) and from its upstream (so commits to pull show too),
-    /// newest first in topological order. Use <paramref name="skip"/> to page through long histories.
+    /// Commits reachable from where you are (HEAD), from its upstream (so commits to pull show too) and from the
+    /// local branches in <paramref name="alsoShow"/> (pinned in History), newest first in topological order.
+    /// Use <paramref name="skip"/> to page through long histories. Pass <paramref name="hasUpstream"/> when it's
+    /// known (see <see cref="HasUpstreamAsync"/>), to save asking git again.
     /// </summary>
-    public async Task<IReadOnlyList<CommitSummary>> GetCommitsAsync(string repositoryPath, int skip, int count, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CommitSummary>> GetCommitsAsync(
+        string repositoryPath,
+        int skip,
+        int count,
+        IReadOnlyList<string>? alsoShow = null,
+        bool? hasUpstream = null,
+        CancellationToken cancellationToken = default)
     {
         var heads = new List<string> { "HEAD" };
+        heads.AddRange((alsoShow ?? []).Select(branch => $"refs/heads/{branch}"));
 
-        var upstream = await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "-q", "@{u}"], cancellationToken: cancellationToken);
-        if (upstream.Succeeded)
+        if (hasUpstream ?? await HasUpstreamAsync(repositoryPath, cancellationToken))
         {
             heads.Add("@{u}");
         }
@@ -45,6 +53,10 @@ public sealed class HistoryService
         // A repository without commits has no history yet.
         return result.Succeeded ? ParseLog(result.StandardOutput) : [];
     }
+
+    /// <summary>Whether the branch you're on has an upstream (whose commits History shows too).</summary>
+    public async Task<bool> HasUpstreamAsync(string repositoryPath, CancellationToken cancellationToken = default) =>
+        (await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "-q", "@{u}"], cancellationToken: cancellationToken)).Succeeded;
 
     public static IReadOnlyList<CommitSummary> ParseLog(string output)
     {
@@ -127,8 +139,12 @@ public sealed class HistoryService
     public async Task<IReadOnlyList<CommitSummary>> ClassifyRefsAsync(string repositoryPath, IReadOnlyList<CommitSummary> commits, CancellationToken cancellationToken = default)
     {
         var result = await _git.RunAsync(repositoryPath, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], cancellationToken: cancellationToken);
-        var local = result.OutputLines.ToHashSet(StringComparer.Ordinal);
+        return ClassifyRefs(commits, result.OutputLines.ToHashSet(StringComparer.Ordinal));
+    }
 
+    /// <summary>The same, with the local branch names already known.</summary>
+    public static IReadOnlyList<CommitSummary> ClassifyRefs(IReadOnlyList<CommitSummary> commits, IReadOnlySet<string> local)
+    {
         return commits.Select(commit => commit with
         {
             Refs = commit.Refs.Select(label =>

@@ -1,10 +1,11 @@
 using System.Globalization;
+using MyGit.App.Controls;
 using MyGit.Core.History;
 
 namespace MyGit.App.ViewModels.History;
 
 /// <summary>A branch, tag or HEAD label on a commit row.</summary>
-public sealed class RefLabelViewModel(RefLabel label)
+public sealed class RefLabelViewModel(RefLabel label, bool isCurrent = false)
 {
     public string Name { get; } = label.Name;
 
@@ -12,7 +13,10 @@ public sealed class RefLabelViewModel(RefLabel label)
 
     public bool IsHead => Kind == RefKind.Head;
 
-    public bool IsLocal => Kind == RefKind.LocalBranch;
+    /// <summary>The branch you're on: one solid label with a check, instead of "HEAD" plus the branch.</summary>
+    public bool IsCurrent { get; } = isCurrent;
+
+    public bool IsLocal => Kind == RefKind.LocalBranch && !IsCurrent;
 
     public bool IsRemote => Kind == RefKind.RemoteBranch;
 
@@ -22,18 +26,46 @@ public sealed class RefLabelViewModel(RefLabel label)
 /// <summary>One row of the History list: graph, labels, message, author, date.</summary>
 public sealed class CommitRowViewModel
 {
-    public CommitRowViewModel(CommitSummary commit, GraphRow graph)
+    public CommitRowViewModel(CommitSummary commit, GraphRow graph, GraphPalette palette)
     {
         Commit = commit;
         Graph = graph;
-        Refs = commit.Refs.Select(label => new RefLabelViewModel(label)).ToList();
+        Palette = palette;
+        Refs = Labels(commit.Refs);
         DateText = Describe(commit.AuthoredAt);
         DateToolTip = commit.AuthoredAt.ToString("f", CultureInfo.CurrentCulture);
+    }
+
+    // git's "HEAD -> main" comes as HEAD then main: shown as one "current branch" label. A detached HEAD stays HEAD.
+    private static List<RefLabelViewModel> Labels(IReadOnlyList<RefLabel> refs)
+    {
+        var labels = new List<RefLabelViewModel>();
+        for (var index = 0; index < refs.Count; index++)
+        {
+            if (refs[index].Kind == RefKind.Head && index + 1 < refs.Count && refs[index + 1].Kind == RefKind.LocalBranch)
+            {
+                labels.Add(new RefLabelViewModel(refs[++index], isCurrent: true));
+                continue;
+            }
+
+            labels.Add(new RefLabelViewModel(refs[index]));
+        }
+
+        return labels;
     }
 
     public CommitSummary Commit { get; }
 
     public GraphRow Graph { get; }
+
+    /// <summary>How the graph is colored (shared by every row of one load).</summary>
+    public GraphPalette Palette { get; }
+
+    /// <summary>Not your commit (it's on a pinned branch too, or only there): drawn faded.</summary>
+    public bool IsDimmed => !Palette.IsYours(Sha);
+
+    /// <summary>The tip of the branch you're on: its row is highlighted.</summary>
+    public bool IsCurrentTip => Refs.Any(label => label.IsCurrent);
 
     public string Sha => Commit.Sha;
 

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MyGit.App.Controls;
 using MyGit.App.Services;
 using MyGit.App.ViewModels.Changes;
 using MyGit.Core.Changes;
@@ -23,6 +24,8 @@ public sealed partial class HistoryViewModel : ObservableObject
     private readonly IGitRunner _git;
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
+    private readonly HistoryBranchService _branchService;
+    private readonly HistoryPinsStore _pinStore;
 
     private GraphLayout _layout = new();
     private string? _repositoryPath;
@@ -31,14 +34,25 @@ public sealed partial class HistoryViewModel : ObservableObject
     private bool _loadingMore;
     private CancellationTokenSource? _detailsLoading;
 
-    public HistoryViewModel(HistoryService history, CommitActionsService actions, IGitRunner git, DiffService diffs, IDialogService dialogs, IShellService shell)
+    public HistoryViewModel(
+        HistoryService history,
+        HistoryBranchService branchService,
+        HistoryPinsStore pinStore,
+        CommitActionsService actions,
+        IGitRunner git,
+        DiffService diffs,
+        IDialogService dialogs,
+        IShellService shell)
     {
         _history = history;
+        _branchService = branchService;
+        _pinStore = pinStore;
         _actions = actions;
         _git = git;
         _dialogs = dialogs;
         _shell = shell;
         Diff = new DiffViewModel(diffs) { EmptyText = "Select a file to see what this commit changed in it." };
+        Diff.MessageRaised += message => MessageRaised?.Invoke(message);
     }
 
     /// <summary>Raised with an error for the message bar.</summary>
@@ -119,6 +133,11 @@ public sealed partial class HistoryViewModel : ObservableObject
             Commits.Clear();
             SelectedCommit = null;
             IsLoaded = false;
+            _localBranches = [];
+            _pinned = [];
+            _own = null;
+            Palette = GraphPalette.Empty;
+            FillBranchColumn();
         }
 
         if (repositoryPath is null)
@@ -137,18 +156,8 @@ public sealed partial class HistoryViewModel : ObservableObject
 
         try
         {
-            _layout = new GraphLayout();
-            var page = await LoadPageAsync(repositoryPath, skip: 0);
-
-            Commits.Clear();
-            foreach (var row in page)
-            {
-                Commits.Add(row);
-            }
-
-            IsLoaded = true;
-            OnPropertyChanged(nameof(IsEmpty));
-            SelectedCommit = Commits.FirstOrDefault(commit => commit.Sha == selectedSha);
+            await LoadBranchesAsync(repositoryPath);
+            await ReloadGraphAsync(repositoryPath, selectedSha);
         }
         catch (GitCommandException exception)
         {
@@ -327,13 +336,15 @@ public sealed partial class HistoryViewModel : ObservableObject
     [RelayCommand]
     private Task CopyDetailsShaAsync() => Details is { } details ? _shell.CopyTextAsync(details.Sha) : Task.CompletedTask;
 
-    private async Task<List<CommitRowViewModel>> LoadPageAsync(string repository, int skip)
+    private async Task<List<CommitRowViewModel>> LoadPageAsync(string repository, int skip) =>
+        BuildRows(await _history.GetCommitsAsync(repository, skip, PageSize, _pinned, _hasUpstream), skip);
+
+    private List<CommitRowViewModel> BuildRows(IReadOnlyList<CommitSummary> commits, int skip)
     {
-        var commits = await _history.GetCommitsAsync(repository, skip, PageSize);
-        commits = await _history.ClassifyRefsAsync(repository, commits);
+        commits = HistoryService.ClassifyRefs(commits, _localBranches.Select(branch => branch.Name).ToHashSet(StringComparer.Ordinal));
         _hasMore = commits.Count == PageSize;
 
-        var rows = commits.Select(commit => new CommitRowViewModel(commit, _layout.Add(commit.Sha, commit.Parents))).ToList();
+        var rows = commits.Select(commit => new CommitRowViewModel(commit, _layout.Add(commit.Sha, commit.Parents, TipOf(commit)), Palette)).ToList();
 
         var widest = rows.Count == 0 ? 1 : rows.Max(row => row.Graph.LaneCount);
         GraphWidth = Math.Max(skip == 0 ? 0 : GraphWidth, widest * Controls.GraphCell.LaneWidth + 4);
@@ -388,7 +399,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     private async Task<string> GetRefsFingerprintAsync(string repository)
     {
         var head = await _git.RunAsync(repository, ["rev-parse", "HEAD"]);
-        var refs = await _git.RunAsync(repository, ["for-each-ref", "--format=%(objectname) %(refname)"]);
+        var refs = await _git.RunAsync(repository, ["for-each-ref", "--format=%(objectname) %(refname) %(HEAD)"]);
         return head.StandardOutput + refs.StandardOutput;
     }
 

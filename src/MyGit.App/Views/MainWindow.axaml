@@ -25,6 +25,14 @@
 
         <!-- Right side: theme + account -->
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="0,0,12,0">
+          <!-- A stopped rebase / merge / cherry-pick / revert, seen from History or Stacks: a click goes to it -->
+          <Button Classes="activity-pill stopped" Command="{Binding SelectTabCommand}" CommandParameter="0" IsVisible="{Binding IsStoppedPillVisible}"
+                  AutomationProperties.Name="Stopped operation" ToolTip.Tip="{Binding Operation.Title}" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <mi:MaterialIcon Kind="SourceBranchSync" Width="14" Height="14" Foreground="{DynamicResource WarningTextBrush}" />
+              <TextBlock Text="{Binding StoppedPillText}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource WarningTextBrush}" />
+            </StackPanel>
+          </Button>
           <!-- What's working in the background (only while something is); a click lists them -->
           <Button Classes="activity-pill" Command="{Binding Activity.ToggleListCommand}" IsVisible="{Binding Activity.IsRunning}"
                   AutomationProperties.Name="Running in the background" ToolTip.Tip="Working in the background" VerticalAlignment="Center">
@@ -191,27 +199,6 @@
                                Foreground="{DynamicResource AccentBrush}" />
             </Panel>
           </Button>
-        </StackPanel>
-      </DockPanel>
-    </Border>
-
-    <!-- ===== Status bar (bottom): only while a rebase, merge, cherry-pick or revert is stopped. Messages are toasts. ===== -->
-    <Border DockPanel.Dock="Bottom" Classes="status-bar" IsVisible="{Binding IsStatusBarVisible}">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" IsVisible="{Binding Operation.IsActive}" Margin="12,0,0,0">
-          <Button Classes="status-button" Content="Abort" Command="{Binding Operation.AbortCommand}"
-                  ToolTip.Tip="Cancel it and put everything back as it was" />
-          <Button Classes="status-button" Content="Skip this commit" Command="{Binding Operation.SkipCommand}"
-                  IsVisible="{Binding Operation.CanSkip}" ToolTip.Tip="Drop this commit's changes and go on" />
-          <Button Classes="accent status-button" Content="Continue" Command="{Binding Operation.ContinueCommand}"
-                  ToolTip.ShowOnDisabled="True" ToolTip.Tip="Available once every conflict is resolved" />
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <mi:MaterialIcon Kind="SourceBranchSync" Width="14" Height="14" Foreground="{DynamicResource WarningTextBrush}" />
-          <TextBlock Text="{Binding Operation.Title}" FontWeight="SemiBold" Foreground="{DynamicResource WarningTextBrush}" VerticalAlignment="Center" />
-          <TextBlock Text="{Binding Operation.Details}" Foreground="{DynamicResource WarningTextBrush}" VerticalAlignment="Center"
-                     TextTrimming="CharacterEllipsis" />
         </StackPanel>
       </DockPanel>
     </Border>
@@ -774,13 +761,44 @@
       </Border>
     </Border>
 
-    <!-- ===== While a rebase runs: nothing else can start (no cancel: stopping git midway would leave it half done) ===== -->
-    <Border x:Name="BusyOverlay" Background="#8C000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsBlocked}" Cursor="Wait">
-      <Border Classes="palette" Width="420" Padding="24,20" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <StackPanel Spacing="12">
-          <TextBlock Text="{Binding BlockedTitle}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
-          <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
-          <TextBlock Classes="caption" Text="{Binding BlockedDetail}" TextWrapping="Wrap" TextAlignment="Center" />
+    <!-- ===== Interactive rebase: the plan, over the window like the branch picker (Esc cancels) ===== -->
+    <Border x:Name="RebasePlanOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Operation.IsPlanning}">
+      <Border x:Name="RebasePlanPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="820">
+        <views:InteractiveRebasePanel DataContext="{Binding Operation.Planner}" />
+      </Border>
+    </Border>
+
+    <!-- ===== While a rebase runs: its card, each commit ticking off. Nothing else can start (no cancel: stopping git
+         midway would leave it half done). ===== -->
+    <Border x:Name="BusyOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsBlocked}" Cursor="Wait">
+      <Border Classes="palette" Width="560" Padding="16,14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,0">
+        <StackPanel Spacing="10">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Classes="caption" Text="{Binding Operation.ProgressText}" VerticalAlignment="Center" Margin="10,0,0,0" />
+            <mi:MaterialIcon DockPanel.Dock="Left" Kind="Loading" Width="18" Height="18" Classes="spin" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" />
+            <TextBlock Text="{Binding BlockedTitle}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </DockPanel>
+          <ProgressBar IsIndeterminate="{Binding !Operation.IsProgressKnown}" Value="{Binding Operation.ProgressValue}" Maximum="100" Height="4" MinHeight="4" />
+          <ScrollViewer MaxHeight="320" IsVisible="{Binding Operation.HasProgressRows}">
+            <ItemsControl ItemsSource="{Binding Operation.ProgressRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ProgressRowViewModel">
+                  <DockPanel Margin="0,4">
+                    <Panel DockPanel.Dock="Left" Width="16" Margin="0,0,10,0">
+                      <mi:MaterialIcon Kind="Check" Width="14" Height="14" Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding IsDone}" />
+                      <mi:MaterialIcon Kind="Loading" Width="14" Height="14" Classes="spin" Foreground="{DynamicResource AccentBrush}" IsVisible="{Binding IsCurrent}" />
+                      <mi:MaterialIcon Kind="CircleOutline" Width="12" Height="12" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsWaiting}" />
+                    </Panel>
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding ShortSha}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <TextBlock Text="{Binding Subject}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                               Classes.waiting="{Binding IsWaiting}" />
+                  </DockPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+          <TextBlock Classes="caption" Text="{Binding BlockedDetail}" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
     </Border>

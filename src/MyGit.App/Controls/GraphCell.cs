@@ -16,21 +16,30 @@ public sealed class GraphCell : Control
     public static readonly StyledProperty<GraphRow?> RowProperty =
         AvaloniaProperty.Register<GraphCell, GraphRow?>(nameof(Row));
 
-    // One color per lane, repeating. Chosen to read well on both dark and light backgrounds.
-    private static readonly IBrush[] LaneBrushes =
-    [
-        new SolidColorBrush(Color.Parse("#378ADD")),
-        new SolidColorBrush(Color.Parse("#1D9E75")),
-        new SolidColorBrush(Color.Parse("#D85A30")),
-        new SolidColorBrush(Color.Parse("#7F77DD")),
-        new SolidColorBrush(Color.Parse("#BA7517")),
-        new SolidColorBrush(Color.Parse("#D4537E")),
-    ];
+    public static readonly StyledProperty<string?> ShaProperty =
+        AvaloniaProperty.Register<GraphCell, string?>(nameof(Sha));
+
+    public static readonly StyledProperty<GraphPalette?> PaletteProperty =
+        AvaloniaProperty.Register<GraphCell, GraphPalette?>(nameof(Palette));
 
     static GraphCell()
     {
-        AffectsRender<GraphCell>(RowProperty);
+        AffectsRender<GraphCell>(RowProperty, ShaProperty, PaletteProperty);
         AffectsMeasure<GraphCell>(RowProperty);
+    }
+
+    /// <summary>The commit this row is for.</summary>
+    public string? Sha
+    {
+        get => GetValue(ShaProperty);
+        set => SetValue(ShaProperty, value);
+    }
+
+    /// <summary>Which lines are yours (blue) and which branch the others belong to.</summary>
+    public GraphPalette? Palette
+    {
+        get => GetValue(PaletteProperty);
+        set => SetValue(PaletteProperty, value);
     }
 
     public GraphRow? Row
@@ -49,13 +58,16 @@ public sealed class GraphCell : Control
             return;
         }
 
+        var palette = Palette ?? GraphPalette.Empty;
+        var sha = Sha ?? string.Empty;
         var height = Bounds.Height;
         var middle = height / 2;
 
         foreach (var edge in row.Edges)
         {
-            // A line starts in the lane it comes from, so its color follows that lane.
-            var pen = new Pen(BrushFor(edge.Half == GraphHalf.Top ? edge.From : edge.To), 2);
+            // Your lines are a little thicker, so your branch stands out from what it's based on.
+            var brush = palette.EdgeBrush(sha, row, edge);
+            var pen = new Pen(brush, ReferenceEquals(brush, GraphPalette.Yours) ? 2.5 : 2);
 
             var start = edge.Half == GraphHalf.Top ? new Point(X(edge.From), 0) : new Point(X(edge.From), middle);
             var end = edge.Half == GraphHalf.Top ? new Point(X(edge.To), middle) : new Point(X(edge.To), height);
@@ -80,10 +92,8 @@ public sealed class GraphCell : Control
         }
 
         var node = new Point(X(row.NodeLane), middle);
-        context.DrawEllipse(BrushFor(row.NodeLane), new Pen(Brushes.Transparent), node, 4.5, 4.5);
+        context.DrawEllipse(palette.NodeBrush(sha, row), new Pen(Brushes.Transparent), node, 4.5, 4.5);
     }
 
     private static double X(int lane) => lane * LaneWidth + LaneWidth / 2 + 2;
-
-    private static IBrush BrushFor(int lane) => LaneBrushes[lane % LaneBrushes.Length];
 }

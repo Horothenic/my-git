@@ -309,6 +309,10 @@ public sealed class SideRebaseService
         Path.Combine(await GitDirAsync(repositoryPath, cancellationToken), StateFile);
 
     // The repository's own .git folder (also from inside a worktree).
+    /// <summary>Where a rebase or cherry-pick runs aside (it exists only while one does).</summary>
+    public async Task<string> GetSideFolderAsync(string repositoryPath, CancellationToken cancellationToken = default) =>
+        Path.Combine(await GitDirAsync(repositoryPath, cancellationToken), "mygit-side");
+
     private async Task<string> GitDirAsync(string repositoryPath, CancellationToken cancellationToken)
     {
         var result = await _git.RunCheckedAsync(repositoryPath, ["rev-parse", "--path-format=absolute", "--git-common-dir"], cancellationToken: cancellationToken);
