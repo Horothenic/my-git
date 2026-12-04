@@ -532,7 +532,8 @@
                 <!-- What it is (green, yellow, red): an icon on a round tint -->
                 <Panel Grid.Column="0" Classes="toast-badge" VerticalAlignment="Top">
                   <Ellipse Classes="toast-badge" />
-                  <mi:MaterialIcon Classes="toast-icon" Kind="Check" IsVisible="{Binding IsSuccess}" />
+                  <mi:MaterialIcon Classes="toast-icon" Kind="Check" IsVisible="{Binding ShowsCheck}" />
+                  <mi:MaterialIcon Classes="toast-icon" Kind="SourcePull" IsVisible="{Binding IsPullRequests}" />
                   <mi:MaterialIcon Classes="toast-icon" Kind="AlertOutline" IsVisible="{Binding IsWarning}" />
                   <mi:MaterialIcon Classes="toast-icon" Kind="Close" IsVisible="{Binding IsError}" />
                 </Panel>
@@ -568,6 +569,58 @@
                       </DockPanel>
                     </Border>
                   </DockPanel>
+                </StackPanel>
+
+                <!-- Create PRs: "Pull request created  #44 · 1 commit", its title (or a row per PR), then where it goes and Open on GitHub -->
+                <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding IsPullRequests}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="toast-title" Text="{Binding PullRequests.Heading}" />
+                    <TextBlock Classes="toast-meta" Text="{Binding PullRequests.Details}" VerticalAlignment="Center" IsVisible="{Binding PullRequests.HasDetails}" />
+                  </StackPanel>
+                  <TextBlock Classes="toast-body" Text="{Binding PullRequests.Summary}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                             IsVisible="{Binding PullRequests.IsSingle}" />
+                  <ItemsControl ItemsSource="{Binding PullRequests.PullRequests}" IsVisible="{Binding PullRequests.IsSeveral}" Margin="-6,2,0,0">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PullRequestToastRow">
+                        <Button Classes="toast-pr-row" ToolTip.Tip="Open on GitHub"
+                                Command="{Binding $parent[ItemsControl].((vm:ToastViewModel)DataContext).RunCommand}" CommandParameter="{Binding Open}">
+                          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Classes="toast-pr-number" Text="{Binding NumberText}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Classes="toast-body" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            <mi:MaterialIcon Grid.Column="2" Kind="OpenInNew" Width="12" Height="12" Foreground="{DynamicResource TextMutedBrush}" />
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <!-- One line: the chips give way (trimmed), the button keeps its place -->
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6" Margin="0,5,0,0">
+                    <Border Classes="toast-chip" VerticalAlignment="Center" IsVisible="{Binding PullRequests.HasInto}" MaxWidth="200" ToolTip.Tip="{Binding PullRequests.Into}">
+                      <DockPanel>
+                        <mi:MaterialIcon DockPanel.Dock="Left" Kind="SourceBranch" Width="12" Height="12" Margin="0,0,4,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding PullRequests.Into}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                      </DockPanel>
+                    </Border>
+                    <Border Grid.Column="1" Classes="toast-chip" VerticalAlignment="Center" IsVisible="{Binding PullRequests.HasStack}" MaxWidth="160" ToolTip.Tip="{Binding PullRequests.Stack}">
+                      <DockPanel>
+                        <mi:MaterialIcon DockPanel.Dock="Left" Kind="LayersOutline" Width="12" Height="12" Margin="0,0,4,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding PullRequests.Stack}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                      </DockPanel>
+                    </Border>
+                    <ItemsControl Grid.Column="3" ItemsSource="{Binding Actions}" VerticalAlignment="Center">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ToastAction">
+                          <Button Classes="toast-action last" Content="{Binding Label}"
+                                  Command="{Binding $parent[ItemsControl].((vm:ToastViewModel)DataContext).RunCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Grid>
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Spacing="4" IsVisible="{Binding IsNotCommit}" VerticalAlignment="Center">

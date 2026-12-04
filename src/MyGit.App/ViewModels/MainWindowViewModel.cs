@@ -64,6 +64,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         WatchActivity(); // after Stacks exists: it follows Stacks' busy flag too
         Stacks.MessageRaised += ShowMessage;
         Stacks.NoticeRaised += Sync.ShowNotice;
+        Stacks.PullRequestsCreated += (toast, open) => Notifications.ShowPullRequests(toast, [open]);
         Stacks.RepositoryChanged += RefreshAsync;
         Stacks.Pushed += () => PullRequests.RefreshAsync(CurrentRepository?.Path, PullRequests.Branch, askGitHub: true);
         Branches.StackOnTopRequested += () => Stacks.StackOnTopAsync();

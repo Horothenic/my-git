@@ -23,15 +23,49 @@ public sealed record CommitToast(string Verb, string Details, string Summary, st
     public string Text => $"{Verb} “{Summary}” to {Branch} · {Details}";
 }
 
+/// <summary>One pull request in a "created" toast: a row that opens it on GitHub.</summary>
+public sealed record PullRequestToastRow(int Number, string Title, ToastAction Open)
+{
+    public string NumberText => $"#{Number}";
+}
+
+/// <summary>
+/// The toast after Create PRs: one PR ("Pull request created  #44 · 1 commit", its title, then where it goes) or
+/// several (a row each). Its button opens the PR (the top one when there are several) on GitHub.
+/// </summary>
+/// <param name="Into">One PR: "into stack-push-up-to-date".</param>
+/// <param name="Stack">"stack #42" (one PR) or the stack's name (several); null when GitHub doesn't stack them.</param>
+public sealed record PullRequestToast(string Heading, string Details, IReadOnlyList<PullRequestToastRow> PullRequests, string? Into, string? Stack)
+{
+    public bool IsSingle => PullRequests.Count == 1;
+
+    public bool IsSeveral => PullRequests.Count > 1;
+
+    public string Summary => PullRequests.Count > 0 ? PullRequests[0].Title : string.Empty;
+
+    public bool HasInto => Into is not null;
+
+    public bool HasStack => Stack is not null;
+
+    public bool HasDetails => Details.Length > 0;
+
+    /// <summary>The whole thing as one sentence, for the bell's list.</summary>
+    public string Text => IsSingle
+        ? $"Created pull request #{PullRequests[0].Number} “{PullRequests[0].Title}” {Into}".TrimEnd()
+        : $"{Heading}: {string.Join(", ", PullRequests.Select(row => row.NumberText))}{(HasDetails ? $" · {Details}" : string.Empty)}";
+}
+
 /// <summary>One notification: a toast while it's showing, then a line in the bell's list.</summary>
 public sealed partial class ToastViewModel : ObservableObject
 {
     private readonly NotificationsViewModel _owner;
 
-    public ToastViewModel(NotificationsViewModel owner, ToastKind kind, string title, string? details, IReadOnlyList<ToastAction> actions, bool sticky, CommitToast? commit = null)
+    public ToastViewModel(NotificationsViewModel owner, ToastKind kind, string title, string? details, IReadOnlyList<ToastAction> actions, bool sticky,
+        CommitToast? commit = null, PullRequestToast? pullRequests = null)
     {
         _owner = owner;
         Commit = commit;
+        PullRequests = pullRequests;
         Kind = kind;
         (Title, Body) = Split(title);
 
@@ -58,7 +92,13 @@ public sealed partial class ToastViewModel : ObservableObject
 
     public bool IsCommit => Commit is not null;
 
-    public bool IsNotCommit => Commit is null;
+    /// <summary>Set for the toast after Create PRs, which has its own layout.</summary>
+    public PullRequestToast? PullRequests { get; }
+
+    public bool IsPullRequests => PullRequests is not null;
+
+    /// <summary>Neither a commit nor pull requests: the title, body and buttons layout.</summary>
+    public bool IsNotCommit => Commit is null && PullRequests is null;
 
     public string Title { get; }
 
@@ -106,6 +146,9 @@ public sealed partial class ToastViewModel : ObservableObject
     public bool IsSticky { get; }
 
     public bool IsSuccess => Kind == ToastKind.Success;
+
+    /// <summary>The badge's check (a "created" toast shows a pull request icon instead).</summary>
+    public bool ShowsCheck => IsSuccess && !IsPullRequests;
 
     public bool IsWarning => Kind == ToastKind.Warning;
 
@@ -225,7 +268,12 @@ public sealed partial class NotificationsViewModel : ObservableObject
     public ToastViewModel ShowCommit(CommitToast commit, IReadOnlyList<ToastAction> actions) =>
         Show(ToastKind.Success, commit.Text, actions: actions, commit: commit);
 
-    public ToastViewModel Show(ToastKind kind, string title, string? details = null, IReadOnlyList<ToastAction>? actions = null, bool sticky = false, CommitToast? commit = null)
+    /// <summary>The toast after Create PRs (green, with its own layout and Open on GitHub).</summary>
+    public ToastViewModel ShowPullRequests(PullRequestToast pullRequests, IReadOnlyList<ToastAction> actions) =>
+        Show(ToastKind.Success, pullRequests.Text, actions: actions, pullRequests: pullRequests);
+
+    public ToastViewModel Show(ToastKind kind, string title, string? details = null, IReadOnlyList<ToastAction>? actions = null, bool sticky = false,
+        CommitToast? commit = null, PullRequestToast? pullRequests = null)
     {
         // The same message again: one toast with a count, brought back to the top.
         var same = _active.FirstOrDefault(toast => toast.Kind == kind && toast.Text == title && toast.Details == details);
@@ -240,7 +288,7 @@ public sealed partial class NotificationsViewModel : ObservableObject
             return same;
         }
 
-        var toast = new ToastViewModel(this, kind, title, details, actions ?? [], sticky, commit);
+        var toast = new ToastViewModel(this, kind, title, details, actions ?? [], sticky, commit, pullRequests);
         _active.Insert(0, toast);
         History.Insert(0, toast);
         while (History.Count > MaxHistory)
