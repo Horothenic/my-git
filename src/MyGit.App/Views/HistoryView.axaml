@@ -91,7 +91,7 @@
             <MenuItem x:Name="CherryPickItem" Header="Cherry-pick onto this branch" />
             <MenuItem x:Name="CherryPickOntoItem" Header="Cherry-pick onto another branch…" />
             <MenuItem x:Name="RevertItem" Header="Revert this commit" />
-            <MenuItem x:Name="ResetItem" Header="Reset this branch to here…" />
+            <MenuItem x:Name="ResetItem" Classes="danger" Header="Reset this branch to here…" />
             <MenuItem x:Name="RebaseItem" Header="Rebase this branch onto here…" />
             <MenuItem x:Name="InteractiveRebaseItem" Header="Interactive rebase from here…" />
             <Separator />
@@ -139,8 +139,8 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <TextBlock Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="No commits yet. Make your first one in the Changes tab."
-                 IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <TextBlock Classes="empty-state" Text="No commits yet. Make your first one in the Changes tab."
+                 IsVisible="{Binding IsEmpty}" />
     </Panel>
 
     <GridSplitter Grid.Row="1" ResizeDirection="Rows" Classes="thin" />
@@ -152,8 +152,8 @@
         <ColumnDefinition Width="4" />
         <ColumnDefinition Width="*" MinWidth="320" />
       </Grid.ColumnDefinitions>
-      <TextBlock Grid.ColumnSpan="3" Classes="caption" FontSize="{StaticResource FontSizeBody}" Text="Select a commit to see its details."
-                 IsVisible="{Binding !HasSelection}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      <TextBlock Grid.ColumnSpan="3" Classes="empty-state" Text="Select a commit to see its details."
+                 IsVisible="{Binding !HasSelection}" />
 
       <DockPanel Grid.Column="0" IsVisible="{Binding HasSelection}">
         <Border DockPanel.Dock="Top" Classes="list-header">

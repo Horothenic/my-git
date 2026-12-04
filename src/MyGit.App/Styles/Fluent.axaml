@@ -26,6 +26,8 @@
   <Thickness x:Key="ComboBoxItemThemePadding">8,5,8,5</Thickness>
   <Thickness x:Key="ToolTipBorderThemePadding">9,5,9,5</Thickness>
   <x:Double x:Key="ToolTipContentThemeFontSize">12</x:Double>
+  <Thickness x:Key="MenuFlyoutPresenterThemePadding">4</Thickness>
+  <Thickness x:Key="MenuFlyoutSeparatorThemePadding">6,4,6,4</Thickness>
 
   <ResourceDictionary.ThemeDictionaries>
 
@@ -146,6 +148,18 @@
       <SolidColorBrush x:Key="ToolTipBackground" Color="#2D333B" />
       <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#373E47" />
       <SolidColorBrush x:Key="ToolTipForeground" Color="#E6EDF3" />
+      <!-- Right-click menus: like the palette, blue row under the pointer -->
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#22272E" />
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#373E47" />
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#1B3354" />
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#1F3B61" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#E6EDF3" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#E6EDF3" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#E6EDF3" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#6E7781" />
+      <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#9DA7B3" />
+      <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="#9DA7B3" />
+      <SolidColorBrush x:Key="MenuFlyoutSeparatorBackground" Color="#373E47" />
     </ResourceDictionary>
 
     <ResourceDictionary x:Key="Light">
@@ -258,6 +272,17 @@
       <SolidColorBrush x:Key="ToolTipBackground" Color="#FFFFFF" />
       <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#D0D7DE" />
       <SolidColorBrush x:Key="ToolTipForeground" Color="#1F2328" />
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#D0D7DE" />
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#DDF4FF" />
+      <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="#CDEBFC" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="#1F2328" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="#1F2328" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="#1F2328" />
+      <SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#818B98" />
+      <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="#59636E" />
+      <SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="#59636E" />
+      <SolidColorBrush x:Key="MenuFlyoutSeparatorBackground" Color="#D0D7DE" />
     </ResourceDictionary>
 
   </ResourceDictionary.ThemeDictionaries>

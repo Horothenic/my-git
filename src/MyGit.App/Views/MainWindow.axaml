@@ -124,15 +124,14 @@
                 <MenuItem Header="Fast-forward only" Command="{Binding Sync.PullFastForwardOnlyCommand}" />
               </ContextMenu>
             </Button.ContextMenu>
-            <Panel>
-              <mi:MaterialIcon Kind="ArrowDown" Width="20" Height="20" IsVisible="{Binding !Sync.IsPulling}" />
-              <mi:MaterialIcon Kind="Loading" Width="20" Height="20" Classes="spin" IsVisible="{Binding Sync.IsPulling}"
-                               Foreground="{DynamicResource AccentBrush}" />
-              <Border Classes="badge" IsVisible="{Binding Sync.HasCommitsToPull}"
-                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-10,-14,0">
-                <TextBlock Text="{Binding Sync.CommitsToPull}" />
-              </Border>
-            </Panel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Panel>
+                <mi:MaterialIcon Kind="ArrowDown" Width="20" Height="20" IsVisible="{Binding !Sync.IsPulling}" />
+                <mi:MaterialIcon Kind="Loading" Width="20" Height="20" Classes="spin" IsVisible="{Binding Sync.IsPulling}"
+                                 Foreground="{DynamicResource AccentBrush}" />
+              </Panel>
+              <TextBlock Classes="sync-count" Text="{Binding Sync.CommitsToPull}" IsVisible="{Binding Sync.HasCommitsToPull}" />
+            </StackPanel>
           </Button>
 
           <!-- Push, or Publish for a branch that isn't on GitHub yet -->
@@ -141,18 +140,17 @@
             <Button.ContextMenu>
               <ContextMenu>
                 <MenuItem Header="Push" Command="{Binding Sync.PushCommand}" />
-                <MenuItem Header="Force push (safe, with lease)…" Command="{Binding Sync.ForcePushCommand}" />
+                <MenuItem Classes="danger" Header="Force push (safe, with lease)…" Command="{Binding Sync.ForcePushCommand}" />
               </ContextMenu>
             </Button.ContextMenu>
-            <Panel>
-              <mi:MaterialIcon Kind="ArrowUp" Width="20" Height="20" IsVisible="{Binding !Sync.IsPushing}" />
-              <mi:MaterialIcon Kind="Loading" Width="20" Height="20" Classes="spin" IsVisible="{Binding Sync.IsPushing}"
-                               Foreground="{DynamicResource AccentBrush}" />
-              <Border Classes="badge" IsVisible="{Binding Sync.HasCommitsToPush}"
-                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-10,-14,0">
-                <TextBlock Text="{Binding Sync.CommitsToPush}" />
-              </Border>
-            </Panel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Panel>
+                <mi:MaterialIcon Kind="ArrowUp" Width="20" Height="20" IsVisible="{Binding !Sync.IsPushing}" />
+                <mi:MaterialIcon Kind="Loading" Width="20" Height="20" Classes="spin" IsVisible="{Binding Sync.IsPushing}"
+                                 Foreground="{DynamicResource AccentBrush}" />
+              </Panel>
+              <TextBlock Classes="sync-count" Text="{Binding Sync.CommitsToPush}" IsVisible="{Binding Sync.HasCommitsToPush}" />
+            </StackPanel>
           </Button>
 
           <!-- Undo: click for the last move of the branch, right-click for earlier points -->
@@ -410,7 +408,7 @@
                           <MenuItem Header="{Binding InteractiveRebaseText}" Command="{Binding RebaseInteractivelyOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
                           <MenuItem Header="{Binding FastForwardText}" Command="{Binding FastForwardCommand}" IsVisible="{Binding CanFastForward}" />
                           <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
-                          <MenuItem Header="Delete…" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsNotCurrent}" />
+                          <MenuItem Classes="danger" Header="Delete…" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsNotCurrent}" />
                         </MenuFlyout>
                     </Button.Flyout>
                   </Button>
@@ -448,7 +446,7 @@
                           <MenuItem Header="{Binding FastForwardText}" Command="{Binding FastForwardCommand}" IsVisible="{Binding CanFastForward}" />
                           <Separator />
                           <MenuItem Header="Rename…" Command="{Binding RenameCommand}" />
-                          <MenuItem Header="Delete…" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsNotCurrent}" />
+                          <MenuItem Classes="danger" Header="Delete…" Command="{Binding DeleteCommand}" IsEnabled="{Binding IsNotCurrent}" />
                         </ContextMenu>
                       </Button.ContextMenu>
                       <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">

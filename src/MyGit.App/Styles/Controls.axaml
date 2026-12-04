@@ -70,6 +70,17 @@
     <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
+  <!-- What an empty pane says (no changes, no commit selected, ...): one look everywhere -->
+  <Style Selector="TextBlock.empty-state">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="MaxWidth" Value="360" />
+    <Setter Property="Margin" Value="16" />
+  </Style>
   <Style Selector="TextBlock.title">
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -100,11 +111,11 @@
     <Setter Property="MaxWidth" Value="640" />
   </Style>
 
-  <!-- Toolbar: square icon buttons (Fetch, Pull, Push) -->
+  <!-- Toolbar: square icon buttons (Fetch, Pull, Push); Pull and Push widen for their count -->
   <Style Selector="Button.toolbar-icon">
-    <Setter Property="Width" Value="46" />
+    <Setter Property="MinWidth" Value="46" />
     <Setter Property="Height" Value="52" />
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="Padding" Value="13,0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
@@ -125,7 +136,15 @@
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
   </Style>
 
-  <!-- Small count bubble on Pull / Push -->
+  <!-- Commits to pull / push, beside the arrow -->
+  <Style Selector="TextBlock.sync-count">
+    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+
+  <!-- Small count bubble (notifications) -->
   <Style Selector="Border.badge">
     <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}" />
     <Setter Property="CornerRadius" Value="8" />
@@ -427,6 +446,29 @@
                    TextBox.reviewer-search:pointerover /template/ Border#PART_BorderElement">
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- Right-click menus: rounded like the palette, roomier rows, a shadow; risky items (Delete, Discard) in red -->
+  <Style Selector="MenuFlyoutPresenter, ContextMenu">
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="MinWidth" Value="200" />
+  </Style>
+  <Style Selector="MenuFlyoutPresenter /template/ Border, ContextMenu /template/ Border">
+    <Setter Property="BoxShadow" Value="0 6 18 0 #59000000" />
+  </Style>
+  <Style Selector="MenuItem">
+    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="CornerRadius" Value="5" />
+    <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+  </Style>
+  <Style Selector="MenuItem.danger">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="MenuItem.danger:pointerover /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+  </Style>
+  <Style Selector="MenuItem.danger:pointerover /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}" />
   </Style>
 
   <!-- Dropdowns and right-click menus fade in as they open. Opacity only: a style animation can't animate
