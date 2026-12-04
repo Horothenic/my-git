@@ -1,12 +1,9 @@
-<Window xmlns="https://github.com/avaloniaui"
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.ConfirmWindow"
-        Icon="/Assets/my-git.ico"
-        Width="420" SizeToContent="Height"
-        CanResize="False"
-        ShowInTaskbar="False"
-        WindowStartupLocation="CenterOwner">
+        Width="420">
 
   <StackPanel Margin="22,20" Spacing="10">
     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -16,8 +13,8 @@
     <TextBlock x:Name="MessageText" Classes="caption" FontSize="{StaticResource FontSizeBody}" TextWrapping="Wrap" />
     <CheckBox x:Name="Option" IsVisible="False" />
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
-      <Button x:Name="CancelButton" Content="Cancel" IsCancel="True" />
-      <Button x:Name="ConfirmButton" Classes="danger" IsDefault="True" />
+      <Button x:Name="CancelButton" Content="Cancel" />
+      <Button x:Name="ConfirmButton" Classes="danger default" />
     </StackPanel>
   </StackPanel>
-</Window>
+</card:CardView>

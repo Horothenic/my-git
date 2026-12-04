@@ -5,13 +5,12 @@ using MyGit.App.ViewModels.Stacks;
 namespace MyGit.App.Views;
 
 /// <summary>"New stack from existing branches". Everything happens in <see cref="NewStackViewModel"/>.</summary>
-public sealed partial class NewStackWindow : Window
+public sealed partial class NewStackWindow : CardView
 {
     public NewStackWindow()
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
-        Opened += (_, _) =>
+        Opened += () =>
         {
             if (DataContext is NewStackViewModel viewModel)
             {

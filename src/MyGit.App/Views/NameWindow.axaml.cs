@@ -7,7 +7,7 @@ namespace MyGit.App.Views;
 /// Asks for a name (new branch, new tag) and checks it as you type.
 /// <see cref="Result"/> is null when cancelled.
 /// </summary>
-public sealed partial class NameWindow : Window
+public sealed partial class NameWindow : CardView
 {
     private readonly NameDialogOptions _options;
     private int _validation; // ignores answers to older keystrokes
@@ -21,7 +21,6 @@ public sealed partial class NameWindow : Window
     public NameWindow(NameDialogOptions options)
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
         _options = options;
 
         Title = options.Title;
@@ -60,7 +59,7 @@ public sealed partial class NameWindow : Window
             }
         };
         ConfirmButton.IsEnabled = options.AllowEmpty;
-        Opened += (_, _) => NameBox.Focus();
+        Opened += () => NameBox.Focus();
     }
 
     public NameDialogResult? Result { get; private set; }

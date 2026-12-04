@@ -7,12 +7,11 @@ using MyGit.App.ViewModels;
 namespace MyGit.App.Views;
 
 /// <summary>Picks one of your local branches: type to filter, ↑ ↓ to move, Enter or double-click to pick, Esc to cancel.</summary>
-public sealed partial class PickBranchWindow : Window
+public sealed partial class PickBranchWindow : CardView
 {
     public PickBranchWindow()
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
 
         SearchBox.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -41,7 +40,7 @@ public sealed partial class PickBranchWindow : Window
 
         BranchList.DoubleTapped += (_, _) => (DataContext as PickBranchViewModel)?.PickCommand.Execute(null);
 
-        Opened += (_, _) =>
+        Opened += () =>
         {
             if (DataContext is PickBranchViewModel viewModel)
             {

@@ -11,7 +11,7 @@ namespace MyGit.App.Views;
 /// The Create pull request dialog. It opens at about 75% of the main window. Inserting the commit list goes where the
 /// cursor is in the description. In the "Into" finder: ↑ ↓ move, Enter picks, Esc closes, a click picks.
 /// </summary>
-public sealed partial class CreatePullRequestWindow : Window
+public sealed partial class CreatePullRequestWindow : CardView
 {
     private const double OwnerShare = 0.75;
 
@@ -20,7 +20,6 @@ public sealed partial class CreatePullRequestWindow : Window
     public CreatePullRequestWindow()
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
 
         // Clicking the link takes focus from the description; remember where the cursor was.
         BodyBox.PropertyChanged += (_, e) =>
@@ -65,7 +64,7 @@ public sealed partial class CreatePullRequestWindow : Window
             }
         }, RoutingStrategies.Bubble);
 
-        Opened += (_, _) =>
+        Opened += () =>
         {
             SizeToOwner();
 
@@ -75,7 +74,12 @@ public sealed partial class CreatePullRequestWindow : Window
                 viewModel.ConfirmReplaceDescription = async () =>
                 {
                     var confirm = new ConfirmWindow("Replace your description?", "The template replaces what you typed in the description.", "Replace");
-                    await confirm.ShowDialog(this);
+                    if (Host is not { } host)
+                    {
+                        return false;
+                    }
+
+                    await host.ShowAsync(confirm);
                     return confirm.Confirmed;
                 };
                 viewModel.PropertyChanged += (_, e) =>
@@ -128,20 +132,16 @@ public sealed partial class CreatePullRequestWindow : Window
         e.Handled = true;
     }
 
-    // About 75% of the main window (never below the minimum size), centered on it.
+    // About 75% of the main window (the host keeps it inside the window), at least 760 by 560 when there's room.
     private void SizeToOwner()
     {
-        if (Owner is not Window owner)
+        if (TopLevel.GetTopLevel(this) is not { } window)
         {
             return;
         }
 
-        Width = Math.Max(MinWidth, owner.Bounds.Width * OwnerShare);
-        Height = Math.Max(MinHeight, owner.Bounds.Height * OwnerShare);
-        var scale = owner.RenderScaling;
-        Position = new Avalonia.PixelPoint(
-            owner.Position.X + (int)((owner.Bounds.Width - Width) / 2 * scale),
-            owner.Position.Y + (int)((owner.Bounds.Height - Height) / 2 * scale));
+        Width = Math.Max(Math.Min(760, window.Bounds.Width - 40), window.Bounds.Width * OwnerShare);
+        Height = Math.Max(Math.Min(560, window.Bounds.Height - 40), window.Bounds.Height * OwnerShare);
     }
 
     private void OnBaseSearchKeyDown(object? sender, KeyEventArgs e)

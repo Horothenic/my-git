@@ -5,7 +5,7 @@ using MyGit.App.ViewModels;
 
 namespace MyGit.App.Views;
 
-public sealed partial class CloneWindow : Window
+public sealed partial class CloneWindow : CardView
 {
     private const double FormWidth = 560;
     private const double FormHeight = 600;
@@ -14,7 +14,6 @@ public sealed partial class CloneWindow : Window
     public CloneWindow()
     {
         InitializeComponent();
-        TitleBarIcon.Attach(this);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -37,18 +36,13 @@ public sealed partial class CloneWindow : Window
 
         if (viewModel.IsForm)
         {
-            SizeToContent = SizeToContent.Manual;
-            CanResize = true;
-            MinHeight = 460;
             Width = FormWidth;
             Height = FormHeight;
         }
         else
         {
-            CanResize = false;
-            MinHeight = 0;
             Width = PopupWidth;
-            SizeToContent = SizeToContent.Height;
+            Height = double.NaN; // as tall as the progress needs
         }
     }
 }
