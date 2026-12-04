@@ -32,6 +32,19 @@ public sealed class AppSettings
     /// <summary>The width of the Changes tab's file lists (Unstaged / Staged), as last dragged; null is the default.</summary>
     public double? ChangesFileListWidth { get; set; }
 
+    /// <summary>The main window was maximized when it closed (it opens maximized the first time).</summary>
+    public bool WindowMaximized { get; set; } = true;
+
+    /// <summary>Where the main window was when not maximized, in screen pixels (null: centered).</summary>
+    public int? WindowX { get; set; }
+
+    public int? WindowY { get; set; }
+
+    /// <summary>The main window's size when not maximized (null: the default 1280 × 800).</summary>
+    public double? WindowWidth { get; set; }
+
+    public double? WindowHeight { get; set; }
+
     /// <summary>Whether "Assign to me" starts ticked when creating a pull request (the last choice).</summary>
     public bool AssignPullRequestsToMe { get; set; } = true;
 
