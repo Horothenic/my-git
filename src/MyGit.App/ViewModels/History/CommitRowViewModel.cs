@@ -21,6 +21,16 @@ public sealed class RefLabelViewModel(RefLabel label, bool isCurrent = false)
     public bool IsRemote => Kind == RefKind.RemoteBranch;
 
     public bool IsTag => Kind == RefKind.Tag;
+
+    /// <summary>
+    /// "origin" when this local branch and origin/its-name are on this same commit: one label with "origin" joined on
+    /// its end, instead of two.
+    /// </summary>
+    public string? JoinedRemote { get; init; }
+
+    public bool HasJoinedRemote => JoinedRemote is not null;
+
+    public string? ToolTip => JoinedRemote is { } remote ? $"{Name} and {remote}/{Name} are on this commit" : null;
 }
 
 /// <summary>One row of the History list: graph, labels, message, author, date.</summary>
@@ -51,7 +61,49 @@ public sealed class CommitRowViewModel
             labels.Add(new RefLabelViewModel(refs[index]));
         }
 
-        return labels;
+        return JoinRemotes(labels);
+    }
+
+    // A local branch with its remote copy on the same commit ("main" and "origin/main"): one label, "main | origin".
+    // origin wins when several remotes have it.
+    private static List<RefLabelViewModel> JoinRemotes(List<RefLabelViewModel> labels)
+    {
+        var joined = new List<RefLabelViewModel>(labels.Count);
+        var used = new HashSet<RefLabelViewModel>();
+        foreach (var label in labels)
+        {
+            if (label.Kind != RefKind.LocalBranch)
+            {
+                continue;
+            }
+
+            var remote = labels
+                .Where(other => other.IsRemote && !used.Contains(other) && other.Name.IndexOf('/') is var slash && slash > 0 && other.Name[(slash + 1)..] == label.Name)
+                .OrderByDescending(other => other.Name.StartsWith("origin/", StringComparison.Ordinal))
+                .FirstOrDefault();
+            if (remote is not null)
+            {
+                used.Add(remote);
+                used.Add(label);
+                joined.Add(new RefLabelViewModel(new RefLabel(label.Kind, label.Name), label.IsCurrent) { JoinedRemote = remote.Name[..remote.Name.IndexOf('/')] });
+            }
+        }
+
+        // Keep the order git gave, with each joined pair where its local branch was.
+        var result = new List<RefLabelViewModel>(labels.Count);
+        foreach (var label in labels)
+        {
+            if (!used.Contains(label))
+            {
+                result.Add(label);
+            }
+            else if (label.Kind == RefKind.LocalBranch && joined.FirstOrDefault(item => item.Name == label.Name) is { } pair)
+            {
+                result.Add(pair);
+            }
+        }
+
+        return result;
     }
 
     public CommitSummary Commit { get; }
