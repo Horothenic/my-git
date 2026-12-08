@@ -40,7 +40,11 @@ public sealed class AgentServerFixture : IAsyncDisposable
     /// <summary>The repository's name in My Git (the temp folder's name).</summary>
     public string RepositoryName => System.IO.Path.GetFileName(Repository.Path);
 
-    public static async Task<AgentServerFixture> StartAsync(AgentLevel level = AgentLevel.Read)
+    public static async Task<AgentServerFixture> StartAsync(
+        AgentLevel level = AgentLevel.Read,
+        IAgentApprover? approver = null,
+        IAgentGitHub? gitHub = null,
+        TimeSpan? approvalTimeout = null)
     {
         var repository = await TempRepository.CreateAsync();
         var storeFolder = TempRepository.CreateEmptyFolder();
@@ -48,7 +52,7 @@ public sealed class AgentServerFixture : IAsyncDisposable
         var (_, token) = store.Pair("test agent", level);
         var repositories = new AgentRepositories(() => [RepositoryInfo.FromPath(repository.Path)]);
         var activity = new AgentActivityLog();
-        var server = await AgentServer.StartAsync(0, repository.Git, store, repositories, activity);
+        var server = await AgentServer.StartAsync(0, repository.Git, store, repositories, activity, approver, gitHub, approvalTimeout);
         return new AgentServerFixture(repository, storeFolder, store, server, token, activity);
     }
 

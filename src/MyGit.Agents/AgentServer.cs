@@ -15,6 +15,7 @@ using MyGit.Core.History;
 using MyGit.Core.Operations;
 using MyGit.Core.Repositories;
 using MyGit.Core.Stacks;
+using MyGit.Core.Sync;
 
 namespace MyGit.Agents;
 
@@ -51,6 +52,9 @@ public sealed class AgentServer : IAsyncDisposable
         AgentStore agents,
         AgentRepositories repositories,
         AgentActivityLog? activity = null,
+        IAgentApprover? approver = null,
+        IAgentGitHub? gitHub = null,
+        TimeSpan? approvalTimeout = null,
         CancellationToken cancellationToken = default)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -63,6 +67,10 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services.AddSingleton(repositories);
         builder.Services.AddSingleton(activity ?? new AgentActivityLog());
         builder.Services.AddScoped<AgentCaller>();
+        builder.Services.AddScoped<AgentChanges>();
+        builder.Services.AddSingleton(new AgentApprovals(approver, approvalTimeout));
+        builder.Services.AddSingleton(gitHub ?? new NoGitHub());
+        builder.Services.AddSingleton(provider => new SyncService(git));
         builder.Services.AddSingleton(provider => new RepositoryService(git));
         builder.Services.AddSingleton(provider => new ChangesService(git));
         builder.Services.AddSingleton(provider => new DiffService(git));
@@ -76,7 +84,8 @@ public sealed class AgentServer : IAsyncDisposable
             .AddMcpServer(options => options.ServerInfo = new() { Name = "My Git", Version = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(AgentServer).Assembly).GetName().Version?.ToString(3) ?? "0.0.0" })
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<ReadTools>()
-            .WithTools<WriteTools>();
+            .WithTools<WriteTools>()
+            .WithTools<OutwardTools>();
 
         var app = builder.Build();
         var server = new AgentServer(app, port);

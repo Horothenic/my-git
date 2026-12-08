@@ -13,7 +13,7 @@ public sealed record AgentLevelOption(AgentLevel Level, string Name)
     [
         new(AgentLevel.Read, "Read only"),
         new(AgentLevel.Local, "Read and local changes"),
-        new(AgentLevel.Outward, "Everything (asks before GitHub)"),
+        new(AgentLevel.Outward, "Everything (asks before critical GitHub changes)"),
     ];
 
     public static AgentLevelOption For(AgentLevel level) => All.First(option => option.Level == level);

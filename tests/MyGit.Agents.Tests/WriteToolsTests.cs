@@ -342,4 +342,40 @@ public sealed class WriteToolsTests
         Assert.Equal("This can't be undone.", await commit.UndoAsync());
         Assert.False(commit.CanUndo);
     }
+
+    [Fact]
+    public async Task Discard_keeps_a_backup_in_the_stash_list_and_undo_brings_the_changes_back()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        await WriteAsync(fixture, "a.txt", "changed\n");
+        await WriteAsync(fixture, "new.txt", "new\n");
+        await WriteAsync(fixture, "keep.txt", "keep\n");
+        Assert.Contains("nope.txt has no changes", await RefusedAsync(client, "discard", On(fixture, ("paths", new[] { "a.txt", "nope.txt" }))));
+
+        Assert.Equal("Discarded 2 files (backup in the stash list).", await OkAsync(client, "discard", On(fixture, ("paths", new[] { "a.txt", "new.txt" }))));
+
+        Assert.Equal("one\n", (await File.ReadAllTextAsync(Path.Combine(fixture.Repository.Path, "a.txt"))).ReplaceLineEndings("\n"));
+        Assert.False(File.Exists(Path.Combine(fixture.Repository.Path, "new.txt")));
+        Assert.Equal("?? keep.txt", await GitAsync(fixture, "status", "--porcelain"));
+        Assert.Contains("backup of what test agent discarded", await GitAsync(fixture, "stash", "list"));
+
+        await UndoLastAsync(fixture);
+        Assert.Equal("changed\n", (await File.ReadAllTextAsync(Path.Combine(fixture.Repository.Path, "a.txt"))).ReplaceLineEndings("\n"));
+        Assert.True(File.Exists(Path.Combine(fixture.Repository.Path, "new.txt")));
+        Assert.Equal("", await GitAsync(fixture, "stash", "list"));
+    }
+
+    [Fact]
+    public async Task Discard_all_and_its_refusals()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        Assert.Contains("no changes to discard", await RefusedAsync(client, "discard", On(fixture, ("all", true))));
+        await WriteAsync(fixture, "a.txt", "changed\n");
+        Assert.Contains("Pass the files' paths", await RefusedAsync(client, "discard", On(fixture)));
+
+        Assert.Equal("Discarded a.txt (backup in the stash list).", await OkAsync(client, "discard", On(fixture, ("all", true))));
+        Assert.Equal("", await GitAsync(fixture, "status", "--porcelain"));
+    }
 }
