@@ -56,14 +56,17 @@ public sealed partial class BranchService
 
         // "lstrip=2" ("origin/feature/x") and not ":short": short names are checked against every other ref for
         // ambiguity, which takes seconds with thousands of GitHub branches (2.3 s against 0.1 s for 9,398 of them).
+        // The author and date of each tip (to find yours) add about 0.15 s for 9,479 branches.
         var remote = await _git.RunCheckedAsync(
             repositoryPath,
-            ["for-each-ref", "--format=%(refname:lstrip=2)", "refs/remotes"],
+            ["for-each-ref", "--format=%(refname:lstrip=2)%00%(authoremail)%00%(committerdate:unix)%00%(committerdate:relative)", "refs/remotes"],
             cancellationToken: cancellationToken);
 
         var remotes = new List<RemoteBranch>();
-        foreach (var name in remote.OutputLines)
+        foreach (var line in remote.OutputLines)
         {
+            var fields = line.Split('\0');
+            var name = fields[0];
             var slash = name.IndexOf('/', StringComparison.Ordinal);
 
             // Skip "origin/HEAD" (a pointer, not a branch), and branches already tracked or checked out here.
@@ -75,13 +78,44 @@ public sealed partial class BranchService
             var localName = name[(slash + 1)..];
             if (!localNames.Contains(localName))
             {
-                remotes.Add(new RemoteBranch(name, name[..slash], localName));
+                remotes.Add(new RemoteBranch(name, name[..slash], localName)
+                {
+                    AuthorEmail = fields.Length > 1 ? fields[1].Trim('<', '>', ' ').ToLowerInvariant() : string.Empty,
+                    CommittedAt = fields.Length > 2 && long.TryParse(fields[2], out var unix) ? DateTimeOffset.FromUnixTimeSeconds(unix) : null,
+                    LastCommitWhen = fields.Length > 3 ? fields[3] : string.Empty,
+                });
             }
         }
 
+        var email = await _git.RunAsync(repositoryPath, ["config", "user.email"], cancellationToken: cancellationToken);
+        var sorted = remotes.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList();
         return new BranchList(
             branches.OrderByDescending(b => b.IsCurrent).ThenBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList(),
-            remotes.OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase).ToList());
+            sorted)
+        {
+            Yours = FindYours(sorted, email.Succeeded ? email.StandardOutput.Trim() : null),
+        };
+    }
+
+    /// <summary>
+    /// The branches whose last commit has <paramref name="email"/> (any case), newest first. The same branch on two
+    /// remotes counts once (origin's). No email set: none.
+    /// </summary>
+    public static IReadOnlyList<RemoteBranch> FindYours(IEnumerable<RemoteBranch> remote, string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return [];
+        }
+
+        var mine = email.Trim().ToLowerInvariant();
+        return remote
+            .Where(branch => branch.AuthorEmail == mine)
+            .OrderByDescending(branch => branch.Remote == "origin")
+            .DistinctBy(branch => branch.LocalName, StringComparer.Ordinal)
+            .OrderByDescending(branch => branch.CommittedAt ?? DateTimeOffset.MinValue)
+            .ThenBy(branch => branch.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     /// <summary>

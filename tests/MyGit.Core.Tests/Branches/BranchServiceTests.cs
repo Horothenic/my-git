@@ -85,6 +85,63 @@ public sealed class BranchServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task List_FindsYourBranchesOnGitHubThatArentHere_NewestFirst()
+    {
+        // "Teammate" plays my other computer for the branches with my email, and a teammate for the one without.
+        await Git(Me, "config", "user.email", "me@example.com");
+        await Git(Teammate, "config", "user.email", "Me@Example.com");
+        foreach (var branch in new[] { "mine-old", "mine-new", "mine-checked-out" })
+        {
+            await Git(Teammate, "checkout", "-q", "-b", branch, "main");
+            await CommitAsync(Teammate, $"{branch}.txt", "x", branch);
+            await Git(Teammate, "push", "-q", "-u", "origin", branch);
+            await Task.Delay(1100); // committer dates are in seconds
+        }
+
+        await Git(Teammate, "config", "user.email", "someone@example.com");
+        await Git(Teammate, "checkout", "-q", "-b", "theirs", "main");
+        await CommitAsync(Teammate, "theirs.txt", "x", "theirs");
+        await Git(Teammate, "push", "-q", "-u", "origin", "theirs");
+        await Git(Me, "fetch", "-q");
+        await Git(Me, "branch", "-q", "--track", "mine-checked-out", "origin/mine-checked-out");
+
+        var list = await _branches.ListAsync(Me);
+
+        Assert.Equal(["origin/mine-new", "origin/mine-old"], list.Yours.Select(branch => branch.Name));
+        Assert.Contains(list.Remote, branch => branch.Name == "origin/theirs");
+        var newest = list.Yours[0];
+        Assert.Equal("me@example.com", newest.AuthorEmail);
+        Assert.Contains("ago", newest.LastCommitWhen);
+        Assert.NotNull(newest.CommittedAt);
+    }
+
+    [Fact]
+    public void FindYours_MatchesTheEmailInAnyCase_OnceEach_AndNoneWithoutAnEmail()
+    {
+        var now = DateTimeOffset.Now;
+        RemoteBranch Branch(string name, string email, int daysAgo)
+        {
+            var slash = name.IndexOf('/');
+            return new RemoteBranch(name, name[..slash], name[(slash + 1)..]) { AuthorEmail = email, CommittedAt = now.AddDays(-daysAgo) };
+        }
+
+        var remote = new[]
+        {
+            Branch("origin/old", "me@example.com", 9),
+            Branch("upstream/shared", "me@example.com", 1),
+            Branch("origin/shared", "me@example.com", 1),
+            Branch("origin/recent", "me@example.com", 0),
+            Branch("origin/other", "you@example.com", 0),
+        };
+
+        var yours = BranchService.FindYours(remote, " ME@example.com ");
+
+        Assert.Equal(["origin/recent", "origin/shared", "origin/old"], yours.Select(branch => branch.Name));
+        Assert.Empty(BranchService.FindYours(remote, null));
+        Assert.Empty(BranchService.FindYours(remote, "  "));
+    }
+
+    [Fact]
     public async Task FastForward_UpdatesABranchYouAreNotOn()
     {
         await CommitAsync(Teammate, "a.txt", "a", "teammate on main");

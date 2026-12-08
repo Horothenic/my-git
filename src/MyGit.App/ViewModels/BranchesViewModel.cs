@@ -96,6 +96,11 @@ public sealed partial class RemoteBranchItemViewModel(RemoteBranch branch, Branc
 {
     public RemoteBranch Branch { get; } = branch;
 
+    /// <summary>On the right of "Yours on GitHub" rows: "3 days ago".</summary>
+    public string? When { get; init; }
+
+    public bool HasWhen => When is not null;
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
@@ -754,8 +759,9 @@ public sealed partial class BranchesViewModel : ObservableObject
             });
         }
 
-        // GitHub branches only while searching (some repositories have 9,000+), and at most 50 rows of them:
-        // a row each would eat memory every time the dropdown opens.
+        // All GitHub branches only while searching (some repositories have 9,000+), and at most 50 rows of them:
+        // a row each would eat memory every time the dropdown opens. Before searching: up to 8 of yours that
+        // aren't on this computer, newest first.
         var searching = FilterText.Trim().Length > 0;
         var matching = searching ? _all.Remote.Where(b => Matches(b.Name)).ToList() : [];
         foreach (var branch in matching.Take(MaxRemoteShown))
@@ -763,14 +769,25 @@ public sealed partial class BranchesViewModel : ObservableObject
             Remote.Add(new RemoteBranchItemViewModel(branch, this));
         }
 
-        RemoteCaption = !searching ? string.Empty
+        if (!searching)
+        {
+            foreach (var branch in _all.Yours.Take(MaxYoursShown))
+            {
+                Remote.Add(new RemoteBranchItemViewModel(branch, this) { When = branch.LastCommitWhen });
+            }
+        }
+
+        var moreOfYours = _all.Yours.Count - MaxYoursShown;
+        RemoteCaption = !searching ? (_all.Yours.Count > 0 ? "Yours on GitHub · not on this computer" : string.Empty)
             : matching.Count == 0 ? "On GitHub · no match"
             : matching.Count > MaxRemoteShown ? $"On GitHub · {matching.Count:N0} match, showing {MaxRemoteShown}. Type more to narrow."
             : $"On GitHub · {matching.Count:N0} of {_all.Remote.Count:N0}";
         RemoteHint = searching || _all.Remote.Count == 0 ? string.Empty
+            : moreOfYours > 0 ? $"{moreOfYours:N0} more of yours · type to search all {_all.Remote.Count:N0} on GitHub."
             : $"Type to search the {_all.Remote.Count:N0} branches on GitHub.";
 
         OnPropertyChanged(nameof(HasRemote));
+        OnPropertyChanged(nameof(HasRemoteCaption));
         OnPropertyChanged(nameof(IsSearching));
         OnPropertyChanged(nameof(HasRemoteHint));
         OnPropertyChanged(nameof(HasNoLocalMatch));
@@ -778,6 +795,11 @@ public sealed partial class BranchesViewModel : ObservableObject
 
     /// <summary>How many GitHub branches the dropdown lists at most (the filter searches them all).</summary>
     private const int MaxRemoteShown = 50;
+
+    /// <summary>How many of your GitHub branches show before searching.</summary>
+    internal const int MaxYoursShown = 8;
+
+    public bool HasRemoteCaption => RemoteCaption.Length > 0;
 
     /// <summary>Above the GitHub results, e.g. "On GitHub · 12 of 9,394".</summary>
     [ObservableProperty]
