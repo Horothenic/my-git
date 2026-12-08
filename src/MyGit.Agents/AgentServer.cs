@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using MyGit.Agents.Tools;
 using MyGit.Core.Branches;
 using MyGit.Core.Changes;
+using MyGit.Core.Commits;
+using MyGit.Core.Stashes;
 using MyGit.Core.Diffs;
 using MyGit.Core.Git;
 using MyGit.Core.History;
@@ -48,6 +50,7 @@ public sealed class AgentServer : IAsyncDisposable
         IGitRunner git,
         AgentStore agents,
         AgentRepositories repositories,
+        AgentActivityLog? activity = null,
         CancellationToken cancellationToken = default)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -58,10 +61,13 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services.AddSingleton(git);
         builder.Services.AddSingleton(agents);
         builder.Services.AddSingleton(repositories);
+        builder.Services.AddSingleton(activity ?? new AgentActivityLog());
         builder.Services.AddScoped<AgentCaller>();
         builder.Services.AddSingleton(provider => new RepositoryService(git));
         builder.Services.AddSingleton(provider => new ChangesService(git));
         builder.Services.AddSingleton(provider => new DiffService(git));
+        builder.Services.AddSingleton(provider => new CommitService(git));
+        builder.Services.AddSingleton(provider => new StashService(git));
         builder.Services.AddSingleton(provider => new HistoryService(git));
         builder.Services.AddSingleton(provider => new BranchService(git));
         builder.Services.AddSingleton(provider => new StackService(git, new RebaseService(git)));
@@ -69,7 +75,8 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services
             .AddMcpServer(options => options.ServerInfo = new() { Name = "My Git", Version = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(AgentServer).Assembly).GetName().Version?.ToString(3) ?? "0.0.0" })
             .WithHttpTransport(options => options.Stateless = true)
-            .WithTools<ReadTools>();
+            .WithTools<ReadTools>()
+            .WithTools<WriteTools>();
 
         var app = builder.Build();
         var server = new AgentServer(app, port);

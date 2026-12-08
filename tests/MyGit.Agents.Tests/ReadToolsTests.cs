@@ -8,21 +8,24 @@ namespace MyGit.Agents.Tests;
 public sealed class ReadToolsTests
 {
     [Fact]
-    public async Task Lists_exactly_the_read_tools_all_marked_read_only()
+    public async Task Lists_exactly_these_tools_and_marks_which_only_read()
     {
         await using var fixture = await StartAsync();
         var client = await fixture.ConnectAsync();
 
-        var tools = await client.ListToolsAsync();
+        var tools = (await client.ListToolsAsync()).ToDictionary(tool => tool.Name);
 
-        Assert.Equal(
-            ["get_commit", "get_diff", "get_log", "get_status", "list_branches", "list_repositories", "list_stacks"],
-            tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
-        Assert.All(tools, tool =>
+        string[] reading = ["get_commit", "get_diff", "get_log", "get_status", "list_branches", "list_repositories", "list_stacks", "list_stashes"];
+        string[] changing = ["commit", "create_branch", "pop_stash", "stage", "stash", "switch_branch", "unstage"];
+        Assert.Equal(reading.Concat(changing).Order(StringComparer.Ordinal), tools.Keys.Order(StringComparer.Ordinal));
+        Assert.All(reading, name => Assert.True(tools[name].ProtocolTool.Annotations?.ReadOnlyHint, $"{name} isn't marked read-only"));
+        Assert.All(changing, name =>
         {
-            Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint, $"{tool.Name} isn't marked read-only");
-            Assert.False(string.IsNullOrWhiteSpace(tool.Description), $"{tool.Name} has no description");
+            Assert.False(tools[name].ProtocolTool.Annotations?.ReadOnlyHint ?? false, $"{name} is marked read-only");
+            Assert.False(tools[name].ProtocolTool.Annotations?.DestructiveHint ?? true, $"{name} isn't marked non-destructive");
+            Assert.Contains("Read and local changes", tools[name].Description);
         });
+        Assert.All(tools.Values, tool => Assert.False(string.IsNullOrWhiteSpace(tool.Description), $"{tool.Name} has no description"));
     }
 
     [Fact]

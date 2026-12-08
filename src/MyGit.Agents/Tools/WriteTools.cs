@@ -1,0 +1,314 @@
+using System.ComponentModel;
+using ModelContextProtocol.Server;
+using MyGit.Core.Branches;
+using MyGit.Core.Changes;
+using MyGit.Core.Commits;
+using MyGit.Core.Git;
+using MyGit.Core.History;
+using MyGit.Core.Repositories;
+using MyGit.Core.Stashes;
+
+namespace MyGit.Agents.Tools;
+
+/// <summary>
+/// Tools that change this computer's repositories (agents with "Read and local changes" or more). Nothing here loses
+/// work or leaves the computer: discarding, pushing and GitHub come later, behind a confirmation in the app. Each
+/// change goes in the activity log with a way to undo it.
+/// </summary>
+[McpServerToolType]
+public sealed class WriteTools(
+    AgentCaller caller,
+    IGitRunner git,
+    AgentRepositories repositories,
+    AgentActivityLog activity,
+    RepositoryService repositoryService,
+    ChangesService changes,
+    CommitService commits,
+    HistoryService history,
+    BranchService branches,
+    StashService stashes)
+{
+    private const string NeedsLocal = " Needs \"Read and local changes\" access.";
+
+    [McpServerTool(Name = "stage", Destructive = false, Idempotent = true)]
+    [Description("Stages files (whole files), like ticking them in My Git's Changes tab. Pass paths from get_status, or all=true for every change." + NeedsLocal)]
+    public Task<string> Stage(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
+        [Description("true: stage every change instead of paths.")] bool all = false,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "stage", async info =>
+        {
+            var chosen = await ChooseAsync(info.Path, paths, all, staged: false, cancellationToken);
+            await changes.StageAsync(info.Path, chosen, cancellationToken);
+            return ($"Staged {Files(chosen)}", async token =>
+            {
+                await changes.UnstageAsync(info.Path, chosen, token);
+                return null;
+            });
+        });
+
+    [McpServerTool(Name = "unstage", Destructive = false, Idempotent = true)]
+    [Description("Unstages files (their changes stay in the working tree). Pass paths from get_status, or all=true." + NeedsLocal)]
+    public Task<string> Unstage(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
+        [Description("true: unstage everything instead of paths.")] bool all = false,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "unstage", async info =>
+        {
+            var chosen = await ChooseAsync(info.Path, paths, all, staged: true, cancellationToken);
+            await changes.UnstageAsync(info.Path, chosen, cancellationToken);
+            return ($"Unstaged {Files(chosen)}", async token =>
+            {
+                await changes.StageAsync(info.Path, chosen, token);
+                return null;
+            });
+        });
+
+    [McpServerTool(Name = "commit", Destructive = false)]
+    [Description("Commits what's staged, on the current branch (hooks run as usual). The first line of the message is the summary. amend=true replaces the last commit instead (only if it isn't pushed)." + NeedsLocal)]
+    public Task<string> Commit(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("The commit message: a summary line, then optionally a blank line and a description.")] string message,
+        [Description("true: replace the last commit with the staged changes and this message.")] bool amend = false,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "commit", async info =>
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                throw new AgentToolException("Write a commit message.");
+            }
+
+            var status = await changes.GetStatusAsync(info.Path, cancellationToken);
+            if (!amend && status.Staged.Count == 0)
+            {
+                throw new AgentToolException("Nothing is staged. Stage the files first with stage (all=true stages every change).");
+            }
+
+            if (amend && await IsHeadPushedAsync(info.Path, cancellationToken))
+            {
+                throw new AgentToolException("The last commit is already pushed, so it isn't amended (that would need a force push). Make a new commit.");
+            }
+
+            var commit = await commits.CommitAsync(info.Path, message.Trim(), amend, cancellationToken);
+            var verb = amend ? "Amended" : "Committed";
+            return ($"{verb} {commit.ShortSha} “{commit.Summary}” ({Plural(commit.FileCount, "file")})",
+                amend ? null : token => commits.UndoAsync(info.Path, commit, token));
+        });
+
+    [McpServerTool(Name = "create_branch", Destructive = false)]
+    [Description("Creates a branch at the current commit (or start_point) and switches to it, unless switch_to_it=false. Uncommitted changes come along." + NeedsLocal)]
+    public Task<string> CreateBranch(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("The new branch's name, e.g. \"fix-login\".")] string name,
+        [Description("Where it starts: a branch, tag or commit id. Default: the current commit.")] string? start_point = null,
+        [Description("false: create it without switching to it.")] bool switch_to_it = true,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "create_branch", async info =>
+        {
+            name = name.Trim();
+            if (await history.ValidateBranchNameAsync(info.Path, name, cancellationToken) is { } problem)
+            {
+                throw new AgentToolException(problem);
+            }
+
+            var previous = await repositoryService.GetCurrentBranchAsync(info.Path, cancellationToken);
+            await history.CreateBranchAsync(info.Path, name, string.IsNullOrWhiteSpace(start_point) ? "HEAD" : start_point.Trim(), switch_to_it, cancellationToken);
+            var tip = await branches.GetTipAsync(info.Path, name, cancellationToken);
+            return (switch_to_it ? $"Created {name} and switched to it" : $"Created {name}", async token =>
+            {
+                if (await branches.GetTipAsync(info.Path, name, token) != tip)
+                {
+                    return $"{name} has new commits since, so it was kept.";
+                }
+
+                if (await repositoryService.GetCurrentBranchAsync(info.Path, token) == name)
+                {
+                    if (previous is null)
+                    {
+                        return $"You're on {name} and there was no branch before it to go back to.";
+                    }
+
+                    if (await branches.SwitchAsync(info.Path, previous, stash: false, token) != SwitchOutcome.Done)
+                    {
+                        return $"Couldn't switch back to {previous}: uncommitted changes would be overwritten.";
+                    }
+                }
+
+                await branches.DeleteAsync(info.Path, name, force: true, token);
+                return null;
+            });
+        });
+
+    [McpServerTool(Name = "switch_branch", Destructive = false)]
+    [Description("Switches to a branch. A GitHub branch that isn't here yet (e.g. \"origin/fix-login\" from list_branches) is checked out as a local branch that tracks it. If uncommitted changes would be overwritten it stops, unless stash=true: then they're stashed, and brought back on the branch." + NeedsLocal)]
+    public Task<string> SwitchBranch(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("A local branch, or a remote one like \"origin/fix-login\".")] string branch,
+        [Description("true: stash uncommitted changes, switch, and bring them back.")] bool stash = false,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "switch_branch", async info =>
+        {
+            var previous = await repositoryService.GetCurrentBranchAsync(info.Path, cancellationToken);
+            var list = await branches.ListAsync(info.Path, cancellationToken);
+            var local = list.Local.FirstOrDefault(item => item.Name == branch);
+            var remote = local is null ? list.Remote.FirstOrDefault(item => item.Name == branch) : null;
+            if (local is null && remote is null)
+            {
+                throw new AgentToolException($"There's no branch \"{branch}\" here or on GitHub (as of the last fetch). list_branches lists them.");
+            }
+
+            if (local?.IsCurrent == true)
+            {
+                throw new AgentToolException($"You're already on {branch}.");
+            }
+
+            var target = local?.Name ?? remote!.LocalName;
+            var outcome = remote is not null
+                ? await branches.CheckoutRemoteAsync(info.Path, remote, stash, cancellationToken)
+                : await branches.SwitchAsync(info.Path, target, stash, cancellationToken);
+            var summary = outcome switch
+            {
+                SwitchOutcome.NeedsStash => throw new AgentToolException(
+                    $"Uncommitted changes would be overwritten by switching to {target}. Commit them, or call again with stash=true."),
+                SwitchOutcome.StashConflict =>
+                    $"Switched to {target}; the stashed changes clash with it, so they stayed in the stash (list_stashes)",
+                _ => remote is not null ? $"Checked out {remote.Name} as {target} and switched to it" : $"Switched to {target}",
+            };
+
+            return (summary, previous is null ? null : async token =>
+                await branches.SwitchAsync(info.Path, previous, stash: false, token) == SwitchOutcome.Done
+                    ? null
+                    : $"Couldn't switch back to {previous}: uncommitted changes would be overwritten.");
+        });
+
+    [McpServerTool(Name = "stash", Destructive = false)]
+    [Description("Puts uncommitted changes aside (new files too), leaving the working tree clean. Bring them back with pop_stash." + NeedsLocal)]
+    public Task<string> Stash(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("Optional: what the stash is, to find it later.")] string? message = null,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "stash", async info =>
+        {
+            if (!await stashes.PushAsync(info.Path, message, cancellationToken: cancellationToken))
+            {
+                throw new AgentToolException("There are no changes to stash.");
+            }
+
+            var stash = (await stashes.ListAsync(info.Path, cancellationToken))[0];
+            return ($"Stashed the changes{(string.IsNullOrWhiteSpace(message) ? string.Empty : $" as “{message.Trim()}”")}", async token =>
+            {
+                // The same stash, wherever it is in the list now.
+                if ((await stashes.ListAsync(info.Path, token)).FirstOrDefault(entry => entry.Sha == stash.Sha) is not { } now)
+                {
+                    return "That stash isn't there anymore.";
+                }
+
+                return await stashes.ApplyAsync(info.Path, now, remove: true, token) switch
+                {
+                    StashApplyOutcome.Done => null,
+                    StashApplyOutcome.Conflict => "It clashed with the files as they are now; the stash was kept.",
+                    _ => "Files as they are now would be overwritten; the stash was kept.",
+                };
+            });
+        });
+
+    [McpServerTool(Name = "pop_stash", Destructive = false)]
+    [Description("Brings a stash's changes back into the working tree and removes it from the list (kept if they clash). Default: the newest." + NeedsLocal)]
+    public Task<string> PopStash(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("Which stash, from list_stashes (0 is the newest).")] int index = 0,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "pop_stash", async info =>
+        {
+            var all = await stashes.ListAsync(info.Path, cancellationToken);
+            if (index < 0 || index >= all.Count)
+            {
+                throw new AgentToolException(all.Count == 0 ? "There are no stashes." : $"There's no stash {index}; list_stashes lists {all.Count}.");
+            }
+
+            var stash = all[index];
+            return await stashes.ApplyAsync(info.Path, stash, remove: true, cancellationToken) switch
+            {
+                StashApplyOutcome.Done => ($"Brought back the stash “{stash.Message}”", null),
+                StashApplyOutcome.Conflict => throw new AgentToolException(
+                    "Its changes clash with the files as they are now: the clashing files are marked as conflicts, and the stash was kept."),
+                _ => throw new AgentToolException("Files as they are now would be overwritten by it, so nothing changed. Commit or stash them first."),
+            };
+        });
+
+    [McpServerTool(Name = "list_stashes", ReadOnly = true, Idempotent = true)]
+    [Description("The stashes, newest first (index 0), with their message, the branch they came from and when.")]
+    public async Task<IReadOnlyList<StashResult>> ListStashes(
+        [Description("A name from list_repositories.")] string repository,
+        CancellationToken cancellationToken = default)
+    {
+        caller.Require(AgentLevel.Read);
+        var path = repositories.Resolve(repository);
+        var all = await stashes.ListAsync(path, cancellationToken);
+        return [.. all.Select((stash, index) => new StashResult(index, stash.Message, stash.Branch, stash.CreatedAt))];
+    }
+
+    // The level check, the log entry (done or refused) and git's errors, for every change.
+    private async Task<string> Change(
+        string repository,
+        string tool,
+        Func<RepositoryInfo, Task<(string Summary, Func<CancellationToken, Task<string?>>? Undo)>> run)
+    {
+        var agent = caller.Agent;
+        var info = repositories.Find(repository);
+        try
+        {
+            caller.Require(AgentLevel.Local);
+            var (summary, undo) = await run(info);
+            activity.Add(agent, info.Name, tool, summary, undo: undo);
+            return summary + ".";
+        }
+        catch (Exception exception) when (exception is AgentToolException or GitCommandException)
+        {
+            activity.Add(agent, info.Name, tool, $"Tried {tool.Replace('_', ' ')}", exception.Message);
+            throw exception as AgentToolException ?? new AgentToolException(exception.Message);
+        }
+    }
+
+    // The paths to stage or unstage: the ones asked for (each must have changes on that side), or all of them.
+    private async Task<IReadOnlyCollection<string>> ChooseAsync(string path, string[]? paths, bool all, bool staged, CancellationToken cancellationToken)
+    {
+        var status = await changes.GetStatusAsync(path, cancellationToken);
+        var side = staged ? status.Staged : status.Unstaged;
+        var available = side.Select(change => change.Path).ToHashSet(StringComparer.Ordinal);
+        if (all)
+        {
+            return available.Count > 0
+                ? available
+                : throw new AgentToolException(staged ? "Nothing is staged." : "There are no changes to stage.");
+        }
+
+        if (paths is null || paths.Length == 0)
+        {
+            throw new AgentToolException("Pass the files' paths (from get_status), or all=true.");
+        }
+
+        var missing = paths.Where(file => !available.Contains(file)).ToList();
+        if (missing.Count > 0)
+        {
+            throw new AgentToolException(
+                $"{string.Join(", ", missing)} {(missing.Count == 1 ? "has" : "have")} no {(staged ? "staged" : "unstaged")} changes. get_status lists the files that do.");
+        }
+
+        return paths.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private async Task<bool> IsHeadPushedAsync(string path, CancellationToken cancellationToken) =>
+        await commits.GetHeadAsync(path, cancellationToken) is { } head
+        && (await git.RunAsync(path, ["branch", "-r", "--contains", head], cancellationToken: cancellationToken)) is { Succeeded: true } result
+        && result.OutputLines.Count > 0;
+
+    private static string Files(IReadOnlyCollection<string> paths) =>
+        paths.Count == 1 ? paths.First() : $"{paths.Count} files";
+
+    private static string Plural(int count, string word) => count == 1 ? $"1 {word}" : $"{count} {word}s";
+}
+
+public sealed record StashResult(int Index, string Message, string Branch, DateTimeOffset Date);

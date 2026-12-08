@@ -193,6 +193,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The "N running" pill: what's working in the background.</summary>
     public ActivityViewModel Activity { get; } = new();
 
+    /// <summary>The agent button by the bell and its list of what agents changed (set at startup).</summary>
+    public AgentActivityViewModel? AgentActivity { get; private set; }
+
+    public void UseAgents(Services.AgentHost host)
+    {
+        AgentActivity = new AgentActivityViewModel(host, Notifications, RefreshAsync);
+        OnPropertyChanged(nameof(AgentActivity));
+    }
+
     // Follows the busy flags of everything that works in the background.
     private void WatchActivity()
     {
