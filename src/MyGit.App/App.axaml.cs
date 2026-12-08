@@ -136,6 +136,7 @@ public sealed class App : Application
             viewModel.UseShell(shell);
             viewModel.CopyText = shell.CopyTextAsync;
             viewModel.UseUpdates(new UpdatesViewModel(accounts));
+            viewModel.UseAgents(agentHost);
             viewModel.Operation.AutoStashByDefault = () => settingsStore.Settings.AutoStashByDefault;
 
             if (OperatingSystem.IsMacOS())

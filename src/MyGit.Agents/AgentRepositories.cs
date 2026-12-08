@@ -18,7 +18,10 @@ public sealed class AgentRepositories
     public IReadOnlyList<RepositoryInfo> All => _repositories();
 
     /// <summary>The repository's path, or an error naming the ones there are.</summary>
-    public string Resolve(string repository)
+    public string Resolve(string repository) => Find(repository).Path;
+
+    /// <summary>The repository as added to My Git (its name and path), or an error naming the ones there are.</summary>
+    public RepositoryInfo Find(string repository)
     {
         var all = All;
         var match = all.FirstOrDefault(info => string.Equals(info.Name, repository, StringComparison.OrdinalIgnoreCase))
@@ -29,7 +32,7 @@ public sealed class AgentRepositories
             throw new AgentToolException($"\"{repository}\" isn't one of the repositories in My Git ({names}). Use list_repositories.");
         }
 
-        return match.Path;
+        return match;
     }
 
     private static bool SamePath(string a, string b)

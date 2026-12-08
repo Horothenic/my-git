@@ -29,6 +29,9 @@ public sealed partial class AgentHost : ObservableObject
 
     public AgentStore Agents { get; }
 
+    /// <summary>What agents changed since My Git started (kept while the server stops and starts again).</summary>
+    public AgentActivityLog Activity { get; } = new();
+
     [ObservableProperty]
     public partial bool IsRunning { get; private set; }
 
@@ -98,7 +101,7 @@ public sealed partial class AgentHost : ObservableObject
             var repositories = new AgentRepositories(() => Dispatcher.UIThread.CheckAccess()
                 ? [.. _repositories.Repositories]
                 : Dispatcher.UIThread.Invoke(() => (IReadOnlyList<RepositoryInfo>)[.. _repositories.Repositories]));
-            _server = await AgentServer.StartAsync(Port, _git, Agents, repositories);
+            _server = await AgentServer.StartAsync(Port, _git, Agents, repositories, Activity);
             _server.AgentSeen += agent => Dispatcher.UIThread.Post(() =>
             {
                 LastSeen[agent.Id] = DateTimeOffset.Now;

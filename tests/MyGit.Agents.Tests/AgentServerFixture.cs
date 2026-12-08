@@ -15,8 +15,9 @@ public sealed class AgentServerFixture : IAsyncDisposable
     private readonly string _storeFolder;
     private readonly List<McpClient> _clients = [];
 
-    private AgentServerFixture(TempRepository repository, string storeFolder, AgentStore store, AgentServer server, string token)
+    private AgentServerFixture(TempRepository repository, string storeFolder, AgentStore store, AgentServer server, string token, AgentActivityLog activity)
     {
+        Activity = activity;
         Repository = repository;
         _storeFolder = storeFolder;
         Store = store;
@@ -29,6 +30,9 @@ public sealed class AgentServerFixture : IAsyncDisposable
     public AgentStore Store { get; }
 
     public AgentServer Server { get; }
+
+    /// <summary>What the agents changed, as the app's activity log shows it.</summary>
+    public AgentActivityLog Activity { get; }
 
     /// <summary>The token of the agent paired at the start (level Read unless asked otherwise).</summary>
     public string Token { get; }
@@ -43,8 +47,9 @@ public sealed class AgentServerFixture : IAsyncDisposable
         var store = new AgentStore(System.IO.Path.Combine(storeFolder, "agents.json"));
         var (_, token) = store.Pair("test agent", level);
         var repositories = new AgentRepositories(() => [RepositoryInfo.FromPath(repository.Path)]);
-        var server = await AgentServer.StartAsync(0, repository.Git, store, repositories);
-        return new AgentServerFixture(repository, storeFolder, store, server, token);
+        var activity = new AgentActivityLog();
+        var server = await AgentServer.StartAsync(0, repository.Git, store, repositories, activity);
+        return new AgentServerFixture(repository, storeFolder, store, server, token, activity);
     }
 
     public async Task<McpClient> ConnectAsync(string? token = null)

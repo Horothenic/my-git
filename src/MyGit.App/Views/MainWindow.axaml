@@ -41,6 +41,18 @@
               <TextBlock Text="{Binding Activity.CountText}" FontSize="{StaticResource FontSizeCaption}" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
+          <!-- What agents changed (while agents can connect); the number counts changes since the list was opened -->
+          <Button Classes="toolbar-icon" BorderThickness="0" Command="{Binding AgentActivity.ToggleListCommand, FallbackValue={x:Null}}"
+                  IsVisible="{Binding AgentActivity.IsShown, FallbackValue=False}"
+                  AutomationProperties.Name="Agent activity" ToolTip.Tip="What agents changed">
+            <Panel>
+              <mi:MaterialIcon Kind="RobotOutline" Width="18" Height="18" />
+              <Border Classes="badge" IsVisible="{Binding AgentActivity.HasUnseen, FallbackValue=False}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Margin="0,-6,-8,0">
+                <TextBlock Text="{Binding AgentActivity.UnseenCount, FallbackValue=''}" />
+              </Border>
+            </Panel>
+          </Button>
           <!-- This session's messages; the number counts unread warnings and errors -->
           <Button Classes="toolbar-icon" BorderThickness="0" Command="{Binding Notifications.ToggleHistoryCommand}"
                   AutomationProperties.Name="Notifications" ToolTip.Tip="Notifications">
@@ -813,6 +825,56 @@
                                            FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeSmall}" />
                     </StackPanel>
                     <TextBlock Grid.Column="2" Classes="caption" Text="{Binding TimeText}" VerticalAlignment="Top" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Border>
+
+    <!-- ===== The agent button's list: what agents changed since My Git started, each with Undo ===== -->
+    <Border x:Name="AgentActivityOverlay" Background="Transparent" IsVisible="False"
+            controls:PopupFade.IsOpen="{Binding AgentActivity.IsListOpen, FallbackValue=False}">
+      <Border Classes="palette" Width="440" MaxHeight="520" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,54,0">
+        <Border.Styles>
+          <Style Selector="TextBlock.undone">
+            <Setter Property="TextDecorations" Value="Strikethrough" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+          </Style>
+          <Style Selector="TextBlock.refused">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+          </Style>
+        </Border.Styles>
+        <DockPanel Margin="12">
+          <TextBlock DockPanel.Dock="Top" Text="Agent activity" FontWeight="SemiBold" Margin="0,0,0,8" />
+          <TextBlock DockPanel.Dock="Top" Classes="caption" TextWrapping="Wrap" Margin="0,4"
+                     Text="Nothing yet. What agents change here (staging, commits, branches, stashes) shows up here, with Undo."
+                     IsVisible="{Binding !AgentActivity.HasEntries, FallbackValue=True}" />
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding AgentActivity.Entries, FallbackValue={x:Null}}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AgentActivityRowViewModel">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" Margin="0,5">
+                    <Panel Grid.Column="0" VerticalAlignment="Top" Margin="0,1,0,0">
+                      <mi:MaterialIcon Classes="history-icon success" Kind="CheckCircleOutline" IsVisible="{Binding !IsRefused}" />
+                      <mi:MaterialIcon Classes="history-icon error" Kind="CloseCircleOutline" IsVisible="{Binding IsRefused}" />
+                    </Panel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" FontSize="{StaticResource FontSizeCaption}"
+                                 Classes.undone="{Binding WasUndone}" Classes.refused="{Binding IsRefused}" />
+                      <TextBlock Text="{Binding Error}" TextWrapping="Wrap" FontSize="{StaticResource FontSizeSmall}" Classes="refused"
+                                 IsVisible="{Binding IsRefused}" />
+                      <TextBlock Text="{Binding UndoProblem}" TextWrapping="Wrap" FontSize="{StaticResource FontSizeSmall}" Classes="refused"
+                                 IsVisible="{Binding HasUndoProblem}" />
+                      <TextBlock Classes="caption" Text="{Binding Byline}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <Panel Grid.Column="2" VerticalAlignment="Top">
+                      <Button Classes="small" Content="Undo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}"
+                              AutomationProperties.Name="{Binding Summary, StringFormat='Undo {0}'}" />
+                      <TextBlock Classes="caption" Text="Undone" IsVisible="{Binding WasUndone}" VerticalAlignment="Center" />
+                    </Panel>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

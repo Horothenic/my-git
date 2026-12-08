@@ -102,6 +102,15 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        // The agents' list: a click outside closes it.
+        AgentActivityOverlay.PointerPressed += (_, e) =>
+        {
+            if (e.Source == AgentActivityOverlay)
+            {
+                ViewModel?.AgentActivity?.CloseListCommand.Execute(null);
+            }
+        };
+
         // A green toast waits while the pointer is on it.
         ToastList.AddHandler(PointerMovedEvent, (_, e) =>
         {
@@ -167,6 +176,10 @@ public sealed partial class MainWindow : Window
         else if (viewModel.Notifications.IsHistoryOpen)
         {
             viewModel.Notifications.CloseHistoryCommand.Execute(null);
+        }
+        else if (viewModel.AgentActivity?.IsListOpen == true)
+        {
+            viewModel.AgentActivity.CloseListCommand.Execute(null);
         }
         else if (viewModel.Activity.IsListOpen)
         {
