@@ -1,0 +1,110 @@
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using MyGit.Agents.Tools;
+using MyGit.Core.Branches;
+using MyGit.Core.Changes;
+using MyGit.Core.Diffs;
+using MyGit.Core.Git;
+using MyGit.Core.History;
+using MyGit.Core.Operations;
+using MyGit.Core.Repositories;
+using MyGit.Core.Stacks;
+
+namespace MyGit.Agents;
+
+/// <summary>
+/// The MCP server agents connect to: http://127.0.0.1:{port}/mcp, only on this computer (other computers reach it
+/// through an SSH tunnel or <c>tailscale serve</c>). Every request needs "Authorization: Bearer {token}" from a paired
+/// agent; anything else gets 401 before MCP sees it. Idle, it's a socket waiting: no work, no timers.
+/// </summary>
+public sealed class AgentServer : IAsyncDisposable
+{
+    public const int DefaultPort = 47100;
+    public const string Route = "/mcp";
+
+    private readonly WebApplication _app;
+
+    private AgentServer(WebApplication app, int port)
+    {
+        _app = app;
+        Port = port;
+    }
+
+    /// <summary>The port it listens on (the one asked for, or the one picked when 0 was asked).</summary>
+    public int Port { get; private set; }
+
+    public string Address => $"http://127.0.0.1:{Port}{Route}";
+
+    /// <summary>A paired agent made a call (for the "connected" dot in Settings). Raised on a server thread.</summary>
+    public event Action<PairedAgent>? AgentSeen;
+
+    /// <param name="port">0 picks a free port (tests).</param>
+    public static async Task<AgentServer> StartAsync(
+        int port,
+        IGitRunner git,
+        AgentStore agents,
+        AgentRepositories repositories,
+        CancellationToken cancellationToken = default)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, port));
+
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSingleton(git);
+        builder.Services.AddSingleton(agents);
+        builder.Services.AddSingleton(repositories);
+        builder.Services.AddScoped<AgentCaller>();
+        builder.Services.AddSingleton(provider => new RepositoryService(git));
+        builder.Services.AddSingleton(provider => new ChangesService(git));
+        builder.Services.AddSingleton(provider => new DiffService(git));
+        builder.Services.AddSingleton(provider => new HistoryService(git));
+        builder.Services.AddSingleton(provider => new BranchService(git));
+        builder.Services.AddSingleton(provider => new StackService(git, new RebaseService(git)));
+
+        builder.Services
+            .AddMcpServer(options => options.ServerInfo = new() { Name = "My Git", Version = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(AgentServer).Assembly).GetName().Version?.ToString(3) ?? "0.0.0" })
+            .WithHttpTransport(options => options.Stateless = true)
+            .WithTools<ReadTools>();
+
+        var app = builder.Build();
+        var server = new AgentServer(app, port);
+
+        // The token check, before MCP: no token, or one that isn't paired (or was revoked), is refused.
+        app.Use(async (context, next) =>
+        {
+            var header = context.Request.Headers.Authorization.ToString();
+            var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : null;
+            if (agents.FindByToken(token) is not { } agent)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                await context.Response.WriteAsync("Pair this agent in My Git (Settings > Agents) and send its token as \"Authorization: Bearer <token>\".");
+                return;
+            }
+
+            context.Items[AgentCaller.ItemKey] = agent;
+            server.AgentSeen?.Invoke(agent);
+            await next(context);
+        });
+
+        app.MapMcp(Route);
+        await app.StartAsync(cancellationToken);
+
+        if (port == 0 && app.Urls.FirstOrDefault() is { } url)
+        {
+            server.Port = new Uri(url).Port;
+        }
+
+        return server;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+    }
+}

@@ -14,6 +14,9 @@
       <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
       <Setter Property="Margin" Value="0,14,0,6" />
     </Style>
+    <Style Selector="TextBlock.danger">
+      <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+    </Style>
     <Style Selector="Grid.settings > TextBlock">
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -72,6 +75,63 @@
         <TextBlock Classes="caption" Text="{Binding Account.Login, StringFormat='@{0}'}" VerticalAlignment="Center" IsVisible="{Binding Account.IsSignedIn}" />
         <Button Content="Sign out" Command="{Binding Account.SignOutCommand}" IsVisible="{Binding Account.IsSignedIn}" />
         <Button Content="Sign in" Command="{Binding Account.SignInCommand}" IsVisible="{Binding Account.IsSignedOut}" />
+      </StackPanel>
+    </Grid>
+
+    <TextBlock Classes="section" Text="AGENTS" />
+    <Grid Classes="settings" ColumnDefinitions="160,*" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto">
+      <TextBlock Grid.Row="0" Text="Agent access" />
+      <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="10">
+        <ToggleSwitch IsChecked="{Binding Agents.IsEnabled}" OnContent="" OffContent="" MinWidth="0" Padding="0"
+                      ToolTip.Tip="Lets paired agents (Claude Code, Cursor) use My Git while it's open" />
+        <TextBlock Classes="caption" Text="{Binding Agents.StatusText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320"
+                   Classes.danger="{Binding Agents.HasProblem}" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="2" Text="Address" />
+      <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+        <SelectableTextBlock Text="{Binding Agents.Address}" VerticalAlignment="Center"
+                             FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="{StaticResource FontSizeSmall}" />
+        <Button Command="{Binding Agents.CopyAddressCommand}" ToolTip.Tip="Copy the address" Padding="6,4">
+          <mi:MaterialIcon Kind="ContentCopy" Width="13" Height="13" />
+        </Button>
+      </StackPanel>
+
+      <TextBlock Grid.Row="4" Text="Paired agents" VerticalAlignment="Top" Margin="0,4,0,0" />
+      <StackPanel Grid.Row="4" Grid.Column="1" Spacing="6">
+        <TextBlock Classes="caption" Text="None yet. Pair one to give it a token." IsVisible="{Binding !Agents.HasAgents}" />
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" IsVisible="{Binding Agents.HasAgents}">
+          <ItemsControl ItemsSource="{Binding Agents.Agents}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:PairedAgentRowViewModel">
+                <DockPanel Margin="10,5">
+                  <Button DockPanel.Dock="Right" Command="{Binding RevokeCommand}" ToolTip.Tip="Revoke: its token stops working" Padding="6,4" Margin="8,0,0,0">
+                    <mi:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" />
+                  </Button>
+                  <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" Width="200" Margin="8,0,0,0" />
+                  <DockPanel VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding SeenText}">
+                    <Panel DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center">
+                      <Ellipse Width="7" Height="7" Fill="{DynamicResource SuccessBrush}" IsVisible="{Binding IsConnected}" />
+                      <Ellipse Width="7" Height="7" Fill="{DynamicResource TextMutedBrush}" IsVisible="{Binding !IsConnected}" />
+                    </Panel>
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Spacing="10">
+        <Button Command="{Binding Agents.PairCommand}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <mi:MaterialIcon Kind="Plus" Width="14" Height="14" />
+            <TextBlock Text="Pair an agent" />
+          </StackPanel>
+        </Button>
+        <TextBlock Classes="caption" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="250"
+                   Text="Only this computer can connect. Use an SSH tunnel or tailscale serve for others." />
       </StackPanel>
     </Grid>
 

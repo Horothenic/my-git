@@ -1,0 +1,86 @@
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MyGit.App.ViewModels"
+        xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        x:Class="MyGit.App.Views.PairAgentWindow"
+        x:DataType="vm:PairAgentViewModel"
+        Title="Pair an agent"
+        Width="520">
+
+  <card:CardView.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+      <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+    <Style Selector="SelectableTextBlock.code">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Menlo, monospace" />
+      <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="Border.code">
+      <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8,6" />
+    </Style>
+  </card:CardView.Styles>
+
+  <StackPanel Margin="22,20" Spacing="8">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <mi:MaterialIcon Kind="RobotOutline" Width="18" Height="18" />
+      <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" Text="Pair an agent" VerticalAlignment="Center" />
+    </StackPanel>
+
+    <!-- First: a name and what it can do -->
+    <StackPanel Spacing="8" IsVisible="{Binding IsAsking}">
+      <TextBlock Classes="caption" TextWrapping="Wrap"
+                 Text="The agent gets a token to connect with. It can use the repositories added to My Git, and only while My Git is open." />
+      <TextBlock Classes="label" Text="Name" />
+      <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="Claude Code on this PC" />
+      <TextBlock Classes="label" Text="Can" />
+      <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" HorizontalAlignment="Stretch" />
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <Button Content="Cancel" Command="{Binding DoneCommand}" />
+        <Button Classes="accent default" Content="Create token" Command="{Binding CreateCommand}" />
+      </StackPanel>
+    </StackPanel>
+
+    <!-- Then: the token, once, and config to paste -->
+    <StackPanel Spacing="8" IsVisible="{Binding IsCreated}">
+      <TextBlock Classes="caption" TextWrapping="Wrap"
+                 Text="Copy it now: My Git keeps only a fingerprint of it, so it can't show it again. Lost it? Revoke the agent and pair it again." />
+
+      <TextBlock Classes="label" Text="Token" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding CopyTokenCommand}" ToolTip.Tip="Copy the token">
+          <mi:MaterialIcon Kind="ContentCopy" Width="14" Height="14" />
+        </Button>
+        <Border Classes="code">
+          <SelectableTextBlock Classes="code" Text="{Binding Token}" />
+        </Border>
+      </DockPanel>
+
+      <TextBlock Classes="label" Text="Claude Code: run in a terminal" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CopyClaudeCodeCommand}" ToolTip.Tip="Copy the command">
+          <mi:MaterialIcon Kind="ContentCopy" Width="14" Height="14" />
+        </Button>
+        <Border Classes="code">
+          <SelectableTextBlock Classes="code" Text="{Binding ClaudeCodeCommand}" />
+        </Border>
+      </DockPanel>
+
+      <TextBlock Classes="label" Text="Cursor: add to ~/.cursor/mcp.json" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CopyCursorCommand}" ToolTip.Tip="Copy the config">
+          <mi:MaterialIcon Kind="ContentCopy" Width="14" Height="14" />
+        </Button>
+        <Border Classes="code">
+          <SelectableTextBlock Classes="code" Text="{Binding CursorConfig}" />
+        </Border>
+      </DockPanel>
+
+      <Button Classes="accent default" Content="Done" Command="{Binding DoneCommand}" HorizontalAlignment="Right" Margin="0,8,0,0" />
+    </StackPanel>
+  </StackPanel>
+</card:CardView>

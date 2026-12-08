@@ -1,0 +1,117 @@
+using System.Net.Sockets;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using MyGit.Agents;
+using MyGit.Core.Git;
+using MyGit.Core.Repositories;
+using MyGit.Core.Settings;
+
+namespace MyGit.App.Services;
+
+/// <summary>
+/// Runs the agent server while Settings > Agents is on (from startup, if it was on when My Git closed), and stops it
+/// when it's turned off or the app closes. Its properties change on the UI thread.
+/// </summary>
+public sealed partial class AgentHost : ObservableObject
+{
+    private readonly IGitRunner _git;
+    private readonly AppSettingsStore _settings;
+    private readonly RepositoryStore _repositories;
+    private AgentServer? _server;
+
+    public AgentHost(IGitRunner git, AppSettingsStore settings, RepositoryStore repositories, AgentStore agents)
+    {
+        _git = git;
+        _settings = settings;
+        _repositories = repositories;
+        Agents = agents;
+    }
+
+    public AgentStore Agents { get; }
+
+    [ObservableProperty]
+    public partial bool IsRunning { get; private set; }
+
+    /// <summary>Why it isn't running though it's on (e.g. the port is taken), or null.</summary>
+    [ObservableProperty]
+    public partial string? Problem { get; private set; }
+
+    public int Port => _settings.Settings.AgentsPort;
+
+    public string Address => $"http://127.0.0.1:{Port}{AgentServer.Route}";
+
+    /// <summary>When each agent (by id) last made a call, since My Git started.</summary>
+    public Dictionary<string, DateTimeOffset> LastSeen { get; } = [];
+
+    /// <summary>An agent made a call (on the UI thread).</summary>
+    public event Action<PairedAgent>? AgentSeen;
+
+    /// <summary>At startup: starts it if it was left on.</summary>
+    public Task StartIfEnabledAsync() => _settings.Settings.AgentsEnabled ? StartAsync() : Task.CompletedTask;
+
+    public async Task SetEnabledAsync(bool enabled)
+    {
+        _settings.Settings.AgentsEnabled = enabled;
+        _settings.Save();
+        if (enabled)
+        {
+            await StartAsync();
+        }
+        else
+        {
+            await StopAsync();
+        }
+    }
+
+    public async Task StopAsync()
+    {
+        if (_server is { } server)
+        {
+            _server = null;
+            await server.DisposeAsync();
+        }
+
+        IsRunning = false;
+        Problem = null;
+    }
+
+    /// <summary>My Git is closing: stops the server without waiting on the UI thread (which is blocked here).</summary>
+    public void StopForExit()
+    {
+        if (_server is { } server)
+        {
+            _server = null;
+            Task.Run(async () => await server.DisposeAsync()).Wait(TimeSpan.FromSeconds(2));
+        }
+    }
+
+    private async Task StartAsync()
+    {
+        if (_server is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            // The repository list lives on the UI thread; a tool call asks it for a copy.
+            var repositories = new AgentRepositories(() => Dispatcher.UIThread.CheckAccess()
+                ? [.. _repositories.Repositories]
+                : Dispatcher.UIThread.Invoke(() => (IReadOnlyList<RepositoryInfo>)[.. _repositories.Repositories]));
+            _server = await AgentServer.StartAsync(Port, _git, Agents, repositories);
+            _server.AgentSeen += agent => Dispatcher.UIThread.Post(() =>
+            {
+                LastSeen[agent.Id] = DateTimeOffset.Now;
+                AgentSeen?.Invoke(agent);
+            });
+            IsRunning = true;
+            Problem = null;
+        }
+        catch (Exception exception) when (exception is IOException or SocketException || exception.InnerException is SocketException)
+        {
+            _server = null;
+            IsRunning = false;
+            Problem = $"Port {Port} is in use by another program, so agents can't connect.";
+        }
+    }
+}

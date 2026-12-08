@@ -14,7 +14,7 @@ public sealed record SettingOption(string? Id, string Name)
 }
 
 /// <summary>
-/// The Settings window: appearance, tools, defaults and the GitHub account. Every change is saved right away.
+/// The Settings window: appearance, tools, defaults, the GitHub account and agents. Every change is saved right away.
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
 {
@@ -25,13 +25,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly bool _loading;
 
     /// <param name="setFlat">Shows the Changes tab's files as a flat list (true) or folder tree.</param>
-    public SettingsViewModel(AppSettingsStore settings, ThemeService theme, AccountViewModel account, IFolderPicker folderPicker, Action<bool> setFlat)
+    public SettingsViewModel(AppSettingsStore settings, ThemeService theme, AccountViewModel account, AgentsViewModel agents, IFolderPicker folderPicker, Action<bool> setFlat)
     {
         _settings = settings;
         _theme = theme;
         _folderPicker = folderPicker;
         _setFlat = setFlat;
         Account = account;
+        Agents = agents;
 
         Editors.Add(new SettingOption(null, Automatic(ToolLocator.Editors, "no code editor found")));
         foreach (var editor in ToolLocator.Editors)
@@ -65,6 +66,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public event Action? Finished;
 
     public AccountViewModel Account { get; }
+
+    public AgentsViewModel Agents { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLight))]

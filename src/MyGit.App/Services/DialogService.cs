@@ -34,11 +34,15 @@ public sealed class DialogService : IDialogService
     public async Task ShowSettingsAsync()
     {
         var window = new SettingsWindow();
-        window.DataContext = _createSettings(new FolderPicker(_owner));
+        var viewModel = _createSettings(new FolderPicker(_owner));
+        window.DataContext = viewModel;
         await _host.ShowAsync(window);
+        viewModel.Agents.Detach();
     }
 
     public Task ShowShortcutsAsync() => _host.ShowAsync(new ShortcutsWindow());
+
+    public Task ShowPairAgentAsync(PairAgentViewModel viewModel) => _host.ShowAsync(new PairAgentWindow { DataContext = viewModel });
 
     public Task<bool> ShowSignInAsync() => ShowSignInOnTopAsync();
 
