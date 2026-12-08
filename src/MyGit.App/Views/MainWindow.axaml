@@ -479,21 +479,22 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
 
-              <TextBlock Classes="caption" Text="{Binding Branches.RemoteHint}" Margin="8,10,0,2" TextWrapping="Wrap" IsVisible="{Binding Branches.HasRemoteHint}" />
-              <TextBlock Classes="caption" Text="{Binding Branches.RemoteCaption}" Margin="6,12,0,4" TextWrapping="Wrap" IsVisible="{Binding Branches.IsSearching}" />
+              <TextBlock Classes="caption" Text="{Binding Branches.RemoteCaption}" Margin="6,12,0,4" TextWrapping="Wrap" IsVisible="{Binding Branches.HasRemoteCaption}" />
               <ItemsControl x:Name="RemoteBranchRows" ItemsSource="{Binding Branches.Remote}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:RemoteBranchItemViewModel">
                     <Button Classes="list-row picker-row" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
-                      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                         <mi:MaterialIcon Grid.Column="0" Kind="CloudOutline" Width="18" Height="18" VerticalAlignment="Top" Margin="0,3,0,0"
                                          Foreground="{DynamicResource TextSecondaryBrush}" />
                         <TextBlock Grid.Column="1" Classes="branch-name" Text="{Binding Name}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding When}" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding HasWhen}" />
                       </Grid>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Classes="caption" Text="{Binding Branches.RemoteHint}" Margin="8,10,0,2" TextWrapping="Wrap" IsVisible="{Binding Branches.HasRemoteHint}" />
             </StackPanel>
           </ScrollViewer>
         </DockPanel>

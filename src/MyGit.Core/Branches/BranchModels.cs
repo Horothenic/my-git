@@ -23,9 +23,27 @@ public sealed record LocalBranch(string Name, string? Upstream, int Ahead, int B
 /// <summary>A branch on a remote that has no local branch tracking it yet.</summary>
 /// <param name="Name">e.g. "origin/fix-login".</param>
 /// <param name="LocalName">The local name it would get, e.g. "fix-login".</param>
-public sealed record RemoteBranch(string Name, string Remote, string LocalName);
+public sealed record RemoteBranch(string Name, string Remote, string LocalName)
+{
+    /// <summary>Who made its last commit (the email, lowercase), e.g. "ivan@example.com".</summary>
+    public string AuthorEmail { get; init; } = string.Empty;
 
-public sealed record BranchList(IReadOnlyList<LocalBranch> Local, IReadOnlyList<RemoteBranch> Remote);
+    /// <summary>When its last commit was made.</summary>
+    public DateTimeOffset? CommittedAt { get; init; }
+
+    /// <summary>How long ago that was, e.g. "3 days ago".</summary>
+    public string LastCommitWhen { get; init; } = string.Empty;
+}
+
+/// <param name="Remote">The remote branches nobody tracks here, by name.</param>
+public sealed record BranchList(IReadOnlyList<LocalBranch> Local, IReadOnlyList<RemoteBranch> Remote)
+{
+    /// <summary>
+    /// Of <see cref="Remote"/>, the ones whose last commit is yours (your git user.email), newest first: your branches on
+    /// GitHub that aren't on this computer.
+    /// </summary>
+    public IReadOnlyList<RemoteBranch> Yours { get; init; } = [];
+}
 
 public enum SwitchOutcome
 {
