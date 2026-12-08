@@ -12,15 +12,15 @@ namespace MyGit.Agents.Tools;
 
 /// <summary>
 /// Tools that change this computer's repositories (agents with "Read and local changes" or more). Nothing here loses
-/// work or leaves the computer: discarding, pushing and GitHub come later, behind a confirmation in the app. Each
+/// work or leaves the computer (discard keeps a backup); GitHub is in OutwardTools. Each
 /// change goes in the activity log with a way to undo it.
 /// </summary>
 [McpServerToolType]
 public sealed class WriteTools(
     AgentCaller caller,
+    AgentChanges agentChanges,
     IGitRunner git,
     AgentRepositories repositories,
-    AgentActivityLog activity,
     RepositoryService repositoryService,
     ChangesService changes,
     CommitService commits,
@@ -197,21 +197,43 @@ public sealed class WriteTools(
             }
 
             var stash = (await stashes.ListAsync(info.Path, cancellationToken))[0];
-            return ($"Stashed the changes{(string.IsNullOrWhiteSpace(message) ? string.Empty : $" as “{message.Trim()}”")}", async token =>
-            {
-                // The same stash, wherever it is in the list now.
-                if ((await stashes.ListAsync(info.Path, token)).FirstOrDefault(entry => entry.Sha == stash.Sha) is not { } now)
-                {
-                    return "That stash isn't there anymore.";
-                }
+            return ($"Stashed the changes{(string.IsNullOrWhiteSpace(message) ? string.Empty : $" as “{message.Trim()}”")}",
+                token => BringBackAsync(info.Path, stash.Sha, token));
+        });
 
-                return await stashes.ApplyAsync(info.Path, now, remove: true, token) switch
-                {
-                    StashApplyOutcome.Done => null,
-                    StashApplyOutcome.Conflict => "It clashed with the files as they are now; the stash was kept.",
-                    _ => "Files as they are now would be overwritten; the stash was kept.",
-                };
-            });
+    [McpServerTool(Name = "discard", Destructive = true)]
+    [Description("Throws away uncommitted changes to files (staged and unstaged; new files are removed), like Discard in My Git. Pass paths from get_status, or all=true. A backup goes in the stash list, so the user can undo it from My Git's agent list." + NeedsLocal)]
+    public Task<string> Discard(
+        [Description("A name from list_repositories.")] string repository,
+        [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
+        [Description("true: discard every change instead of paths.")] bool all = false,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "discard", async info =>
+        {
+            var status = await changes.GetStatusAsync(info.Path, cancellationToken);
+            var changed = status.Staged.Concat(status.Unstaged).Select(change => change.Path).ToHashSet(StringComparer.Ordinal);
+            IReadOnlyCollection<string> chosen;
+            if (all)
+            {
+                chosen = changed.Count > 0 ? changed : throw new AgentToolException("There are no changes to discard.");
+            }
+            else if (paths is null || paths.Length == 0)
+            {
+                throw new AgentToolException("Pass the files' paths (from get_status), or all=true.");
+            }
+            else if (paths.Where(file => !changed.Contains(file)).ToList() is { Count: > 0 } missing)
+            {
+                throw new AgentToolException($"{string.Join(", ", missing)} {(missing.Count == 1 ? "has" : "have")} no changes. get_status lists the files that do.");
+            }
+            else
+            {
+                chosen = paths.Distinct(StringComparer.Ordinal).ToList();
+            }
+
+            // The backup is the discard: stashing the files takes their changes out of the working tree.
+            await stashes.PushAsync(info.Path, $"My Git: backup of what {caller.Agent.Name} discarded", all ? null : chosen, cancellationToken);
+            var backup = (await stashes.ListAsync(info.Path, cancellationToken))[0];
+            return ($"Discarded {Files(chosen)} (backup in the stash list)", token => BringBackAsync(info.Path, backup.Sha, token));
         });
 
     [McpServerTool(Name = "pop_stash", Destructive = false)]
@@ -250,27 +272,16 @@ public sealed class WriteTools(
         return [.. all.Select((stash, index) => new StashResult(index, stash.Message, stash.Branch, stash.CreatedAt))];
     }
 
-    // The level check, the log entry (done or refused) and git's errors, for every change.
-    private async Task<string> Change(
+    // The level check, the log entry and git's errors (see AgentChanges), at "Read and local changes".
+    private Task<string> Change(
         string repository,
         string tool,
-        Func<RepositoryInfo, Task<(string Summary, Func<CancellationToken, Task<string?>>? Undo)>> run)
-    {
-        var agent = caller.Agent;
-        var info = repositories.Find(repository);
-        try
+        Func<RepositoryInfo, Task<(string Summary, Func<CancellationToken, Task<string?>>? Undo)>> run) =>
+        agentChanges.RunAsync(repository, tool, AgentLevel.Local, async info =>
         {
-            caller.Require(AgentLevel.Local);
             var (summary, undo) = await run(info);
-            activity.Add(agent, info.Name, tool, summary, undo: undo);
-            return summary + ".";
-        }
-        catch (Exception exception) when (exception is AgentToolException or GitCommandException)
-        {
-            activity.Add(agent, info.Name, tool, $"Tried {tool.Replace('_', ' ')}", exception.Message);
-            throw exception as AgentToolException ?? new AgentToolException(exception.Message);
-        }
-    }
+            return new ChangeDone(summary, undo);
+        });
 
     // The paths to stage or unstage: the ones asked for (each must have changes on that side), or all of them.
     private async Task<IReadOnlyCollection<string>> ChooseAsync(string path, string[]? paths, bool all, bool staged, CancellationToken cancellationToken)
@@ -298,6 +309,22 @@ public sealed class WriteTools(
         }
 
         return paths.Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    // Undo for stash and discard: pops that stash, wherever it is in the list now.
+    private async Task<string?> BringBackAsync(string path, string sha, CancellationToken cancellationToken)
+    {
+        if ((await stashes.ListAsync(path, cancellationToken)).FirstOrDefault(entry => entry.Sha == sha) is not { } now)
+        {
+            return "That stash isn't there anymore.";
+        }
+
+        return await stashes.ApplyAsync(path, now, remove: true, cancellationToken) switch
+        {
+            StashApplyOutcome.Done => null,
+            StashApplyOutcome.Conflict => "It clashed with the files as they are now; the stash was kept.",
+            _ => "Files as they are now would be overwritten; the stash was kept.",
+        };
     }
 
     private async Task<bool> IsHeadPushedAsync(string path, CancellationToken cancellationToken) =>

@@ -265,6 +265,33 @@ public sealed class PullRequestService
     public Task UpdateBaseAsync(GitHubRepositoryId repository, int number, string @base) =>
         Client().PullRequest.Update(repository.Owner, repository.Name, number, new PullRequestUpdate { Base = @base });
 
+    /// <summary>
+    /// Merges the pull request ("merge", "squash" or "rebase"). Throws <see cref="PullRequestException"/> with GitHub's
+    /// reason when it can't be merged (conflicts, required checks or reviews).
+    /// </summary>
+    public async Task MergeAsync(GitHubRepositoryId repository, int number, string method)
+    {
+        var mergeMethod = method switch
+        {
+            "squash" => PullRequestMergeMethod.Squash,
+            "rebase" => PullRequestMergeMethod.Rebase,
+            _ => PullRequestMergeMethod.Merge,
+        };
+
+        try
+        {
+            var result = await Client().PullRequest.Merge(repository.Owner, repository.Name, number, new MergePullRequest { MergeMethod = mergeMethod });
+            if (!result.Merged)
+            {
+                throw new PullRequestException(result.Message);
+            }
+        }
+        catch (ApiException exception) when (exception is not AuthorizationException)
+        {
+            throw new PullRequestException(exception.ApiError?.Message ?? exception.Message);
+        }
+    }
+
     public Task UpdateBodyAsync(GitHubRepositoryId repository, int number, string body) =>
         Client().PullRequest.Update(repository.Owner, repository.Name, number, new PullRequestUpdate { Body = body });
 

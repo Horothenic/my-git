@@ -196,9 +196,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>The agent button by the bell and its list of what agents changed (set at startup).</summary>
     public AgentActivityViewModel? AgentActivity { get; private set; }
 
+    /// <summary>The cards that ask before an agent's critical change on GitHub.</summary>
+    public AgentApprovalsViewModel AgentApprovals { get; } = new();
+
     public void UseAgents(Services.AgentHost host)
     {
         AgentActivity = new AgentActivityViewModel(host, Notifications, RefreshAsync);
+        host.Approver = AgentApprovals;
         OnPropertyChanged(nameof(AgentActivity));
     }
 

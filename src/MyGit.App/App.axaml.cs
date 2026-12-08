@@ -136,7 +136,9 @@ public sealed class App : Application
             viewModel.UseShell(shell);
             viewModel.CopyText = shell.CopyTextAsync;
             viewModel.UseUpdates(new UpdatesViewModel(accounts));
+            agentHost.GitHub = new AgentGitHub(new MyGit.GitHub.PullRequests.PullRequestService(accounts), repositoryService);
             viewModel.UseAgents(agentHost);
+            viewModel.AgentApprovals.CardShown += () => WindowAttention.Request(window);
             viewModel.Operation.AutoStashByDefault = () => settingsStore.Settings.AutoStashByDefault;
 
             if (OperatingSystem.IsMacOS())

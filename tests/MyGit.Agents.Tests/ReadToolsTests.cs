@@ -15,16 +15,22 @@ public sealed class ReadToolsTests
 
         var tools = (await client.ListToolsAsync()).ToDictionary(tool => tool.Name);
 
-        string[] reading = ["get_commit", "get_diff", "get_log", "get_status", "list_branches", "list_repositories", "list_stacks", "list_stashes"];
-        string[] changing = ["commit", "create_branch", "pop_stash", "stage", "stash", "switch_branch", "unstage"];
-        Assert.Equal(reading.Concat(changing).Order(StringComparer.Ordinal), tools.Keys.Order(StringComparer.Ordinal));
+        string[] reading = ["get_commit", "get_diff", "get_log", "get_status", "list_branches", "list_pull_requests", "list_repositories", "list_stacks", "list_stashes"];
+        string[] local = ["commit", "create_branch", "fetch", "pop_stash", "pull", "stage", "stash", "switch_branch", "unstage"];
+        string[] outward = ["create_pull_request", "push", "push_stack"];
+        string[] destructive = ["delete_github_branch", "discard", "merge_pull_request", "merge_stack"];
+        Assert.Equal(reading.Concat(local).Concat(outward).Concat(destructive).Order(StringComparer.Ordinal), tools.Keys.Order(StringComparer.Ordinal));
         Assert.All(reading, name => Assert.True(tools[name].ProtocolTool.Annotations?.ReadOnlyHint, $"{name} isn't marked read-only"));
-        Assert.All(changing, name =>
+        Assert.All(local.Concat(outward), name =>
         {
             Assert.False(tools[name].ProtocolTool.Annotations?.ReadOnlyHint ?? false, $"{name} is marked read-only");
             Assert.False(tools[name].ProtocolTool.Annotations?.DestructiveHint ?? true, $"{name} isn't marked non-destructive");
-            Assert.Contains("Read and local changes", tools[name].Description);
         });
+        Assert.All(destructive, name => Assert.True(tools[name].ProtocolTool.Annotations?.DestructiveHint, $"{name} isn't marked destructive"));
+        Assert.All(local.Append("discard"), name => Assert.Contains("Read and local changes", tools[name].Description));
+        Assert.All(outward.Concat(destructive).Where(name => name != "discard"), name => Assert.Contains("\"Everything\"", tools[name].Description));
+        // The critical ones say they ask first.
+        Assert.All(["push_stack", "merge_pull_request", "merge_stack", "delete_github_branch"], name => Assert.Contains("asked in My Git", tools[name].Description));
         Assert.All(tools.Values, tool => Assert.False(string.IsNullOrWhiteSpace(tool.Description), $"{tool.Name} has no description"));
     }
 
