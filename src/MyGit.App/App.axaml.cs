@@ -52,6 +52,7 @@ public sealed class App : Application
             var diffService = new DiffService(git);
             var hiddenFiles = new HiddenFilesStore(HiddenFilesStore.DefaultFilePath);
             var historyService = new HistoryService(git);
+            var agentHost = new AgentHost(git, settingsStore, repositoryStore, new MyGit.Agents.AgentStore(MyGit.Agents.AgentStore.DefaultFilePath));
 
             var themeService = new ThemeService(settingsStore);
             themeService.ApplySaved();
@@ -63,13 +64,16 @@ public sealed class App : Application
 
             // Settings needs parts of the main view model, which needs the dialogs: filled in right below.
             MainWindowViewModel? main = null;
+            IDialogService? dialogsForSettings = null;
             var dialogs = new DialogService(
                 window,
                 createSignIn: () => new SignInViewModel(deviceFlow, accounts, shell),
                 createClone: folderPicker => new CloneViewModel(
                     cloneService, gitHubRepositories, accounts, repositoryStore, repositoryService, settingsStore, folderPicker),
                 createSettings: folderPicker => new SettingsViewModel(
-                    settingsStore, themeService, main!.Account, folderPicker, flat => main!.Changes.SetFlat(flat)));
+                    settingsStore, themeService, main!.Account, new AgentsViewModel(agentHost, dialogsForSettings!, shell), folderPicker,
+                    flat => main!.Changes.SetFlat(flat)));
+            dialogsForSettings = dialogs;
 
             var viewModel = new MainWindowViewModel(
                 repositoryStore,
@@ -144,6 +148,10 @@ public sealed class App : Application
 
             _ = viewModel.InitializeAsync();
             viewModel.Updates?.Start();
+
+            // Agents: the server runs while Settings > Agents is on, and stops when My Git closes.
+            _ = agentHost.StartIfEnabledAsync();
+            desktop.ShutdownRequested += (_, _) => agentHost.StopForExit();
         }
 
         base.OnFrameworkInitializationCompleted();

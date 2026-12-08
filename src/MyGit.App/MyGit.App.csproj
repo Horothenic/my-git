@@ -27,6 +27,7 @@
     <Content Include="Assets\my-git-outline-*.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\MyGit.Agents\MyGit.Agents.csproj" />
     <ProjectReference Include="..\MyGit.Core\MyGit.Core.csproj" />
     <ProjectReference Include="..\MyGit.GitHub\MyGit.GitHub.csproj" />
   </ItemGroup>

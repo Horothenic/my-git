@@ -48,6 +48,12 @@ public sealed class AppSettings
     /// <summary>Where the splitters were dragged, by name (e.g. "History.Branches": the branch column's width).</summary>
     public Dictionary<string, double> SplitterSizes { get; set; } = [];
 
+    /// <summary>Agents (Claude Code, Cursor) can connect to My Git while it's open: Settings > Agents. Off until turned on.</summary>
+    public bool AgentsEnabled { get; set; }
+
+    /// <summary>The port agents connect to on this computer (http://127.0.0.1:port/mcp).</summary>
+    public int AgentsPort { get; set; } = 47100;
+
     /// <summary>Whether "Assign to me" starts ticked when creating a pull request (the last choice).</summary>
     public bool AssignPullRequestsToMe { get; set; } = true;
 

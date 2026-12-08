@@ -41,6 +41,9 @@ public interface IDialogService
     /// <summary>Shows the list of keyboard shortcuts.</summary>
     Task ShowShortcutsAsync();
 
+    /// <summary>Settings > Agents > Pair an agent: a name and level, then the new token and config to paste.</summary>
+    Task ShowPairAgentAsync(ViewModels.PairAgentViewModel viewModel);
+
     /// <summary>Asks how far to reset (soft / mixed / hard). Returns null when cancelled.</summary>
     Task<MyGit.Core.History.ResetMode?> AskResetAsync(string branch, string shortSha, int commitsUndone);
 }
