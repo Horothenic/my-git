@@ -85,7 +85,8 @@ public sealed class AgentServer : IAsyncDisposable
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<ReadTools>()
             .WithTools<WriteTools>()
-            .WithTools<OutwardTools>();
+            .WithTools<OutwardTools>()
+            .WithTools<StackTools>();
 
         var app = builder.Build();
         var server = new AgentServer(app, port);

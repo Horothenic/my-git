@@ -17,6 +17,9 @@ public enum ApprovalKind
 
     /// <summary>Deletes a branch on GitHub.</summary>
     DeleteOnGitHub,
+
+    /// <summary>After a merge: deletes the merged branches here and on GitHub, and rewrites and pushes the rest.</summary>
+    SyncStack,
 }
 
 /// <summary>

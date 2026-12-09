@@ -172,6 +172,36 @@ public sealed class StackServiceTests
     }
 
     [Fact]
+    public async Task AddExisting_PutsABranchOnTheTop_AndARestackMovesItThere()
+    {
+        using var repository = await ThreeBranchStackAsync();
+        // "extra" started from main, not from save.
+        await repository.RunAsync("switch", "-q", "-c", "extra", "main");
+        await repository.CommitFileAsync("extra.txt", "extra\n", "extra work");
+
+        await Stacks.AddExistingAsync(repository.Path, "extra", "save", "main");
+
+        var stack = Assert.Single(await Stacks.GetStacksAsync(repository.Path));
+        Assert.Equal(["model", "ui", "save", "extra"], stack.Branches.Select(branch => branch.Name));
+        Assert.True(stack.Branches[^1].NeedsRestack);
+
+        Assert.Equal(RebaseOutcome.Done, await Stacks.RestackAsync(repository.Path, stack, "extra", autoStash: false));
+        Assert.Equal(["extra work", "save work", "ui work", "model work", "base"], await LogAsync(repository, "extra"));
+    }
+
+    [Fact]
+    public async Task AddExisting_RefusesTheMiddleOfAStack_ABranchAlreadyStacked_AndTheTrunk()
+    {
+        using var repository = await ThreeBranchStackAsync();
+        await repository.RunAsync("branch", "extra", "main");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Stacks.AddExistingAsync(repository.Path, "extra", "ui", "main"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Stacks.AddExistingAsync(repository.Path, "ui", "save", "main"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Stacks.AddExistingAsync(repository.Path, "main", "save", "main"));
+        Assert.Equal(["model", "ui", "save"], Assert.Single(await Stacks.GetStacksAsync(repository.Path)).Branches.Select(branch => branch.Name));
+    }
+
+    [Fact]
     public async Task Remove_TakesABranchOut_AndTheOneAboveMovesDown()
     {
         using var repository = await ThreeBranchStackAsync();
