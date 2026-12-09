@@ -450,6 +450,9 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         _watcher = null;
 
         RepositoryPath = repositoryPath;
+        _moves.Clear(); // the last repository's moves don't apply to this one's files
+        _discarding.Clear();
+        _discardingAll = false;
         IsShowingHidden = false;
         IsAmend = false;
         LastCommit = null;
@@ -499,6 +502,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             do
             {
                 _refreshPending = false;
+                var finished = _lastFinished; // git commands done before this read: it includes them
                 _status = await _changes.GetStatusAsync(repository, Diff.StagedAgainst);
                 _sideConflicts = ConflictsPath is { } side && Directory.Exists(side)
                     ? (await _changes.GetStatusAsync(side)).Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList()
@@ -509,6 +513,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
                     return; // the user switched repositories meanwhile
                 }
 
+                SettleUpTo(finished);
                 UpdateTrees();
                 DiscardAllCommand.NotifyCanExecuteChanged();
                 await RefreshDiffAsync();
@@ -541,7 +546,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     {
         var files = FilesOf(selection).Select(file => file.Path).ToList();
         var paths = PathsOf(selection);
-        RunInBackground(Describe("Staging", files), _staging, files, "Couldn't stage", repository => _changes.StageAsync(repository, paths));
+        RunInBackground(Describe("Staging", files), toStaged: true, files, "Couldn't stage", repository => _changes.StageAsync(repository, paths));
         return Task.CompletedTask;
     }
 
@@ -551,7 +556,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         var files = FilesOf(selection).Select(file => file.Path).ToList();
         var paths = PathsOf(selection);
         var stagedAgainst = Diff.StagedAgainst;
-        RunInBackground(Describe("Unstaging", files), _unstaging, files, "Couldn't unstage", repository => _changes.UnstageAsync(repository, paths, stagedAgainst));
+        RunInBackground(Describe("Unstaging", files), toStaged: false, files, "Couldn't unstage", repository => _changes.UnstageAsync(repository, paths, stagedAgainst));
         return Task.CompletedTask;
     }
 
@@ -559,21 +564,49 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     // One git command at a time: quick Enters in a row mustn't trip over git's index lock.
     private readonly SemaphoreSlim _gitQueue = new(1, 1);
-    private readonly HashSet<string> _staging = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _unstaging = new(StringComparer.Ordinal);
+
+    // Files shown in their new list (Staged, or back in Unstaged) before git's status says so. The newest move of a
+    // file wins: an older one finishing doesn't put it back.
+    private readonly Dictionary<string, (bool ToStaged, int Move)> _moves = new(StringComparer.Ordinal);
+    private int _lastMove;
+
+    // Moves (and discards) whose git command finished, each waiting for a status read that started after it. Until
+    // then they still show as moved: a read already under way (the watcher starts one as soon as git touches the
+    // index) has the old state, and would flash the files back for a moment.
+    private readonly List<(int Ticket, Action Settle)> _settling = [];
+    private int _lastFinished;
+
+    private void Settle(Action settle) => _settling.Add((++_lastFinished, settle));
+
+    // Called with the git status about to be shown: drops the moves that status already includes.
+    private void SettleUpTo(int finished)
+    {
+        foreach (var item in _settling.Where(item => item.Ticket <= finished).ToList())
+        {
+            item.Settle();
+            _settling.Remove(item);
+        }
+    }
+
+    private bool IsMoving(string path, bool toStaged) => _moves.TryGetValue(path, out var move) && move.ToStaged == toStaged;
 
     private static string Describe(string verb, IReadOnlyList<string> files) =>
         files.Count == 1 ? $"{verb} {Path.GetFileName(files[0])}" : $"{verb} {files.Count} files";
 
     // Marks the files as moved (the lists show them in their new place), runs git in the queue, then refreshes.
-    private void RunInBackground(string description, HashSet<string> pending, IReadOnlyList<string> files, string failure, Func<string, Task> work)
+    private void RunInBackground(string description, bool toStaged, IReadOnlyList<string> files, string failure, Func<string, Task> work)
     {
         if (RepositoryPath is not { } repository || files.Count == 0)
         {
             return;
         }
 
-        pending.UnionWith(files);
+        var move = ++_lastMove;
+        foreach (var file in files)
+        {
+            _moves[file] = (toStaged, move);
+        }
+
         UpdateTrees();
         _ = RunAsync();
 
@@ -591,7 +624,13 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             }
             finally
             {
-                pending.ExceptWith(files);
+                Settle(() =>
+                {
+                    foreach (var file in files.Where(file => _moves.TryGetValue(file, out var now) && now.Move == move))
+                    {
+                        _moves.Remove(file);
+                    }
+                });
                 _gitQueue.Release();
                 BackgroundWork?.Invoke(description, true);
             }
@@ -665,8 +704,11 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             }
             finally
             {
-                _discarding.ExceptWith(list);
-                _discardingAll &= !all;
+                Settle(() =>
+                {
+                    _discarding.ExceptWith(list);
+                    _discardingAll &= !all;
+                });
                 _gitQueue.Release();
                 BackgroundWork?.Invoke(description, true);
             }
@@ -1131,13 +1173,13 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         // Files being discarded in the background are already gone, and ones being staged or unstaged already moved.
         var unstagedNow = (_discardingAll ? [] : _status.Unstaged.Where(change => !_discarding.Contains(change.Path))).ToList();
         var stagedNow = _discardingAll ? [] : _status.Staged;
-        var toStaged = unstagedNow.Where(change => _staging.Contains(change.Path))
+        var toStaged = unstagedNow.Where(change => IsMoving(change.Path, toStaged: true))
             .Select(change => change.Kind == ChangeKind.Untracked ? change with { Kind = ChangeKind.Added } : change);
-        var toUnstaged = stagedNow.Where(change => _unstaging.Contains(change.Path))
+        var toUnstaged = stagedNow.Where(change => IsMoving(change.Path, toStaged: false))
             .Select(change => change.Kind == ChangeKind.Added ? change with { Kind = ChangeKind.Untracked } : change);
-        var stagedView = stagedNow.Where(change => !_unstaging.Contains(change.Path)).Concat(toStaged)
+        var stagedView = stagedNow.Where(change => !IsMoving(change.Path, toStaged: false)).Concat(toStaged)
             .DistinctBy(change => change.Path).OrderBy(change => change.Path, StringComparer.Ordinal).ToList();
-        var others = unstagedNow.Where(change => !_staging.Contains(change.Path)).Concat(toUnstaged)
+        var others = unstagedNow.Where(change => !IsMoving(change.Path, toStaged: true)).Concat(toUnstaged)
             .DistinctBy(change => change.Path).OrderBy(change => change.Path, StringComparer.Ordinal)
             .Where(change => change.Kind != ChangeKind.Conflicted).ToList();
         UpdateConflicts(conflicts);
