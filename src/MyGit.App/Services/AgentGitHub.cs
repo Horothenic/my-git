@@ -9,7 +9,7 @@ namespace MyGit.App.Services;
 /// GitHub for agents, through the account signed in to My Git: the repository is the one its origin points at.
 /// GitHub's refusals come back as messages the agent can act on.
 /// </summary>
-public sealed class AgentGitHub(PullRequestService pullRequests, RepositoryService repositories) : IAgentGitHub
+public sealed class AgentGitHub(PullRequestService pullRequests, GitHubStackService stacks, RepositoryService repositories) : IAgentGitHub
 {
     public Task<IReadOnlyList<AgentPullRequest>> ListPullRequestsAsync(string repositoryPath, CancellationToken cancellationToken) =>
         CallAsync(repositoryPath, async repository =>
@@ -31,6 +31,38 @@ public sealed class AgentGitHub(PullRequestService pullRequests, RepositoryServi
         {
             await pullRequests.MergeAsync(repository, number, method);
             return true;
+        }, cancellationToken);
+
+    public Task<string> GetBodyAsync(string repositoryPath, int number, CancellationToken cancellationToken) =>
+        CallAsync(repositoryPath, async repository => await pullRequests.GetBodyAsync(repository, number) ?? string.Empty, cancellationToken);
+
+    public Task SetBodyAsync(string repositoryPath, int number, string body, CancellationToken cancellationToken) =>
+        CallAsync(repositoryPath, async repository =>
+        {
+            await pullRequests.UpdateBodyAsync(repository, number, body);
+            return true;
+        }, cancellationToken);
+
+    // As the Stacks tab's Create PRs does: continue the stack GitHub already has for the bottom ones, or make one.
+    public Task<string?> LinkStackAsync(string repositoryPath, IReadOnlyList<int> bottomFirst, CancellationToken cancellationToken) =>
+        CallAsync(repositoryPath, async repository =>
+        {
+            GitHubStack? existing = null;
+            foreach (var number in bottomFirst)
+            {
+                if ((existing = await stacks.FindAsync(repository, number)) is not null)
+                {
+                    break;
+                }
+            }
+
+            return StackLink.Plan(bottomFirst, existing) switch
+            {
+                StackLink.Create create => $"linked as stack #{(await stacks.CreateAsync(repository, create.PullRequests)).Number} on GitHub",
+                StackLink.Add add => $"added {string.Join(", ", add.PullRequests.Select(number => $"#{number}"))} to stack #{(await stacks.AddAsync(repository, add.Stack, add.PullRequests)).Number} on GitHub",
+                StackLink.Mismatch mismatch => $"stack #{mismatch.Stack} on GitHub holds other pull requests, so it was left as it is",
+                _ => existing is null ? null : $"in stack #{existing.Number} on GitHub",
+            };
         }, cancellationToken);
 
     private async Task<T> CallAsync<T>(string repositoryPath, Func<GitHubRepositoryId, Task<T>> call, CancellationToken cancellationToken)

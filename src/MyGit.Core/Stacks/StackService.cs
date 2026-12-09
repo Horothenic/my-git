@@ -210,6 +210,39 @@ public sealed class StackService
         }
     }
 
+    /// <summary>
+    /// Puts an existing branch (not in a stack yet) on top of <paramref name="onto"/>, a stack's top branch. Its own
+    /// commits are the ones <paramref name="onto"/> doesn't have; when it doesn't start from <paramref name="onto"/>'s
+    /// tip, the stack needs a restack to move it there. Throws when something is already stacked on
+    /// <paramref name="onto"/>, or the branch is the trunk or already in a stack.
+    /// </summary>
+    public async Task AddExistingAsync(string repositoryPath, string branch, string onto, string trunk, CancellationToken cancellationToken = default)
+    {
+        var parents = await ReadConfigAsync(repositoryPath, ParentKey, cancellationToken);
+        if (branch == trunk)
+        {
+            throw new InvalidOperationException($"{trunk} is the trunk: stacks sit on it, it can't be in one.");
+        }
+
+        if (parents.ContainsKey(branch) || parents.ContainsValue(branch))
+        {
+            throw new InvalidOperationException($"{branch} is already in a stack. Take it out first.");
+        }
+
+        if (parents.FirstOrDefault(pair => pair.Value == onto).Key is { } child)
+        {
+            throw new InvalidOperationException($"{child} is already stacked on {onto}: add it on the stack's top branch.");
+        }
+
+        if (onto != trunk && !parents.ContainsKey(onto))
+        {
+            throw new InvalidOperationException($"{onto} isn't in a stack.");
+        }
+
+        var meet = (await _git.RunCheckedAsync(repositoryPath, ["merge-base", onto, branch], cancellationToken: cancellationToken)).StandardOutput.Trim();
+        await SetAsync(repositoryPath, branch, onto, meet, cancellationToken);
+    }
+
     /// <summary>Takes a branch out of its stack (the branch itself stays). Branches above it then sit on its parent.</summary>
     public async Task RemoveAsync(string repositoryPath, string branch, CancellationToken cancellationToken = default)
     {

@@ -20,6 +20,18 @@ public interface IAgentGitHub
 
     /// <param name="method">"merge", "squash" or "rebase".</param>
     Task MergeAsync(string repositoryPath, int number, string method, CancellationToken cancellationToken);
+
+    /// <summary>The pull request's description (empty when it has none).</summary>
+    Task<string> GetBodyAsync(string repositoryPath, int number, CancellationToken cancellationToken);
+
+    Task SetBodyAsync(string repositoryPath, int number, string body, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Links the pull requests (bottom first, each based on the one before) as a stack on GitHub, or adds the missing
+    /// ones to the stack the bottom ones are already in. Returns what happened, e.g. "linked as stack #59 on GitHub",
+    /// or null when GitHub doesn't stack them (nothing to say).
+    /// </summary>
+    Task<string?> LinkStackAsync(string repositoryPath, IReadOnlyList<int> bottomFirst, CancellationToken cancellationToken);
 }
 
 /// <summary>When My Git didn't give the server a way to GitHub.</summary>
@@ -35,4 +47,10 @@ internal sealed class NoGitHub : IAgentGitHub
     public Task SetBaseAsync(string repositoryPath, int number, string @base, CancellationToken cancellationToken) => throw Unavailable();
 
     public Task MergeAsync(string repositoryPath, int number, string method, CancellationToken cancellationToken) => throw Unavailable();
+
+    public Task<string> GetBodyAsync(string repositoryPath, int number, CancellationToken cancellationToken) => throw Unavailable();
+
+    public Task SetBodyAsync(string repositoryPath, int number, string body, CancellationToken cancellationToken) => throw Unavailable();
+
+    public Task<string?> LinkStackAsync(string repositoryPath, IReadOnlyList<int> bottomFirst, CancellationToken cancellationToken) => throw Unavailable();
 }

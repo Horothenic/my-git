@@ -78,6 +78,26 @@ internal sealed class FakeGitHub : IAgentGitHub
         return Task.CompletedTask;
     }
 
+    public Dictionary<int, string> Bodies { get; } = [];
+
+    public List<IReadOnlyList<int>> Linked { get; } = [];
+
+    public Task<string> GetBodyAsync(string repositoryPath, int number, CancellationToken cancellationToken) =>
+        Task.FromResult(Bodies.GetValueOrDefault(number, string.Empty));
+
+    public Task SetBodyAsync(string repositoryPath, int number, string body, CancellationToken cancellationToken)
+    {
+        Bodies[number] = body;
+        Calls.Add($"body #{number}");
+        return Task.CompletedTask;
+    }
+
+    public Task<string?> LinkStackAsync(string repositoryPath, IReadOnlyList<int> bottomFirst, CancellationToken cancellationToken)
+    {
+        Linked.Add([.. bottomFirst]);
+        return Task.FromResult<string?>("linked as stack #99 on GitHub");
+    }
+
     private void Replace(int number, Func<AgentPullRequest, AgentPullRequest> change)
     {
         var index = PullRequests.FindIndex(pullRequest => pullRequest.Number == number);
