@@ -33,6 +33,9 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     // A PR handed over to GitHub's page ("Finish on GitHub"): GitHub is asked again on each refresh until it shows up.
     private string? _finishingOnGitHub;
 
+    // What the dialog said to do once that PR exists: GitHub's page can't take reviewers, so they're asked after.
+    private (IReadOnlyList<ReviewerCandidate> Reviewers, bool AssignToMe)? _finishingAssignment;
+
     public PullRequestsViewModel(
         PullRequestService pullRequests,
         PullRequestDraftService drafts,
@@ -142,9 +145,14 @@ public sealed partial class PullRequestsViewModel : ObservableObject
                 _branches = await _pullRequests.GetBranchesAsync(repository);
                 _byBranch = PullRequestService.ByBranch(await _pullRequests.ListAsync(repository));
                 PullRequestsChanged?.Invoke(_byBranch);
-                if (_finishingOnGitHub is { } finishing && _byBranch.ContainsKey(finishing))
+                if (_finishingOnGitHub is { } finishing && _byBranch.TryGetValue(finishing, out var finished))
                 {
                     _finishingOnGitHub = null;
+                    if (_finishingAssignment is { } pending)
+                    {
+                        _finishingAssignment = null;
+                        await AssignFinishedAsync(repository, finished, pending.Reviewers, pending.AssignToMe);
+                    }
                 }
             }
             catch (Exception exception) when (_pullRequests.HandleRejected(exception))
@@ -210,11 +218,42 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     /// After the PR is created: assigns you (when ticked) and asks the reviewers, and remembers both choices.
     /// Returns what GitHub refused (the PR exists either way).
     /// </summary>
-    public async Task<IReadOnlyList<string>> ApplyAssignmentAsync(CreatePullRequestViewModel dialog, GitHubRepositoryId repository, PullRequestInfo created)
+    public Task<IReadOnlyList<string>> ApplyAssignmentAsync(CreatePullRequestViewModel dialog, GitHubRepositoryId repository, PullRequestInfo created)
+    {
+        var reviewers = RememberAssignment(dialog, repository);
+        return AssignAsync(repository, created.Number, reviewers, dialog.AssignToMe);
+    }
+
+    private Task<IReadOnlyList<string>> AssignAsync(GitHubRepositoryId repository, int number, IReadOnlyList<ReviewerCandidate> reviewers, bool assignToMe)
+    {
+        IReadOnlyList<string> assignees = assignToMe && _pullRequests.CurrentLogin is { } me ? [me] : [];
+        return assignees.Count == 0 && reviewers.Count == 0
+            ? Task.FromResult<IReadOnlyList<string>>([])
+            : _pullRequests.AssignAndRequestReviewsAsync(repository, number, assignees, reviewers);
+    }
+
+    // A PR finished on GitHub's page showed up: assign and ask for reviews as the dialog said, and say so.
+    private async Task AssignFinishedAsync(GitHubRepositoryId repository, PullRequestInfo created, IReadOnlyList<ReviewerCandidate> reviewers, bool assignToMe)
+    {
+        if (created.State is not (PullRequestState.Open or PullRequestState.Draft) || (reviewers.Count == 0 && !assignToMe))
+        {
+            return;
+        }
+
+        var problems = await AssignAsync(repository, created.Number, reviewers, assignToMe);
+        var note = AssignmentNote(assignToMe, reviewers).Trim(' ', '(', ')');
+        if (problems.Count < (assignToMe ? 1 : 0) + reviewers.Count)
+        {
+            NoticeRaised?.Invoke(new Notice($"Pull request #{created.Number}", $"{char.ToUpperInvariant(note[0])}{note[1..]}"));
+        }
+
+        ReportAssignmentProblems(created, problems);
+    }
+
+    // Remembers "Assign to me" and the reviewers picked (first next time); returns the reviewers.
+    private List<ReviewerCandidate> RememberAssignment(CreatePullRequestViewModel dialog, GitHubRepositoryId repository)
     {
         var reviewers = dialog.Reviewers.Selected.ToList();
-        IReadOnlyList<string> assignees = dialog.AssignToMe && _pullRequests.CurrentLogin is { } me ? [me] : [];
-
         _settings.Settings.AssignPullRequestsToMe = dialog.AssignToMe;
         if (reviewers.Count > 0)
         {
@@ -225,21 +264,21 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         }
 
         _settings.Save();
-        return assignees.Count == 0 && reviewers.Count == 0
-            ? []
-            : await _pullRequests.AssignAndRequestReviewsAsync(repository, created.Number, assignees, reviewers);
+        return reviewers;
     }
 
     /// <summary>For the note: " (assigned to you, review requested from ana-dev and luis-m)".</summary>
-    public static string AssignmentNote(CreatePullRequestViewModel dialog)
+    public static string AssignmentNote(CreatePullRequestViewModel dialog) => AssignmentNote(dialog.AssignToMe, dialog.Reviewers.Selected);
+
+    private static string AssignmentNote(bool assignToMe, IEnumerable<ReviewerCandidate> selected)
     {
         var parts = new List<string>();
-        if (dialog.AssignToMe)
+        if (assignToMe)
         {
             parts.Add("assigned to you");
         }
 
-        var reviewers = dialog.Reviewers.Selected.Select(reviewer => reviewer.IsTeam ? $"@{reviewer.Login}" : reviewer.Login).ToList();
+        var reviewers = selected.Select(reviewer => reviewer.IsTeam ? $"@{reviewer.Login}" : reviewer.Login).ToList();
         if (reviewers.Count > 0)
         {
             parts.Add($"review requested from {(reviewers.Count == 1 ? reviewers[0] : $"{string.Join(", ", reviewers[..^1])} and {reviewers[^1]}")}");
@@ -322,9 +361,13 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             if (dialog.FinishedOnGitHub)
             {
                 _finishingOnGitHub = head;
+                _finishingAssignment = (RememberAssignment(dialog, repository), dialog.AssignToMe);
+                var after = dialog.AssignToMe || dialog.Reviewers.Selected.Count > 0
+                    ? $"Once it's created there, My Git does the rest{AssignmentNote(dialog)}."
+                    : "Once it's created there, the pull request button shows it.";
                 NoticeRaised?.Invoke(new Notice("Finish it on GitHub", bodyLeftOut
-                    ? "The description was too long for the link, so it's on your clipboard: paste it there."
-                    : "Once it's created there, the pull request button shows it."));
+                    ? $"The description was too long for the link, so it's on your clipboard: paste it there. {after}"
+                    : after));
                 return;
             }
 
