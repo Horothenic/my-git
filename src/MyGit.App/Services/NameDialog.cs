@@ -21,7 +21,8 @@ public sealed record NameDialogOptions(
     bool CheckBoxDefault = false,
     string? MessagePlaceholder = null,
     string? SecondCheckBoxText = null,
-    bool AllowEmpty = false);
+    bool AllowEmpty = false,
+    bool SpacesToDashes = false);
 
 /// <summary>What the user entered.</summary>
 public sealed record NameDialogResult(string Name, string? Message, bool IsChecked, bool IsSecondChecked);
