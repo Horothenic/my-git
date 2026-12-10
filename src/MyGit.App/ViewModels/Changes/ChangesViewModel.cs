@@ -451,6 +451,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
         RepositoryPath = repositoryPath;
         _moves.Clear(); // the last repository's moves don't apply to this one's files
+        _committed.Clear();
         _discarding.Clear();
         _discardingAll = false;
         IsShowingHidden = false;
@@ -588,6 +589,12 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         }
     }
 
+    // Files that were in Staged when a commit went in: they leave Staged at once, before a fresh status read says so.
+    private readonly HashSet<string> _committed = new(StringComparer.Ordinal);
+
+    // The paths Staged shows right now (what a commit takes).
+    private List<string> _stagedShown = [];
+
     private bool IsMoving(string path, bool toStaged) => _moves.TryGetValue(path, out var move) && move.ToStaged == toStaged;
 
     private static string Describe(string verb, IReadOnlyList<string> files) =>
@@ -605,6 +612,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         foreach (var file in files)
         {
             _moves[file] = (toStaged, move);
+            _committed.Remove(file); // staged again after the commit: it shows
         }
 
         UpdateTrees();
@@ -1070,10 +1078,22 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
         IsCommitting = true;
 
+        // Stages and unstages still running go in first, so the commit takes what Staged shows.
+        await _gitQueue.WaitAsync();
+        var queued = true;
         try
         {
             var message = (Summary, Description);
+            var committing = _stagedShown;
             var commit = await _commits.CommitAsync(repository, CommitService.BuildMessage(Summary, Description), IsAmend);
+
+            // They leave Staged now; a status read already under way (the watcher starts one as git writes) still
+            // lists them, so they stay hidden until a read that started after the commit.
+            _committed.UnionWith(committing);
+            Settle(() => _committed.ExceptWith(committing));
+            _gitQueue.Release();
+            queued = false;
+            UpdateTrees();
 
             _lastCommitMessage = message;
             _lastCommitBranch = BranchName;
@@ -1094,6 +1114,11 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         }
         finally
         {
+            if (queued)
+            {
+                _gitQueue.Release();
+            }
+
             IsCommitting = false;
             await RefreshAsync();
         }
@@ -1178,7 +1203,9 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         var toUnstaged = stagedNow.Where(change => IsMoving(change.Path, toStaged: false))
             .Select(change => change.Kind == ChangeKind.Added ? change with { Kind = ChangeKind.Untracked } : change);
         var stagedView = stagedNow.Where(change => !IsMoving(change.Path, toStaged: false)).Concat(toStaged)
+            .Where(change => !_committed.Contains(change.Path))
             .DistinctBy(change => change.Path).OrderBy(change => change.Path, StringComparer.Ordinal).ToList();
+        _stagedShown = [.. stagedView.Select(change => change.Path)];
         var others = unstagedNow.Where(change => !IsMoving(change.Path, toStaged: true)).Concat(toUnstaged)
             .DistinctBy(change => change.Path).OrderBy(change => change.Path, StringComparer.Ordinal)
             .Where(change => change.Kind != ChangeKind.Conflicted).ToList();
