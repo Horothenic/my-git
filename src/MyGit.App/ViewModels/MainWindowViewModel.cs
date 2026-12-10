@@ -61,6 +61,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PullRequests = pullRequests;
         PullRequests.EnsurePushed = Sync.EnsurePushedAsync;
         Notifications = new NotificationsViewModel(text => CopyText?.Invoke(text) ?? Task.CompletedTask);
+        Branches.CopyText = text => CopyText?.Invoke(text) ?? Task.CompletedTask;
         Sync.NoticeRaised += ShowNotice;
         PullRequests.PullRequestsChanged += Branches.ApplyPullRequests;
         PullRequests.NoticeRaised += Sync.ShowNotice;

@@ -96,6 +96,9 @@ public sealed partial class StackBranchViewModel(StackEntry entry, LocalBranch? 
 
     [RelayCommand]
     private void OpenPullRequest() => owner.OpenPullRequest(this);
+
+    [RelayCommand]
+    private Task CopyNameAsync() => owner.CopyBranchNameAsync(Name);
 }
 
 /// <summary>
@@ -778,6 +781,8 @@ public sealed partial class StacksViewModel : ObservableObject
             await RunAsync(() => _stacks.RemoveAsync(repository, branch.Name));
         }
     }
+
+    internal Task CopyBranchNameAsync(string name) => _shell.CopyTextAsync(name);
 
     public void OpenPullRequest(StackBranchViewModel branch)
     {
