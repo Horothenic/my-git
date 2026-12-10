@@ -158,6 +158,8 @@
                   <Border Classes="stack-card" Classes.current="{Binding IsCurrent}">
                     <Border.ContextMenu>
                       <ContextMenu>
+                        <MenuItem Header="Copy branch name" Command="{Binding CopyNameCommand}" />
+                        <Separator />
                         <MenuItem Header="Switch to this branch" Command="{Binding SwitchCommand}" IsEnabled="{Binding IsNotCurrent}" />
                         <MenuItem Header="Open pull request on GitHub" Command="{Binding OpenPullRequestCommand}" IsEnabled="{Binding HasPullRequest}" />
                         <Separator />

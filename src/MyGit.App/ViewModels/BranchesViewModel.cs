@@ -24,6 +24,9 @@ public sealed partial class LocalBranchItemViewModel(LocalBranch branch, Branche
     private Task NewBranchFromAsync() => owner.NewBranchFromAsync(Name, Name);
 
     [RelayCommand]
+    private Task CopyNameAsync() => owner.CopyNameAsync(Name);
+
+    [RelayCommand]
     private Task SwitchAsync() => owner.SwitchAsync(this);
 
     [RelayCommand]
@@ -107,6 +110,10 @@ public sealed partial class RemoteBranchItemViewModel(RemoteBranch branch, Branc
     [RelayCommand]
     private void Select() => owner.Select(this);
 
+    // Without origin/: the name you'd type to check it out.
+    [RelayCommand]
+    private Task CopyNameAsync() => owner.CopyNameAsync(Branch.LocalName);
+
     [RelayCommand]
     private Task CheckoutAsync() => owner.CheckoutRemoteAsync(this);
 
@@ -130,6 +137,11 @@ public sealed partial class BranchesViewModel : ObservableObject
     /// <summary>Your local branches, as last loaded (for pickers elsewhere, e.g. "Cherry-pick onto another branch").</summary>
     public IReadOnlyList<LocalBranch> LocalBranches => _all.Local;
     private string? _repositoryPath;
+
+    /// <summary>Puts text on the clipboard (set by the main window).</summary>
+    public Func<string, Task>? CopyText { get; set; }
+
+    internal Task CopyNameAsync(string name) => CopyText?.Invoke(name) ?? Task.CompletedTask;
 
     public BranchesViewModel(BranchService branches, HistoryService history, IDialogService dialogs)
     {

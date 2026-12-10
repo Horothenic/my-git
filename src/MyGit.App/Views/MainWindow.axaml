@@ -459,6 +459,8 @@
                             Command="{Binding SelectCommand}">
                       <Button.ContextMenu>
                         <ContextMenu>
+                          <MenuItem Header="Copy branch name" Command="{Binding CopyNameCommand}" />
+                          <Separator />
                           <MenuItem Header="Switch to this branch" Command="{Binding SwitchCommand}" IsEnabled="{Binding IsNotCurrent}" />
                           <MenuItem Header="New branch from it…" Command="{Binding NewBranchFromCommand}" />
                           <MenuItem Header="{Binding RebaseText}" Command="{Binding RebaseOntoCommand}" IsVisible="{Binding IsNotCurrent}" />
@@ -496,6 +498,14 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:RemoteBranchItemViewModel">
                     <Button Classes="list-row picker-row" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                      <Button.ContextMenu>
+                        <ContextMenu>
+                          <MenuItem Header="Copy branch name" Command="{Binding CopyNameCommand}" />
+                          <Separator />
+                          <MenuItem Header="Check it out" Command="{Binding CheckoutCommand}" />
+                          <MenuItem Header="New branch from it…" Command="{Binding NewBranchFromCommand}" />
+                        </ContextMenu>
+                      </Button.ContextMenu>
                       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                         <mi:MaterialIcon Grid.Column="0" Kind="CloudOutline" Width="18" Height="18" VerticalAlignment="Top" Margin="0,3,0,0"
                                          Foreground="{DynamicResource TextSecondaryBrush}" />
