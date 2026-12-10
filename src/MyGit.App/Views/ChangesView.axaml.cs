@@ -33,8 +33,9 @@ public sealed partial class ChangesView : UserControl
         UnstagedTree.AddHandler(KeyDownEvent, (_, e) => OnTreeKeyDown(e, staged: false), RoutingStrategies.Tunnel);
         StagedTree.AddHandler(KeyDownEvent, (_, e) => OnTreeKeyDown(e, staged: true), RoutingStrategies.Tunnel);
 
-        UnstagedTree.DoubleTapped += (_, e) => OnTreeDoubleTapped(e, staged: false);
-        StagedTree.DoubleTapped += (_, e) => OnTreeDoubleTapped(e, staged: true);
+        // Tunnel too: a folder's row takes a double-click to expand or collapse and stops it, so folders never moved.
+        UnstagedTree.AddHandler(DoubleTappedEvent, (_, e) => OnTreeDoubleTapped(e, staged: false), RoutingStrategies.Tunnel);
+        StagedTree.AddHandler(DoubleTappedEvent, (_, e) => OnTreeDoubleTapped(e, staged: true), RoutingStrategies.Tunnel);
 
         // Unstaged menu
         UnstagedStageItem.Click += (_, _) => RunAndSelectNext(UnstagedTree, staged: false, vm => vm.StageAsync(Selection(UnstagedTree)));
@@ -225,9 +226,12 @@ public sealed partial class ChangesView : UserControl
 
     private void OnTreeDoubleTapped(TappedEventArgs e, bool staged)
     {
-        // Double-click on a file or folder row moves it; double-clicking the expander arrow doesn't.
-        if (e.Source is Control { DataContext: FileTreeNodeViewModel node })
+        // Double-click on a file or folder row moves it (and the folder doesn't open or close); double-clicking the
+        // expander arrow doesn't.
+        if (e.Source is Control { DataContext: FileTreeNodeViewModel node } source
+            && source.FindAncestorOfType<Avalonia.Controls.Primitives.ToggleButton>(includeSelf: true) is null)
         {
+            e.Handled = true;
             RunAndSelectNext(staged ? StagedTree : UnstagedTree, staged, vm => vm.ToggleStageAsync([node], staged));
         }
     }
