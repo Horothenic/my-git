@@ -48,7 +48,19 @@ public sealed partial class NameWindow : CardView
             SecondOption.Content = secondText;
         }
 
-        NameBox.TextChanged += async (_, _) => await ValidateAsync();
+        NameBox.TextChanged += async (_, _) =>
+        {
+            // Branch names: a space typed (or pasted) becomes a dash, where the caret is.
+            if (options.SpacesToDashes && NameBox.Text is { } text && text.Contains(' '))
+            {
+                var caret = NameBox.CaretIndex;
+                NameBox.Text = text.Replace(' ', '-');
+                NameBox.CaretIndex = caret;
+                return; // setting Text comes back here, and validates
+            }
+
+            await ValidateAsync();
+        };
         CancelButton.Click += (_, _) => Close();
         ConfirmButton.Click += async (_, _) =>
         {

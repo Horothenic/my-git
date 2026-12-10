@@ -330,6 +330,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             "feature/my-change",
             "Create branch",
             name => _history.ValidateBranchNameAsync(repository, name),
+            SpacesToDashes: true,
             CheckBoxText: "Switch to the new branch",
             CheckBoxDefault: true));
 
@@ -455,7 +456,8 @@ public sealed partial class BranchesViewModel : ObservableObject
             note,
             item.Name,
             "Rename",
-            name => _history.ValidateBranchNameAsync(repository, name)));
+            name => _history.ValidateBranchNameAsync(repository, name),
+            SpacesToDashes: true));
 
         if (answer is not null)
         {

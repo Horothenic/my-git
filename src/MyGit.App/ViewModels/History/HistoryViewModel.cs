@@ -220,6 +220,7 @@ public sealed partial class HistoryViewModel : ObservableObject
             "feature/my-change",
             "Create branch",
             name => _history.ValidateBranchNameAsync(repository, name),
+            SpacesToDashes: true,
             CheckBoxText: "Switch to the new branch",
             CheckBoxDefault: true));
 

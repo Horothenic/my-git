@@ -392,7 +392,8 @@ public sealed partial class StacksViewModel : ObservableObject
                 : $"Builds on {current}: its pull request will go into {current}. Your uncommitted changes come along.",
             "feature/next-step",
             "Create and switch",
-            name => _history.ValidateBranchNameAsync(repository, name)));
+            name => _history.ValidateBranchNameAsync(repository, name),
+            SpacesToDashes: true));
 
         if (answer is not null)
         {
@@ -419,7 +420,8 @@ public sealed partial class StacksViewModel : ObservableObject
             $"Goes on top of {stack.Name}: its pull request will go into {top}. Your uncommitted changes come along.",
             "feature/next-step",
             "Create and switch",
-            name => _history.ValidateBranchNameAsync(repository, name)));
+            name => _history.ValidateBranchNameAsync(repository, name),
+            SpacesToDashes: true));
 
         if (answer is not null)
         {
