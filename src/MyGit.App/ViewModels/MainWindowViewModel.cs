@@ -311,13 +311,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
             var branch = await _repositoryService.GetCurrentBranchAsync(CurrentRepository.Path);
             BranchName = branch ?? "Detached HEAD";
             Changes.BranchName = branch ?? string.Empty;
-            await Sync.RefreshAsync(CurrentRepository.Path);
-            await History.RefreshAsync(CurrentRepository.Path);
-            await Undo.RefreshAsync(CurrentRepository.Path);
             await Operation.RefreshAsync(CurrentRepository.Path);
             // A cherry-pick running aside: "ours" is the branch it goes onto (the side folder has it checked out).
             Changes.Operation = Operation.Side is { IsCherryPick: true } picking ? Operation.State with { Branch = picking.Branch } : Operation.State;
             Changes.ConflictsPath = Operation.Side?.SidePath; // a rebase running aside has its conflicts there
+
+            // The file lists first: the rest (History, and GitHub for the pull request) can take seconds, and until
+            // then a branch switch would still show the last branch's files.
+            await Changes.RefreshAsync();
+            await Sync.RefreshAsync(CurrentRepository.Path);
+            await History.RefreshAsync(CurrentRepository.Path);
+            await Undo.RefreshAsync(CurrentRepository.Path);
 
             // git detaches HEAD while it rebases; say what's really going on.
             if (branch is null && Operation.State is { Kind: Core.Operations.OperationKind.Rebase, Branch: { } rebasing })
@@ -340,7 +344,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             }
 
             await PullRequests.RefreshAsync(CurrentRepository.Path, branch, askGitHub);
-            await Changes.RefreshAsync();
             await Stacks.RefreshAsync(CurrentRepository.Path, branch, Operation.IsActive);
         }
         catch (GitCommandException exception)
