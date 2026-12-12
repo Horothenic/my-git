@@ -320,6 +320,17 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
   </Style>
+  <!-- Its scrollbar is always there, a little wider, in a column of its own: the rows (and the hunk box over them)
+       end where it starts instead of running under it. -->
+  <Style Selector="ListBox.diff /template/ ScrollViewer">
+    <Setter Property="AllowAutoHide" Value="False" />
+  </Style>
+  <Style Selector="ListBox.diff /template/ ScrollViewer /template/ ScrollContentPresenter#PART_ContentPresenter">
+    <Setter Property="Grid.ColumnSpan" Value="1" />
+  </Style>
+  <Style Selector="ListBox.diff /template/ ScrollViewer /template/ ScrollBar#PART_VerticalScrollBar">
+    <Setter Property="Width" Value="14" />
+  </Style>
   <Style Selector="ListBox.diff ListBoxItem">
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="0" />
