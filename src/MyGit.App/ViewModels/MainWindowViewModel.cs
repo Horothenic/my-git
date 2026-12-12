@@ -136,6 +136,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Changes.MessageRaised += ShowMessage;
         Changes.Committed += () => _ = RefreshAsync();
         Changes.ChangedOnDisk += RefreshAsync;
+        Changes.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ChangesViewModel.IsOpening))
+            {
+                OnPropertyChanged(nameof(CanPickRepository));
+                OnPropertyChanged(nameof(CanPickBranch));
+            }
+        };
 
         RepositoryPicker = new RepositoryPickerViewModel(repositoryStore, repositoryService, folderPicker);
         RepositoryPicker.RepositoryOpened += item =>
@@ -164,10 +172,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public OperationViewModel Operation { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRepository), nameof(RepositoryName))]
+    [NotifyPropertyChangedFor(nameof(HasRepository), nameof(CanPickBranch), nameof(RepositoryName))]
     public partial RepositoryItemViewModel? CurrentRepository { get; set; }
 
     public bool HasRepository => CurrentRepository is not null;
+
+    /// <summary>Another repository can be picked: not while the one just picked is still opening.</summary>
+    public bool CanPickRepository => !Changes.IsOpening;
+
+    public bool CanPickBranch => HasRepository && !Changes.IsOpening;
 
     public string RepositoryName => CurrentRepository?.Name ?? "Choose a repository";
 
@@ -373,6 +386,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private async Task OpenRepositoryAsync(RepositoryItemViewModel item)
     {
+        if (Changes.IsOpening)
+        {
+            return; // one at a time: the last pick is still opening (Ctrl+1…9 and the palette land here too)
+        }
+
         CurrentRepository = item;
         RepositoryPicker.MarkCurrent(item);
         Notifications.CloseWhere(_ => true); // the last repository's messages don't apply here (the bell keeps them)

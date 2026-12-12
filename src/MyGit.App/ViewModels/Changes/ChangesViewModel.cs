@@ -366,11 +366,21 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public string UnstagedEmptyText => IsShowingHidden ? "Nothing hidden. Select files and press H to hide them." : "No changes";
 
+    /// <summary>A repository was just picked and its files aren't read yet (the lists say so, the dropdowns wait).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsUnstagedEmpty))]
+    public partial bool IsOpening { get; set; }
+
+    [ObservableProperty]
+    public partial string OpeningName { get; set; } = string.Empty;
+
+    public bool ShowsUnstagedEmpty => IsUnstagedEmpty && !IsOpening;
+
     [ObservableProperty]
     public partial bool IsFlat { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsUnstagedEmpty), nameof(ChangedFileCount), nameof(HasChangedFiles))]
+    [NotifyPropertyChangedFor(nameof(IsUnstagedEmpty), nameof(ShowsUnstagedEmpty), nameof(ChangedFileCount), nameof(HasChangedFiles))]
     public partial int UnstagedCount { get; set; }
 
     public bool IsUnstagedEmpty => UnstagedCount == 0;
@@ -450,6 +460,10 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         _watcher = null;
 
         RepositoryPath = repositoryPath;
+        OpeningName = repositoryPath is null ? string.Empty : Path.GetFileName(repositoryPath.TrimEnd('/', '\\'));
+        IsOpening = repositoryPath is not null; // until its first status read: the last repository's files go now
+        _status = WorkingTreeStatus.Empty;
+        _sideConflicts = null;
         _moves.Clear(); // the last repository's moves don't apply to this one's files
         _committed.Clear();
         _discarding.Clear();
@@ -459,6 +473,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         LastCommit = null;
         Summary = string.Empty;
         Description = string.Empty;
+        UpdateTrees(); // empty, before anything is awaited
         await Diff.ShowAsync(repositoryPath ?? string.Empty, null, staged: false);
 
         if (repositoryPath is null)
@@ -500,31 +515,49 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
         try
         {
+            // Each read is for the repository open when it starts. One asked for meanwhile runs after it, even when
+            // the read failed or another repository was opened (that one's first read mustn't be lost).
             do
             {
                 _refreshPending = false;
-                var finished = _lastFinished; // git commands done before this read: it includes them
-                _status = await _changes.GetStatusAsync(repository, Diff.StagedAgainst);
-                _sideConflicts = ConflictsPath is { } side && Directory.Exists(side)
-                    ? (await _changes.GetStatusAsync(side)).Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList()
-                    : null;
-
-                if (RepositoryPath != repository)
+                if (RepositoryPath is not { } reading)
                 {
-                    return; // the user switched repositories meanwhile
+                    break;
                 }
 
-                SettleUpTo(finished);
-                UpdateTrees();
-                DiscardAllCommand.NotifyCanExecuteChanged();
-                await RefreshDiffAsync();
-                await RefreshStashesAsync(repository);
+                try
+                {
+                    var finished = _lastFinished; // git commands done before this read: it includes them
+                    var status = await _changes.GetStatusAsync(reading, Diff.StagedAgainst);
+                    var sideConflicts = ConflictsPath is { } side && Directory.Exists(side)
+                        ? (await _changes.GetStatusAsync(side)).Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList()
+                        : null;
+
+                    if (RepositoryPath != reading)
+                    {
+                        _refreshPending = true; // another repository was opened meanwhile: read that one
+                        continue;
+                    }
+
+                    _status = status;
+                    _sideConflicts = sideConflicts;
+                    SettleUpTo(finished);
+                    UpdateTrees();
+                    IsOpening = false;
+                    DiscardAllCommand.NotifyCanExecuteChanged();
+                    await RefreshDiffAsync();
+                    await RefreshStashesAsync(reading);
+                }
+                catch (GitCommandException exception)
+                {
+                    MessageRaised?.Invoke(exception.Message);
+                    if (RepositoryPath == reading)
+                    {
+                        IsOpening = false; // it can't be read: don't keep the dropdowns waiting
+                    }
+                }
             }
             while (_refreshPending);
-        }
-        catch (GitCommandException exception)
-        {
-            MessageRaised?.Invoke(exception.Message);
         }
         finally
         {

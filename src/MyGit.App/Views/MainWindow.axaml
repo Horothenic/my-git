@@ -91,7 +91,7 @@
         <StackPanel Orientation="Horizontal">
 
           <!-- Repository dropdown -->
-          <Button x:Name="RepositoryButton" Classes="toolbar-dropdown" Command="{Binding RepositoryPicker.OpenPickerCommand}"
+          <Button x:Name="RepositoryButton" Classes="toolbar-dropdown" Command="{Binding RepositoryPicker.OpenPickerCommand}" IsEnabled="{Binding CanPickRepository}"
                   ToolTip.Tip="Your repositories (Ctrl+R). Ctrl+1…9 opens them by their place in the list.">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <mi:MaterialIcon Grid.Column="0" Kind="SourceRepository" Width="18" Height="18" />
@@ -105,7 +105,7 @@
           </Button>
 
           <!-- Branch dropdown: switch, new, fast-forward, rename, delete -->
-          <Button x:Name="BranchButton" Classes="toolbar-dropdown branch" IsEnabled="{Binding HasRepository}"
+          <Button x:Name="BranchButton" Classes="toolbar-dropdown branch" IsEnabled="{Binding CanPickBranch}"
                   Command="{Binding Branches.OpenPickerCommand}" ToolTip.Tip="Your branches, and GitHub's (Ctrl+B)">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <mi:MaterialIcon Grid.Column="0" Kind="SourceBranch" Width="18" Height="18" />

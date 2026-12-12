@@ -118,8 +118,15 @@
             </ContextMenu>
           </TreeView.ContextMenu>
         </TreeView>
-        <TextBlock Classes="empty-state" Text="{Binding UnstagedEmptyText}" IsVisible="{Binding IsUnstagedEmpty}"
+        <TextBlock Classes="empty-state" Text="{Binding UnstagedEmptyText}" IsVisible="{Binding ShowsUnstagedEmpty}"
                    />
+        <!-- A repository just picked: its files are being read -->
+        <StackPanel IsVisible="{Binding IsOpening}" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Width="180">
+          <TextBlock Classes="caption" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis">
+            <Run Text="Opening" /> <Run Text="{Binding OpeningName}" /><Run Text="…" />
+          </TextBlock>
+          <ProgressBar IsIndeterminate="True" Height="4" MinHeight="4" />
+        </StackPanel>
       </Panel>
 
       <GridSplitter Grid.Row="3" ResizeDirection="Rows" Classes="thin" />
