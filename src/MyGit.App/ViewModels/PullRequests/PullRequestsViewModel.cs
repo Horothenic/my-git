@@ -176,6 +176,13 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         ShowCurrent();
     }
 
+    /// <summary>A switch to <paramref name="branch"/> started: its pull request (as GitHub said last) shows at once.</summary>
+    public void ShowBranch(string? branch)
+    {
+        Branch = branch;
+        ShowCurrent();
+    }
+
     // The branch shown is the newest one asked for: a slower, older call finishing last doesn't put back its branch's PR.
     private void ShowCurrent()
     {

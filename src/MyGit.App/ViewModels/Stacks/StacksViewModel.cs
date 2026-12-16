@@ -29,13 +29,16 @@ public sealed partial class StackItemViewModel(Stack stack) : ObservableObject
 }
 
 /// <summary>One branch card in the selected stack (shown top first).</summary>
-public sealed partial class StackBranchViewModel(StackEntry entry, LocalBranch? branch, PullRequestInfo? pullRequest, bool isCurrent, StacksViewModel owner)
+public sealed partial class StackBranchViewModel(StackEntry entry, LocalBranch? branch, PullRequestInfo? pullRequest, bool isCurrent, StacksViewModel owner) : ObservableObject
 {
     public StackEntry Entry { get; } = entry;
 
     public string Name => Entry.Name;
 
-    public bool IsCurrent { get; } = isCurrent;
+    /// <summary>Moves at once when you switch (before git is done); the refresh after confirms it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNotCurrent))]
+    public partial bool IsCurrent { get; set; } = isCurrent;
 
     public bool IsNotCurrent => !IsCurrent;
 
@@ -941,6 +944,16 @@ public sealed partial class StacksViewModel : ObservableObject
         _pullRequests.ByBranch.GetValueOrDefault(branch.Name) is { } pullRequest ? $"{branch.Name} (#{pullRequest.Number})" : branch.Name;
 
     private static string Join(IEnumerable<StackEntry> branches) => string.Join(", ", branches.Select(branch => branch.Name));
+
+    /// <summary>A switch to <paramref name="branch"/> started: its card is the current one now, without asking git.</summary>
+    public void ShowCurrent(string? branch)
+    {
+        _currentBranch = branch;
+        foreach (var card in Branches)
+        {
+            card.IsCurrent = card.Name == branch;
+        }
+    }
 
     // Refreshes can overlap; only the latest one fills in the cards.
     private async Task ShowBranchesAsync()
