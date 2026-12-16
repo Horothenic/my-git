@@ -238,7 +238,7 @@ public sealed partial class SyncViewModel : ObservableObject
                 break;
         }
 
-        await NotifyChangedAsync();
+        _refreshAfter = true;
     });
 
     private Task PushWithAsync(bool force) => RunAsync(SyncOperation.Push, async repository =>
@@ -264,7 +264,7 @@ public sealed partial class SyncViewModel : ObservableObject
                 return;
         }
 
-        await NotifyChangedAsync();
+        _refreshAfter = true;
     });
 
     /// <summary>GitHub has commits you don't: pull then push (the normal fix), force push, or cancel.</summary>
@@ -315,14 +315,23 @@ public sealed partial class SyncViewModel : ObservableObject
         }
         finally
         {
-            Running = SyncOperation.None;
+            Running = SyncOperation.None; // the spinner ends with git: the badges were read right after it
+        }
+
+        if (_refreshAfter)
+        {
+            _refreshAfter = false;
+            await NotifyChangedAsync(); // the rest of the window, after the button is free again
         }
 
         if (RemoteUpdated is { } remoteUpdated)
         {
-            await remoteUpdated();
+            _ = remoteUpdated(); // GitHub (the pull requests), in the background
         }
     }
+
+    // A pull or push changed the branch: the whole window refreshes once the toolbar is done.
+    private bool _refreshAfter;
 
     private async Task NotifyChangedAsync()
     {

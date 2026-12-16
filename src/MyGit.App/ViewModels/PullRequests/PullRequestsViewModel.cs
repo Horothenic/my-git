@@ -397,6 +397,11 @@ public sealed partial class PullRequestsViewModel : ObservableObject
                 return;
             }
 
+            // The button, the branch picker and the Stacks card show it now, before assigning and asking GitHub again.
+            _byBranch = new Dictionary<string, PullRequestInfo>(_byBranch) { [head] = created };
+            ShowCurrent();
+            PullRequestsChanged?.Invoke(_byBranch);
+
             var problems = await ApplyAssignmentAsync(dialog, repository, created);
             var note = AssignmentNote(dialog).Trim(' ', '(', ')');
             NoticeRaised?.Invoke(new Notice($"Pull request #{created.Number} created",
