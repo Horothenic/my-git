@@ -68,6 +68,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PullRequests.NoticeRaised += Sync.ShowNotice;
         PullRequests.MessageRaised += ShowMessage;
         Stacks = createStacks(pullRequests, branches);
+        Stacks.BranchShowing += ShowBranch;
         // GitHub answered (in the background): the Stacks cards show the new PR badges.
         PullRequests.PullRequestsChanged += changed =>
         {
@@ -321,7 +322,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (Branches.IsSwitching)
+        if (Branches.IsSwitching || Stacks.IsSwitching)
         {
             return; // git is halfway through a switch (the watcher saw it start): the refresh after it reads it all
         }
