@@ -87,7 +87,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Operation.Ended += Stacks.OnOperationEnded;
         // "Stopped on a conflict…" no longer applies once it's over.
         Operation.Ended += _ => Notifications.CloseWhere(toast => toast.Title.Contains("conflict", StringComparison.OrdinalIgnoreCase));
-        Sync.RemoteUpdated += () => PullRequests.RefreshAsync(CurrentRepository?.Path, Changes.BranchName.Length > 0 ? Changes.BranchName : null, askGitHub: true);
+        Sync.RemoteUpdated += () => CurrentRepository is { } open
+            ? RefreshPullRequestsAsync(open.Path, Changes.BranchName.Length > 0 ? Changes.BranchName : null, askGitHub: true)
+            : Task.CompletedTask;
         Operation.MessageRaised += ShowMessage;
         Operation.NoticeRaised += Sync.ShowNotice;
         Operation.RepositoryChanged += RefreshAsync;

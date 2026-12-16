@@ -334,7 +334,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             CheckBoxText: "Switch to the new branch",
             CheckBoxDefault: true));
 
-        if (answer is not null)
+        if (answer is not null && !_running)
         {
             // The row shows at once (and is the current one, when switching); the reload after the action has git's.
             ShowLocally(local => [.. local.Select(branch => answer.IsChecked ? branch with { IsCurrent = false } : branch),
@@ -750,6 +750,13 @@ public sealed partial class BranchesViewModel : ObservableObject
         IsSwitching = true;
         SwitchShowing?.Invoke(target); // before the picker's fade and git: it reacts at once
         await Task.Delay(Controls.PopupFade.Duration);
+        if (_running)
+        {
+            // Another branch action started during the fade: this switch doesn't run, so nothing stays "switching".
+            IsSwitching = false;
+            SwitchShowing?.Invoke(null);
+            return;
+        }
 
         await RunAsync(async () =>
         {
