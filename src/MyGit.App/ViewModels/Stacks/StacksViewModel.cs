@@ -400,6 +400,7 @@ public sealed partial class StacksViewModel : ObservableObject
 
         if (answer is not null)
         {
+            ShowNewOnTop(answer.Name, current);
             await RunAsync(async () =>
             {
                 await _stacks.CreateOnTopAsync(repository, answer.Name, _trunk);
@@ -428,6 +429,7 @@ public sealed partial class StacksViewModel : ObservableObject
 
         if (answer is not null)
         {
+            ShowNewOnTop(answer.Name, top);
             await RunAsync(async () =>
             {
                 await _stacks.CreateOnTopAsync(repository, answer.Name, _trunk, onto: top);
@@ -769,6 +771,24 @@ public sealed partial class StacksViewModel : ObservableObject
         SelectStackWith(chain[0]);
     }
 
+    /// <summary>A branch is being created and switched to from here: the window shows it before git is done.</summary>
+    public event Action<string?>? BranchShowing;
+
+    /// <summary>Creating and switching to a branch: a refresh now would read git halfway.</summary>
+    public bool IsSwitching { get; private set; }
+
+    // "Stack on top" / "+": the new card shows on top of the stack shown (when it's that stack), as the current one.
+    private void ShowNewOnTop(string name, string onto)
+    {
+        if (Branches.FirstOrDefault()?.Name == onto)
+        {
+            Branches.Insert(0, new StackBranchViewModel(new StackEntry(name, onto, null, 0, false), null, null, false, this));
+        }
+
+        IsSwitching = true;
+        BranchShowing?.Invoke(name); // marks the card, the toolbar and the PR button (Stacks.ShowCurrent among them)
+    }
+
     public Task SwitchToAsync(StackBranchViewModel branch) => _branchList.SwitchToAsync(branch.Name);
 
     public async Task RemoveFromStackAsync(StackBranchViewModel branch)
@@ -783,6 +803,7 @@ public sealed partial class StacksViewModel : ObservableObject
                 "The branch and its commits stay. My Git just stops treating it as part of the stack; the branch above it (if any) then builds on the one below.",
                 "Take out"))
         {
+            Branches.Remove(branch); // at once; the refresh after it has git's view (it comes back if that failed)
             await RunAsync(() => _stacks.RemoveAsync(repository, branch.Name));
         }
     }
@@ -1025,6 +1046,7 @@ public sealed partial class StacksViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+            IsSwitching = false;
         }
 
         if (RepositoryChanged is { } handler)

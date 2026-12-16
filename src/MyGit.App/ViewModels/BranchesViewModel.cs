@@ -336,6 +336,15 @@ public sealed partial class BranchesViewModel : ObservableObject
 
         if (answer is not null)
         {
+            // The row shows at once (and is the current one, when switching); the reload after the action has git's.
+            ShowLocally(local => [.. local.Select(branch => answer.IsChecked ? branch with { IsCurrent = false } : branch),
+                new LocalBranch(answer.Name, null, 0, 0, answer.IsChecked, false)]);
+            if (answer.IsChecked)
+            {
+                IsSwitching = true;
+                SwitchShowing?.Invoke(answer.Name);
+            }
+
             await RunAsync(async () =>
             {
                 await _history.CreateBranchAsync(repository, answer.Name, startPoint, answer.IsChecked);
@@ -461,6 +470,7 @@ public sealed partial class BranchesViewModel : ObservableObject
 
         if (answer is not null)
         {
+            ShowLocally(local => local.Select(branch => branch.Name == item.Name ? branch with { Name = answer.Name } : branch));
             await RunAsync(async () =>
             {
                 await _branches.RenameAsync(repository, item.Name, answer.Name);
@@ -505,6 +515,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             alsoOnGitHub = await ConfirmDeleteOnGitHubAsync([item.Branch]);
         }
 
+        ShowLocally(local => local.Where(branch => branch.Name != item.Name));
         await RunAsync(async () =>
         {
             if (await _branches.DeleteAsync(repository, item.Name) == DeleteOutcome.NotMerged)
@@ -580,6 +591,7 @@ public sealed partial class BranchesViewModel : ObservableObject
             alsoOnGitHub = await ConfirmDeleteOnGitHubAsync([branch]);
         }
 
+        ShowLocally(local => local.Where(other => other.Name != branch.Name));
         await RunAsync(async () =>
         {
             await _branches.DeleteAsync(repository, branch.Name, force: true);
@@ -620,6 +632,8 @@ public sealed partial class BranchesViewModel : ObservableObject
         var alsoOnGitHub = card.AlsoOnGitHub && await ConfirmDeleteOnGitHubAsync(
             chosen.Select(row => branches.First(item => item.Branch.Name == row.Name).Branch).ToList());
 
+        var going = chosen.Select(row => row.Name).ToHashSet(StringComparer.Ordinal);
+        ShowLocally(local => local.Where(branch => !going.Contains(branch.Name)));
         await RunAsync(async () =>
         {
             foreach (var row in chosen)
@@ -714,6 +728,14 @@ public sealed partial class BranchesViewModel : ObservableObject
     public void ShowCurrent(string? branch)
     {
         _all = _all with { Local = [.. _all.Local.Select(local => local with { IsCurrent = local.Name == branch })] };
+        ApplyFilter();
+    }
+
+    // A branch action shows in the list at once, before git; the reload after it (ReloadKeepingAsync, or the
+    // refresh) puts back what's true, so a refused one comes back.
+    private void ShowLocally(Func<IReadOnlyList<LocalBranch>, IEnumerable<LocalBranch>> change)
+    {
+        _all = _all with { Local = [.. change(_all.Local)] };
         ApplyFilter();
     }
 
@@ -873,6 +895,10 @@ public sealed partial class BranchesViewModel : ObservableObject
         {
             SwitchShowing?.Invoke(null); // it didn't happen: what's true until the refresh below says it all again
             MessageRaised?.Invoke(exception is GitCommandException git ? GitErrorText.Describe(git) : exception.Message);
+            if (_repositoryPath is { } repository)
+            {
+                await ReloadKeepingAsync(repository, null); // rows shown before git (ShowLocally) come back as git has them
+            }
         }
         finally
         {

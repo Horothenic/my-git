@@ -307,7 +307,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await RunAsync(_ => resolve(conflict.Path));
+        await RunShowingAsync(() => _resolving.Add(conflict.Path), () => _resolving.Remove(conflict.Path), _ => resolve(conflict.Path));
     }
 
     private async Task LoadMergeToolsAsync(FileChange? conflict)
@@ -466,6 +466,10 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         _sideConflicts = null;
         _moves.Clear(); // the last repository's moves don't apply to this one's files
         _committed.Clear();
+        _stashing.Clear();
+        _stashingAll = false;
+        _stashesGoing.Clear();
+        _resolving.Clear();
         _discarding.Clear();
         _discardingAll = false;
         IsShowingHidden = false;
@@ -917,7 +921,11 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         }
 
         var message = answer.Name.Length > 0 ? answer.Name : null;
-        await RunAsync(async path =>
+        var only = answer.IsChecked ? FilesOf(selection).Select(file => file.Path).ToList() : null;
+        await RunShowingAsync(
+            () => { if (only is null) { _stashingAll = true; } else { _stashing.UnionWith(only); } },
+            () => { if (only is null) { _stashingAll = false; } else { _stashing.ExceptWith(only); } },
+            async path =>
         {
             if (!await _stashes.PushAsync(path, message, answer.IsChecked ? selectedPaths : null))
             {
@@ -956,7 +964,11 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        await RunAsync(path => _stashes.DropAsync(path, item.Stash));
+        var sha = item.Stash.Sha;
+        await RunShowingAsync(
+            () => { _stashesGoing.Add(sha); Stashes.Remove(item); OnPropertyChanged(nameof(StashCount)); OnPropertyChanged(nameof(HasStashes)); },
+            () => _stashesGoing.Remove(sha),
+            path => _stashes.DropAsync(path, item.Stash));
     }
 
     partial void OnSelectedStashChanged(StashItemViewModel? value) => _ = LoadStashFilesAsync(value);
@@ -993,7 +1005,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     private async Task RefreshStashesAsync(string repository)
     {
-        var list = await _stashes.ListAsync(repository);
+        var list = (await _stashes.ListAsync(repository)).Where(stash => !_stashesGoing.Contains(stash.Sha)).ToList();
 
         // Only rebuild when something changed, so the selection survives auto-refresh.
         if (list.Select(s => s.Sha).SequenceEqual(Stashes.Select(s => s.Stash.Sha)))
@@ -1227,10 +1239,12 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
     private void UpdateTrees()
     {
         // Conflicts get their own list above Unstaged, and are never hidden.
-        var conflicts = _sideConflicts ?? _status.Unstaged.Where(change => change.Kind == ChangeKind.Conflicted).ToList();
+        var conflicts = (_sideConflicts ?? _status.Unstaged.Where(change => change.Kind == ChangeKind.Conflicted))
+            .Where(change => !_resolving.Contains(change.Path)).ToList();
         // Files being discarded in the background are already gone, and ones being staged or unstaged already moved.
-        var unstagedNow = (_discardingAll ? [] : _status.Unstaged.Where(change => !_discarding.Contains(change.Path))).ToList();
-        var stagedNow = _discardingAll ? [] : _status.Staged;
+        var unstagedNow = (_discardingAll || _stashingAll ? []
+            : _status.Unstaged.Where(change => !_discarding.Contains(change.Path) && !_stashing.Contains(change.Path) && !_resolving.Contains(change.Path))).ToList();
+        var stagedNow = _discardingAll || _stashingAll ? [] : _status.Staged.Where(change => !_stashing.Contains(change.Path)).ToList();
         var toStaged = unstagedNow.Where(change => IsMoving(change.Path, toStaged: true))
             .Select(change => change.Kind == ChangeKind.Untracked ? change with { Kind = ChangeKind.Added } : change);
         var toUnstaged = stagedNow.Where(change => IsMoving(change.Path, toStaged: false))
@@ -1285,6 +1299,40 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
         var node = (Diff.IsStaged ? Staged : Unstaged).FindFile(shown.Path);
         return Diff.ShowAsync(RepositoryPath ?? string.Empty, node?.Change, Diff.IsStaged);
+    }
+
+    // Stashing, dropping a stash and resolving a conflict show at once; they stay shown until a status read that
+    // started after git was done (like staging), and whatever git refused comes back with that read.
+    private readonly HashSet<string> _stashing = new(StringComparer.Ordinal);
+    private bool _stashingAll;
+    private readonly HashSet<string> _stashesGoing = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _resolving = new(StringComparer.Ordinal);
+
+    private async Task RunShowingAsync(Action show, Action settle, Func<string, Task> action)
+    {
+        if (RepositoryPath is not { } repository)
+        {
+            return;
+        }
+
+        show();
+        UpdateTrees();
+        await _gitQueue.WaitAsync(); // after stages still running, like a commit
+        try
+        {
+            await action(repository);
+        }
+        catch (Exception exception) when (exception is GitCommandException or IOException or UnauthorizedAccessException)
+        {
+            MessageRaised?.Invoke(exception.Message);
+        }
+        finally
+        {
+            Settle(settle);
+            _gitQueue.Release();
+        }
+
+        await RefreshAsync();
     }
 
     private async Task RunAsync(Func<string, Task> action)
