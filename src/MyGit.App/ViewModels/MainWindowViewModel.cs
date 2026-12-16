@@ -67,6 +67,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PullRequests.NoticeRaised += Sync.ShowNotice;
         PullRequests.MessageRaised += ShowMessage;
         Stacks = createStacks(pullRequests, branches);
+        // GitHub answered (in the background): the Stacks cards show the new PR badges.
+        PullRequests.PullRequestsChanged += changed =>
+        {
+            if (CurrentRepository is { } repository)
+            {
+                _ = Stacks.RefreshAsync(repository.Path, Changes.BranchName.Length > 0 ? Changes.BranchName : null, Operation.IsActive);
+            }
+        };
         WatchActivity(); // after Stacks exists: it follows Stacks' busy flag too
         Stacks.MessageRaised += ShowMessage;
         Stacks.NoticeRaised += Sync.ShowNotice;
@@ -329,12 +337,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Changes.Operation = Operation.Side is { IsCherryPick: true } picking ? Operation.State with { Branch = picking.Branch } : Operation.State;
             Changes.ConflictsPath = Operation.Side?.SidePath; // a rebase running aside has its conflicts there
 
-            // The file lists first: the rest (History, and GitHub for the pull request) can take seconds, and until
-            // then a branch switch would still show the last branch's files.
+            // What a branch switch changes first (the files, the Stacks tab), then the rest. GitHub (the pull
+            // requests) is asked in the background at the end: nothing here waits for the network.
             await Changes.RefreshAsync();
+            await Stacks.RefreshAsync(CurrentRepository.Path, branch, Operation.IsActive);
             await Sync.RefreshAsync(CurrentRepository.Path);
-            await History.RefreshAsync(CurrentRepository.Path);
             await Undo.RefreshAsync(CurrentRepository.Path);
+            await History.RefreshAsync(CurrentRepository.Path);
 
             // git detaches HEAD while it rebases; say what's really going on.
             if (branch is null && Operation.State is { Kind: Core.Operations.OperationKind.Rebase, Branch: { } rebasing })
@@ -356,8 +365,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 _askedGitHubAt = DateTime.UtcNow;
             }
 
-            await PullRequests.RefreshAsync(CurrentRepository.Path, branch, askGitHub);
-            await Stacks.RefreshAsync(CurrentRepository.Path, branch, Operation.IsActive);
+            _ = RefreshPullRequestsAsync(CurrentRepository.Path, branch, askGitHub);
+        }
+        catch (GitCommandException exception)
+        {
+            ShowMessage(exception.Message);
+        }
+    }
+
+    // The pull request button, and GitHub's answer for every branch, in the background. When GitHub's list changes,
+    // the Stacks cards (their PR badges) are drawn again.
+    private async Task RefreshPullRequestsAsync(string repositoryPath, string? branch, bool askGitHub)
+    {
+        try
+        {
+            await PullRequests.RefreshAsync(repositoryPath, branch, askGitHub);
         }
         catch (GitCommandException exception)
         {

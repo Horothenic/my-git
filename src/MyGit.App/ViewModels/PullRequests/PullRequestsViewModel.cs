@@ -137,13 +137,21 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         }
 
         Branch = branch;
+        ShowCurrent(); // from what GitHub said last: right away, before asking it again
 
         if (askGitHub && _repository is { } repository && _pullRequests.IsSignedIn)
         {
             try
             {
-                _branches = await _pullRequests.GetBranchesAsync(repository);
-                _byBranch = PullRequestService.ByBranch(await _pullRequests.ListAsync(repository));
+                var branches = await _pullRequests.GetBranchesAsync(repository);
+                var byBranch = PullRequestService.ByBranch(await _pullRequests.ListAsync(repository));
+                if (_repositoryPath != repositoryPath)
+                {
+                    return; // another repository was opened while GitHub answered
+                }
+
+                _branches = branches;
+                _byBranch = byBranch;
                 PullRequestsChanged?.Invoke(_byBranch);
                 if (_finishingOnGitHub is { } finishing && _byBranch.TryGetValue(finishing, out var finished))
                 {
@@ -165,7 +173,13 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             }
         }
 
-        Current = branch is not null ? _byBranch.GetValueOrDefault(branch) : null;
+        ShowCurrent();
+    }
+
+    // The branch shown is the newest one asked for: a slower, older call finishing last doesn't put back its branch's PR.
+    private void ShowCurrent()
+    {
+        Current = Branch is { } shown ? _byBranch.GetValueOrDefault(shown) : null;
         OnPropertyChanged(nameof(IsAvailable));
         OnPropertyChanged(nameof(ToolTip));
     }
