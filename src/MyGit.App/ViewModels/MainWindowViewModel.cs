@@ -64,6 +64,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Branches.CopyText = text => CopyText?.Invoke(text) ?? Task.CompletedTask;
         Sync.NoticeRaised += ShowNotice;
         PullRequests.PullRequestsChanged += Branches.ApplyPullRequests;
+        Branches.SwitchShowing += ShowBranch;
         PullRequests.NoticeRaised += Sync.ShowNotice;
         PullRequests.MessageRaised += ShowMessage;
         Stacks = createStacks(pullRequests, branches);
@@ -320,6 +321,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        if (Branches.IsSwitching)
+        {
+            return; // git is halfway through a switch (the watcher saw it start): the refresh after it reads it all
+        }
+
         if (CurrentRepository.IsMissing)
         {
             ShowMessage($"\"{CurrentRepository.Path}\" no longer exists.");
@@ -330,6 +336,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         try
         {
             var branch = await _repositoryService.GetCurrentBranchAsync(CurrentRepository.Path);
+            _branchOnDisk = branch;
             BranchName = branch ?? "Detached HEAD";
             Changes.BranchName = branch ?? string.Empty;
             await Operation.RefreshAsync(CurrentRepository.Path);
@@ -371,6 +378,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             ShowMessage(exception.Message);
         }
+    }
+
+    // The branch git said last (what a refused switch goes back to).
+    private string? _branchOnDisk;
+
+    // A branch switch, shown before git is done (or, with null, put back when git refused it): the branch name,
+    // the picker's check mark, the Stacks card, History's current branch and the PR button.
+    private void ShowBranch(string? switchingTo)
+    {
+        var shown = switchingTo ?? _branchOnDisk;
+        BranchName = shown ?? "Detached HEAD";
+        History.CurrentBranch = shown;
+        Branches.ShowCurrent(shown);
+        Stacks.ShowCurrent(shown);
+        PullRequests.ShowBranch(shown);
     }
 
     // The pull request button, and GitHub's answer for every branch, in the background. When GitHub's list changes,

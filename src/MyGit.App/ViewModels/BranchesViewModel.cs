@@ -701,14 +701,32 @@ public sealed partial class BranchesViewModel : ObservableObject
 
     public string MergedText => MergedCount == 1 ? "1 branch was merged on GitHub" : $"{MergedCount} branches were merged on GitHub";
 
+    /// <summary>
+    /// A switch is showing (the branch it goes to), or showing what's true again (null) because git refused it or
+    /// asks first. The window moves its branch name, the Stacks card and the PR button with it, before git is done.
+    /// </summary>
+    public event Action<string?>? SwitchShowing;
+
+    /// <summary>A switch is running: a refresh now would read git halfway and put the old branch back for a moment.</summary>
+    public bool IsSwitching { get; private set; }
+
+    /// <summary>The picker's check mark on <paramref name="branch"/> (the switch shown before git is done).</summary>
+    public void ShowCurrent(string? branch)
+    {
+        _all = _all with { Local = [.. _all.Local.Select(local => local with { IsCurrent = local.Name == branch })] };
+        ApplyFilter();
+    }
+
     private async Task SwitchWithAsync(string target, Func<bool, Task<SwitchOutcome>> switchTo)
     {
-        if (_repositoryPath is null)
+        if (_repositoryPath is null || _running)
         {
             return;
         }
 
         ClosePicker();
+        IsSwitching = true;
+        SwitchShowing?.Invoke(target); // before the picker's fade and git: it reacts at once
         await Task.Delay(Controls.PopupFade.Duration);
 
         await RunAsync(async () =>
@@ -717,6 +735,7 @@ public sealed partial class BranchesViewModel : ObservableObject
 
             if (outcome == SwitchOutcome.NeedsStash)
             {
+                SwitchShowing?.Invoke(null); // not switched (yet): the question is asked from where you are
                 var choice = await _dialogs.ChooseAsync(
                     $"Your uncommitted changes would be lost by switching to {target}",
                     "Stash them, switch, and bring them back on the new branch. If they clash with that branch, they stay safe in the stash.",
@@ -727,6 +746,7 @@ public sealed partial class BranchesViewModel : ObservableObject
                     return;
                 }
 
+                SwitchShowing?.Invoke(target);
                 outcome = await switchTo(true);
             }
 
@@ -851,11 +871,13 @@ public sealed partial class BranchesViewModel : ObservableObject
         }
         catch (Exception exception) when (exception is GitCommandException or InvalidOperationException)
         {
+            SwitchShowing?.Invoke(null); // it didn't happen: what's true until the refresh below says it all again
             MessageRaised?.Invoke(exception is GitCommandException git ? GitErrorText.Describe(git) : exception.Message);
         }
         finally
         {
             _running = false;
+            IsSwitching = false;
         }
 
         if (RepositoryChanged is { } handler)
