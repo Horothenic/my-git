@@ -35,6 +35,27 @@ public sealed class AccessTests
         Assert.Contains("Settings > Agents", await response.Content.ReadAsStringAsync());
     }
 
+    // A 401 on these tells a client to sign in with OAuth, which My Git doesn't have: it then never sends its token.
+    [Theory]
+    [InlineData("GET", "/.well-known/oauth-protected-resource")]
+    [InlineData("GET", "/.well-known/oauth-protected-resource/mcp")]
+    [InlineData("GET", "/.well-known/oauth-authorization-server")]
+    [InlineData("POST", "/register")]
+    public async Task OAuth_paths_are_not_found_so_clients_keep_using_their_token(string method, string path)
+    {
+        await using var fixture = await AgentServerFixture.StartAsync();
+        using var http = new HttpClient();
+        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(new Uri(fixture.Server.Address), path))
+        {
+            Content = method == "POST" ? new StringContent("{}", Encoding.UTF8, "application/json") : null,
+        };
+
+        using var response = await http.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Contains("no OAuth", await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task A_paired_token_gets_in()
     {
