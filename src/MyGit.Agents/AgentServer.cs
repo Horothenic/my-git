@@ -94,6 +94,16 @@ public sealed class AgentServer : IAsyncDisposable
         // The token check, before MCP: no token, or one that isn't paired (or was revoked), is refused.
         app.Use(async (context, next) =>
         {
+            // Only /mcp exists. Anything else, like OAuth's discovery and registration paths, is "not found", not
+            // "unauthorized": a 401 there tells an MCP client to sign in with OAuth (which My Git doesn't have), and
+            // it then fails with "Dynamic Client Registration rejected" instead of sending its token.
+            if (!context.Request.Path.StartsWithSegments(Route))
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                await context.Response.WriteAsync("My Git has no OAuth: send the token from Settings > Agents as \"Authorization: Bearer <token>\" to /mcp.");
+                return;
+            }
+
             var header = context.Request.Headers.Authorization.ToString();
             var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : null;
             if (agents.FindByToken(token) is not { } agent)
