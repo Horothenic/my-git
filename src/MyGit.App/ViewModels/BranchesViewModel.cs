@@ -84,6 +84,13 @@ public sealed partial class LocalBranchItemViewModel(LocalBranch branch, Branche
 
     public bool IsPullRequestClosed => PullRequest?.State == MyGit.GitHub.PullRequests.PullRequestState.Closed;
 
+    /// <summary>Being deleted on GitHub: the row stays, faded, until it's gone there.</summary>
+    public bool IsDeleting { get; init; }
+
+    public bool IsNotDeleting => !IsDeleting;
+
+    public double RowOpacity => IsDeleting ? 0.55 : 1;
+
     /// <summary>"↑1 ↓4", "not published", "deleted on GitHub", or "" when in sync.</summary>
     public string TrackingText =>
         Branch.Upstream is null ? "not published" :
@@ -103,6 +110,15 @@ public sealed partial class RemoteBranchItemViewModel(RemoteBranch branch, Branc
     public string? When { get; init; }
 
     public bool HasWhen => When is not null;
+
+    /// <summary>Being deleted on GitHub (by an agent): the row stays, faded, until it's gone.</summary>
+    public bool IsDeleting { get; init; }
+
+    public bool IsNotDeleting => !IsDeleting;
+
+    public double RowOpacity => IsDeleting ? 0.55 : 1;
+
+    public bool ShowsWhen => HasWhen && !IsDeleting;
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
@@ -515,29 +531,36 @@ public sealed partial class BranchesViewModel : ObservableObject
             alsoOnGitHub = await ConfirmDeleteOnGitHubAsync([item.Branch]);
         }
 
-        ShowLocally(local => local.Where(branch => branch.Name != item.Name));
+        ShowDeleting([item.Name], alsoOnGitHub);
         await RunAsync(async () =>
         {
-            if (await _branches.DeleteAsync(repository, item.Name) == DeleteOutcome.NotMerged)
+            try
             {
-                if (!await _dialogs.ConfirmAsync(
-                        $"{item.Name} has commits that aren't anywhere else",
-                        "They're not merged into another branch or pushed. Deleting the branch loses them " +
-                        "(they can still be recovered for a while with git reflog).",
-                        "Delete anyway"))
+                if (await _branches.DeleteAsync(repository, item.Name) == DeleteOutcome.NotMerged)
                 {
-                    return;
+                    if (!await _dialogs.ConfirmAsync(
+                            $"{item.Name} has commits that aren't anywhere else",
+                            "They're not merged into another branch or pushed. Deleting the branch loses them " +
+                            "(they can still be recovered for a while with git reflog).",
+                            "Delete anyway"))
+                    {
+                        return;
+                    }
+
+                    await _branches.DeleteAsync(repository, item.Name, force: true);
                 }
 
-                await _branches.DeleteAsync(repository, item.Name, force: true);
-            }
+                if (alsoOnGitHub)
+                {
+                    await _branches.DeleteOnRemoteAsync(repository, onGitHub!);
+                }
 
-            if (alsoOnGitHub)
+                NoticeRaised?.Invoke(new Notice("Branch deleted", alsoOnGitHub ? $"{item.Name}, here and on GitHub" : item.Name));
+            }
+            finally
             {
-                await _branches.DeleteOnRemoteAsync(repository, onGitHub!);
+                _deletingOnGitHub.Remove(item.Name);
             }
-
-            NoticeRaised?.Invoke(new Notice("Branch deleted", alsoOnGitHub ? $"{item.Name}, here and on GitHub" : item.Name));
         });
         await ReloadKeepingAsync(repository, null);
     }
@@ -591,16 +614,23 @@ public sealed partial class BranchesViewModel : ObservableObject
             alsoOnGitHub = await ConfirmDeleteOnGitHubAsync([branch]);
         }
 
-        ShowLocally(local => local.Where(other => other.Name != branch.Name));
+        ShowDeleting([branch.Name], alsoOnGitHub);
         await RunAsync(async () =>
         {
-            await _branches.DeleteAsync(repository, branch.Name, force: true);
-            if (alsoOnGitHub)
+            try
             {
-                await _branches.DeleteOnRemoteAsync(repository, branch.Upstream!);
-            }
+                await _branches.DeleteAsync(repository, branch.Name, force: true);
+                if (alsoOnGitHub)
+                {
+                    await _branches.DeleteOnRemoteAsync(repository, branch.Upstream!);
+                }
 
-            NoticeRaised?.Invoke(new Notice("Branch deleted", alsoOnGitHub ? $"{branch.Name}, here and on GitHub" : branch.Name));
+                NoticeRaised?.Invoke(new Notice("Branch deleted", alsoOnGitHub ? $"{branch.Name}, here and on GitHub" : branch.Name));
+            }
+            finally
+            {
+                _deletingOnGitHub.Remove(branch.Name);
+            }
         });
     }
 
@@ -632,17 +662,27 @@ public sealed partial class BranchesViewModel : ObservableObject
         var alsoOnGitHub = card.AlsoOnGitHub && await ConfirmDeleteOnGitHubAsync(
             chosen.Select(row => branches.First(item => item.Branch.Name == row.Name).Branch).ToList());
 
-        var going = chosen.Select(row => row.Name).ToHashSet(StringComparer.Ordinal);
-        ShowLocally(local => local.Where(branch => !going.Contains(branch.Name)));
+        // Only here: gone at once. Also on GitHub: faded with "Deleting on GitHub…" until it's gone there.
+        ShowLocally(local => local.Where(branch => !chosen.Any(row => row.Name == branch.Name && (!alsoOnGitHub || row.Upstream is null))));
+        ShowDeleting(alsoOnGitHub ? chosen.Where(row => row.Upstream is not null).Select(row => row.Name) : [], true);
         await RunAsync(async () =>
         {
             foreach (var row in chosen)
             {
-                await _branches.DeleteAsync(repository, row.Name, force: true);
-                if (alsoOnGitHub && row.Upstream is { } upstream)
+                try
                 {
-                    await _branches.DeleteOnRemoteAsync(repository, upstream);
+                    await _branches.DeleteAsync(repository, row.Name, force: true);
+                    if (alsoOnGitHub && row.Upstream is { } upstream)
+                    {
+                        await _branches.DeleteOnRemoteAsync(repository, upstream);
+                    }
                 }
+                finally
+                {
+                    _deletingOnGitHub.Remove(row.Name);
+                }
+
+                ShowLocally(local => local.Where(branch => branch.Name != row.Name)); // gone here and there: off the list
             }
 
             var where = alsoOnGitHub && chosen.Any(row => row.Upstream is not null) ? ", here and on GitHub" : string.Empty;
@@ -729,6 +769,27 @@ public sealed partial class BranchesViewModel : ObservableObject
     {
         _all = _all with { Local = [.. _all.Local.Select(local => local with { IsCurrent = local.Name == branch })] };
         ApplyFilter();
+    }
+
+    // Branches (local names, or "origin/x") being deleted on GitHub: their rows stay, faded, until it's done.
+    private readonly HashSet<string> _deletingOnGitHub = new(StringComparer.Ordinal);
+
+    private bool IsDeletingOnGitHub(string name) => _deletingOnGitHub.Contains(name);
+
+    // Deleting: only here, the rows go at once; also on GitHub, they stay faded with "Deleting on GitHub…" (the reload
+    // after it puts back what's true, so one GitHub refused comes back as it was).
+    private void ShowDeleting(IEnumerable<string> names, bool alsoOnGitHub)
+    {
+        var going = names.ToHashSet(StringComparer.Ordinal);
+        if (alsoOnGitHub)
+        {
+            _deletingOnGitHub.UnionWith(going);
+            ApplyFilter();
+        }
+        else
+        {
+            ShowLocally(local => local.Where(branch => !going.Contains(branch.Name)));
+        }
     }
 
     // A branch action shows in the list at once, before git; the reload after it (ReloadKeepingAsync, or the
@@ -819,6 +880,7 @@ public sealed partial class BranchesViewModel : ObservableObject
                 InteractiveRebaseText = current is null ? "Interactively rebase onto this…" : $"Interactively rebase {current} onto {branch.Name}…",
                 PullRequest = _pullRequests.GetValueOrDefault(branch.Name),
                 IsSafelyMerged = _safelyMerged.Contains(branch.Name),
+                IsDeleting = IsDeletingOnGitHub(branch.Name) || branch.Upstream is { } upstream && IsDeletingOnGitHub(upstream),
             });
         }
 
@@ -829,14 +891,14 @@ public sealed partial class BranchesViewModel : ObservableObject
         var matching = searching ? _all.Remote.Where(b => Matches(b.Name)).ToList() : [];
         foreach (var branch in matching.Take(MaxRemoteShown))
         {
-            Remote.Add(new RemoteBranchItemViewModel(branch, this));
+            Remote.Add(new RemoteBranchItemViewModel(branch, this) { IsDeleting = IsDeletingOnGitHub(branch.Name) || IsDeletingOnGitHub(branch.LocalName) });
         }
 
         if (!searching)
         {
             foreach (var branch in _all.Yours.Take(MaxYoursShown))
             {
-                Remote.Add(new RemoteBranchItemViewModel(branch, this) { When = branch.LastCommitWhen });
+                Remote.Add(new RemoteBranchItemViewModel(branch, this) { When = branch.LastCommitWhen, IsDeleting = IsDeletingOnGitHub(branch.Name) || IsDeletingOnGitHub(branch.LocalName) });
             }
         }
 

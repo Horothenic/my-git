@@ -456,7 +456,7 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LocalBranchItemViewModel">
                     <Button Classes="list-row picker-row" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}"
-                            Command="{Binding SelectCommand}">
+                            Command="{Binding SelectCommand}" IsEnabled="{Binding IsNotDeleting}" Opacity="{Binding RowOpacity}">
                       <Button.ContextMenu>
                         <ContextMenu>
                           <MenuItem Header="Copy branch name" Command="{Binding CopyNameCommand}" />
@@ -486,7 +486,12 @@
                                 Classes.merged="{Binding IsPullRequestMerged}" Classes.closed="{Binding IsPullRequestClosed}">
                           <TextBlock Text="{Binding PullRequestBadge}" />
                         </Border>
-                        <TextBlock Grid.Column="3" Classes="caption" Text="{Binding TrackingText}" VerticalAlignment="Top" Margin="0,4,0,0" />
+                        <TextBlock Grid.Column="3" Classes="caption" Text="{Binding TrackingText}" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding IsNotDeleting}" />
+                        <!-- Deleting on GitHub: it stays, faded, until GitHub says it's gone (it comes back if GitHub refuses) -->
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding IsDeleting}">
+                          <mi:MaterialIcon Kind="Loading" Width="12" Height="12" Classes="spin" Foreground="{DynamicResource AccentBrush}" />
+                          <TextBlock Classes="caption" Text="Deleting on GitHub…" />
+                        </StackPanel>
                       </Grid>
                     </Button>
                   </DataTemplate>
@@ -497,7 +502,8 @@
               <ItemsControl x:Name="RemoteBranchRows" ItemsSource="{Binding Branches.Remote}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:RemoteBranchItemViewModel">
-                    <Button Classes="list-row picker-row" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                    <Button Classes="list-row picker-row" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}"
+                            IsEnabled="{Binding IsNotDeleting}" Opacity="{Binding RowOpacity}">
                       <Button.ContextMenu>
                         <ContextMenu>
                           <MenuItem Header="Copy branch name" Command="{Binding CopyNameCommand}" />
@@ -510,7 +516,11 @@
                         <mi:MaterialIcon Grid.Column="0" Kind="CloudOutline" Width="18" Height="18" VerticalAlignment="Top" Margin="0,3,0,0"
                                          Foreground="{DynamicResource TextSecondaryBrush}" />
                         <TextBlock Grid.Column="1" Classes="branch-name" Text="{Binding Name}" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding When}" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding HasWhen}" />
+                        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding When}" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding ShowsWhen}" />
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding IsDeleting}">
+                          <mi:MaterialIcon Kind="Loading" Width="12" Height="12" Classes="spin" Foreground="{DynamicResource AccentBrush}" />
+                          <TextBlock Classes="caption" Text="Deleting on GitHub…" />
+                        </StackPanel>
                       </Grid>
                     </Button>
                   </DataTemplate>
