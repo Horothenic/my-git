@@ -291,6 +291,32 @@ public sealed partial class StacksViewModel : ObservableObject
         _ => null,
     };
 
+    // Set while what's shown is an agent's (not one of yours).
+    private bool _agentWorking;
+
+    /// <summary>
+    /// An agent's stack action on the stack holding <paramref name="branch"/> (the current branch when null), or None
+    /// when it's done: its button and cards show it, as if you'd pressed it. Yours, if one runs, stays shown.
+    /// </summary>
+    public void ShowAgentWork(StackWork work, string? branch, string? agent)
+    {
+        if (work != StackWork.None && (Working == StackWork.None || _agentWorking))
+        {
+            var on = branch ?? _currentBranch;
+            var stack = Stacks.FirstOrDefault(item => on is not null && item.Stack.Contains(on))?.Name;
+            if (Working != work || WorkingStack != stack || WorkingAgent != agent)
+            {
+                _agentWorking = true;
+                SetWork(work, stack, agent);
+            }
+        }
+        else if (work == StackWork.None && _agentWorking)
+        {
+            _agentWorking = false;
+            SetWork(StackWork.None, null);
+        }
+    }
+
     private void SetWork(StackWork work, string? stack, string? agent = null)
     {
         Working = work;

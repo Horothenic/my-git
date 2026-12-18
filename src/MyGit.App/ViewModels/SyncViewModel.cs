@@ -295,6 +295,24 @@ public sealed partial class SyncViewModel : ObservableObject
         }
     }
 
+    // Set while the spinner shows an agent's fetch, pull or push (not one of yours).
+    private bool _agentRunning;
+
+    /// <summary>An agent's fetch, pull or push (None: it's done): its button spins as if you'd pressed it.</summary>
+    public void ShowAgentWork(SyncOperation operation)
+    {
+        if (operation != SyncOperation.None && (Running == SyncOperation.None || _agentRunning))
+        {
+            _agentRunning = true;
+            Running = operation;
+        }
+        else if (operation == SyncOperation.None && _agentRunning)
+        {
+            _agentRunning = false;
+            Running = SyncOperation.None;
+        }
+    }
+
     private async Task RunAsync(SyncOperation operation, Func<string, Task> action)
     {
         if (_repositoryPath is not { } repository || IsBusy)

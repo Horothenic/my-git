@@ -57,6 +57,35 @@ public sealed class WriteToolsTests
         Assert.True(entry.WasUndone);
     }
 
+    [Fact]
+    public async Task A_change_says_when_it_starts_and_ends_so_the_window_can_show_it()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        await GitAsync(fixture, "branch", "other");
+        var said = new List<string>();
+        fixture.Activity.WorkStarted += work => said.Add($"start {work.Tool} {work.Subject} {work.Agent.Name}");
+        fixture.Activity.WorkEnded += work => said.Add($"end {work.Tool}");
+        fixture.Activity.Added += entry => said.Add($"added {entry.Tool}");
+
+        await OkAsync(client, "switch_branch", On(fixture, ("branch", "other")));
+
+        Assert.Equal([$"start switch_branch other {fixture.Activity.Entries[0].Agent.Name}", "end switch_branch", "added switch_branch"], said);
+    }
+
+    [Fact]
+    public async Task A_refused_change_never_shows_as_running()
+    {
+        var (fixture, client) = await StartAsync(AgentLevel.Read);
+        await using var _ = fixture;
+        var started = 0;
+        fixture.Activity.WorkStarted += _ => started++;
+
+        await RefusedAsync(client, "create_branch", On(fixture, ("name", "b")));
+
+        Assert.Equal(0, started);
+    }
+
     [Theory]
     [InlineData("stage")]
     [InlineData("commit")]

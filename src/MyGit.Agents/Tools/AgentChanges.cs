@@ -8,18 +8,30 @@ public sealed record ChangeDone(string Summary, Func<CancellationToken, Task<str
 
 /// <summary>
 /// Every change goes through here: the level check, the activity log entry (done or refused), and git's errors turned
-/// into messages for the agent.
+/// into messages for the agent. While it runs, the log says so (<see cref="AgentActivityLog.WorkStarted"/>), so My Git
+/// shows it as if the user had pressed the button.
 /// </summary>
 public sealed class AgentChanges(AgentCaller caller, AgentRepositories repositories, AgentActivityLog activity)
 {
-    public async Task<string> RunAsync(string repository, string tool, AgentLevel level, Func<RepositoryInfo, Task<ChangeDone>> run)
+    /// <param name="subject">What it's about, when the tool names it (a branch): the window shows the work there.</param>
+    public async Task<string> RunAsync(string repository, string tool, AgentLevel level, Func<RepositoryInfo, Task<ChangeDone>> run, string? subject = null)
     {
         var agent = caller.Agent;
         var info = repositories.Find(repository);
         try
         {
             caller.Require(level);
-            var done = await run(info);
+            ChangeDone done;
+            var work = activity.Begin(agent, info.Path, tool, subject);
+            try
+            {
+                done = await run(info);
+            }
+            finally
+            {
+                activity.End(work); // before the entry below, so the window stops showing it before it refreshes
+            }
+
             activity.Add(agent, info.Name, tool, done.Summary, undo: done.Undo);
             return done.Summary + ".";
         }

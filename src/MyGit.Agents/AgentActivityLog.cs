@@ -89,6 +89,9 @@ public sealed class AgentActivity(
     }
 }
 
+/// <summary>An agent's change that's running now: the window shows it where the user would see their own.</summary>
+public sealed record AgentWork(string Id, PairedAgent Agent, string RepositoryPath, string Tool, string? Subject);
+
 /// <summary>
 /// What agents changed since My Git started, newest first (the last 200). Reads aren't logged; changes and refused
 /// changes are. Thread-safe: tools add from server threads, the app reads it on its own.
@@ -103,6 +106,22 @@ public sealed class AgentActivityLog
 
     /// <summary>Raised on a server thread after an entry is added.</summary>
     public event Action<AgentActivity>? Added;
+
+    /// <summary>A change started (on a server thread). <see cref="WorkEnded"/> follows, before its entry is added.</summary>
+    public event Action<AgentWork>? WorkStarted;
+
+    public event Action<AgentWork>? WorkEnded;
+
+    private int _nextWork;
+
+    public AgentWork Begin(PairedAgent agent, string repositoryPath, string tool, string? subject)
+    {
+        var work = new AgentWork(Interlocked.Increment(ref _nextWork).ToString(System.Globalization.CultureInfo.InvariantCulture), agent, repositoryPath, tool, subject);
+        WorkStarted?.Invoke(work);
+        return work;
+    }
+
+    public void End(AgentWork work) => WorkEnded?.Invoke(work);
 
     public IReadOnlyList<AgentActivity> Entries
     {

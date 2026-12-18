@@ -424,6 +424,23 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         }
     }
 
+    private bool _agentBusy;
+
+    /// <summary>An agent creates or merges a pull request: the button spins as if you'd pressed it.</summary>
+    public void ShowAgentWork(bool working)
+    {
+        if (working && !IsBusy)
+        {
+            _agentBusy = true;
+            IsBusy = true;
+        }
+        else if (!working && _agentBusy)
+        {
+            _agentBusy = false;
+            IsBusy = false;
+        }
+    }
+
     private bool IsNotBusy() => !IsBusy;
 
     private bool HasPullRequestAndNotBusy() => Current is not null && !IsBusy;

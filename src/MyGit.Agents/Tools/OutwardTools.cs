@@ -185,7 +185,7 @@ public sealed class OutwardTools(
             }
 
             return new ChangeDone($"Pushed the stack {stack.Name} ({Plural(stack.Branches.Count, "branch")})");
-        });
+        }, subject: branch);
 
     [McpServerTool(Name = "list_pull_requests", ReadOnly = true, Idempotent = true)]
     [Description("The repository's pull requests on GitHub (from its own branches, most recently updated first): number, title, head → base, state and link.")]
@@ -235,7 +235,7 @@ public sealed class OutwardTools(
                 : @base.Trim();
             var created = await gitHub.CreatePullRequestAsync(info.Path, head, into, title.Trim(), body, draft, cancellationToken);
             return new ChangeDone($"Opened {(draft ? "draft " : string.Empty)}pull request #{created.Number} “{created.Title}”, {head} → {into}: {created.Url}");
-        });
+        }, subject: branch);
 
     [McpServerTool(Name = "merge_pull_request", Destructive = true)]
     [Description("Merges an open pull request on GitHub (list_pull_requests)." + Asks + NeedsEverything)]
@@ -265,7 +265,7 @@ public sealed class OutwardTools(
 
             await gitHub.MergeAsync(info.Path, number, method, cancellationToken);
             return new ChangeDone($"Merged #{number} “{pullRequest.Title}” into {pullRequest.Base} ({method})");
-        });
+        }, subject: number.ToString(CultureInfo.InvariantCulture));
 
     [McpServerTool(Name = "merge_stack", Destructive = true)]
     [Description("Merges a stack's pull requests on GitHub, bottom first, each pointed at the default branch before it's merged. Every branch needs an open (not draft) pull request. Stops at the first one GitHub refuses." + Asks + NeedsEverything)]
@@ -320,7 +320,7 @@ public sealed class OutwardTools(
             }
 
             return new ChangeDone($"Merged the stack {stack.Name} into {stack.Trunk}: {string.Join(", ", merged)} ({method})");
-        });
+        }, subject: branch);
 
     [McpServerTool(Name = "delete_github_branch", Destructive = true)]
     [Description("Deletes a branch on GitHub (e.g. \"origin/old-fix\"); a local branch with the same name stays. Never the default branch." + Asks + NeedsEverything)]
@@ -358,7 +358,7 @@ public sealed class OutwardTools(
                 var result = await git.RunAsync(info.Path, ["push", "--quiet", "origin", $"{sha}:refs/heads/{name}"], cancellationToken: token);
                 return result.Succeeded ? null : $"Couldn't put it back: {result.StandardError.Trim()}";
             });
-        });
+        }, subject: branch);
 
     private async Task<Stack> FindStackAsync(string path, string? branch, CancellationToken cancellationToken)
     {

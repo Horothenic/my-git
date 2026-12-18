@@ -249,7 +249,7 @@ public sealed class StackTools(
 
                 return null;
             });
-        });
+        }, subject: branch);
 
     [McpServerTool(Name = "create_stack_pull_requests", Destructive = false)]
     [Description("Opens a pull request for every branch of a stack that doesn't have one, bottom first, each into the branch below (like Create PRs in My Git), adds the stack list to every description, and links them as a stack on GitHub. Titles and descriptions come from each branch's commits. Every branch must be pushed as it is here (push_stack first)." + NeedsEverything)]
@@ -312,7 +312,7 @@ public sealed class StackTools(
             return new ChangeDone(created.Count == 0
                 ? $"Every branch of {stack.Name} already has a pull request; updated the stack list in {Plural(numbers.Count, "description")}{linked}"
                 : $"Opened {string.Join(", ", created.Select(number => $"#{number}"))} for the stack {stack.Name}{linked}");
-        });
+        }, subject: branch);
 
     [McpServerTool(Name = "sync_stack", Destructive = true)]
     [Description("After a stack's bottom pull request(s) were merged on GitHub, like Sync stack in My Git: deletes the merged branches here and on GitHub, rebases the rest onto the default branch without their commits, pushes them (with lease), and points the new bottom's pull request at the default branch. A conflict stops it; the user resolves it in My Git, then call restack and push_stack." + Asks + NeedsEverything)]
@@ -386,7 +386,7 @@ public sealed class StackTools(
             }
 
             return new ChangeDone($"Synced {stack.Name}: deleted {deleted}, then rebased and pushed {string.Join(", ", rest.Select(entry => entry.Name))}");
-        });
+        }, subject: branch);
 
     private async Task<Stack> FindStackAsync(string path, string? branch, CancellationToken cancellationToken)
     {
