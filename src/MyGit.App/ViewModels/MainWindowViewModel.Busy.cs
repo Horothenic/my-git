@@ -14,12 +14,12 @@ public sealed partial class MainWindowViewModel
 
     private CancellationTokenSource? _slowTimer;
 
-    /// <summary>True while a rebase (or a stack update) runs: the overlay covers the window.</summary>
-    public bool IsBlocked => Operation.IsBusy || Stacks.IsBusy;
+    /// <summary>True while a rebase (or a restack or stack sync) runs: the overlay covers the window. Pushes don't block it.</summary>
+    public bool IsBlocked => Operation.IsBusy || Stacks.BlocksWindow;
 
     public string BlockedTitle => Operation.IsBusy
         ? (Operation.ProgressTitle.Length > 0 ? Operation.ProgressTitle : "Rebasing…")
-        : "Updating the stack…";
+        : Stacks.BlockedTitle;
 
     /// <summary>Shown under the title: what's going on, then (after a while) that it's still going.</summary>
     [ObservableProperty]
@@ -41,7 +41,7 @@ public sealed partial class MainWindowViewModel
         };
         Stacks.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(Stacks.IsBusy))
+            if (e.PropertyName is nameof(Stacks.BlocksWindow) or nameof(Stacks.BlockedTitle))
             {
                 OnBusyChanged();
             }
