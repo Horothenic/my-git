@@ -13,6 +13,20 @@ using MyGit.GitHub.PullRequests;
 
 namespace MyGit.App.ViewModels.Stacks;
 
+/// <summary>What the Stacks tab is doing: its button and the cards it touches say so while it runs.</summary>
+public enum StackWork
+{
+    None,
+
+    /// <summary>A quick change (new stack, stack on top, take out): the buttons just wait.</summary>
+    Changing,
+    Pushing,
+    Restacking,
+    Syncing,
+    UpdatingPullRequests,
+    Merging,
+}
+
 /// <summary>A stack in the list on the left. Kept across refreshes (only <see cref="Stack"/> changes), so the selection stays.</summary>
 public sealed partial class StackItemViewModel(Stack stack) : ObservableObject
 {
@@ -26,6 +40,15 @@ public sealed partial class StackItemViewModel(Stack stack) : ObservableObject
     public string Name => Stack.Name;
 
     public string Summary => $"{Stack.Branches.Count} branches · {(Stack.NeedsRestack ? "needs restack" : "up to date")}";
+
+    /// <summary>"pushing…" under the name while this stack is being worked on (even when another one is selected).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorking), nameof(IsNotWorking))]
+    public partial string? WorkText { get; set; }
+
+    public bool IsWorking => WorkText is not null;
+
+    public bool IsNotWorking => !IsWorking;
 }
 
 /// <summary>One branch card in the selected stack (shown top first).</summary>
@@ -65,7 +88,24 @@ public sealed partial class StackBranchViewModel(StackEntry entry, LocalBranch? 
     /// <summary>Merged on GitHub: Sync stack takes it out (restack hints don't apply to it anymore).</summary>
     public bool IsMerged => IsPullRequestMerged;
 
-    public bool ShowsRestack => NeedsRestack && !IsMerged;
+    public bool ShowsRestack => NeedsRestack && !IsMerged && !IsWorking;
+
+    /// <summary>"pushing", "restacking", ... while the stack's action runs on this branch.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsWorking), nameof(ShowsRestack))]
+    public partial string? WorkText { get; set; }
+
+    public bool IsWorking => WorkText is not null;
+
+    // Pushed just now: says so at once, before the refresh reads git again.
+    private bool _pushedNow;
+
+    public void ShowPushed()
+    {
+        _pushedNow = true;
+        OnPropertyChanged(nameof(Details));
+        OnPropertyChanged(nameof(NeedsPush));
+    }
 
     /// <summary>e.g. "2 commits · ↑1 to push", "1 commit · not pushed".</summary>
     public string Details
@@ -78,7 +118,8 @@ public sealed partial class StackBranchViewModel(StackEntry entry, LocalBranch? 
             }
 
             var commits = Entry.CommitCount == 1 ? "1 commit" : $"{Entry.CommitCount} commits";
-            var push = branch?.Upstream is null ? "not pushed"
+            var push = _pushedNow ? "pushed"
+                : branch?.Upstream is null ? "not pushed"
                 : branch.UpstreamGone ? "deleted on GitHub"
                 : branch.Ahead > 0 && branch.Behind > 0 ? $"↑{branch.Ahead} ↓{branch.Behind}: rewritten, push stack to update GitHub"
                 : branch.Ahead > 0 ? $"↑{branch.Ahead} to push"
@@ -89,7 +130,7 @@ public sealed partial class StackBranchViewModel(StackEntry entry, LocalBranch? 
     }
 
     /// <summary>The branch needs pushing (new, or different from GitHub).</summary>
-    public bool NeedsPush => branch?.Upstream is null || branch.UpstreamGone || branch.Ahead > 0 || branch.Behind > 0;
+    public bool NeedsPush => !_pushedNow && (branch?.Upstream is null || branch.UpstreamGone || branch.Ahead > 0 || branch.Behind > 0);
 
     [RelayCommand]
     private Task SwitchAsync() => owner.SwitchToAsync(this);
@@ -190,6 +231,117 @@ public sealed partial class StacksViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RestackCommand), nameof(PushStackCommand), nameof(CreatePullRequestsCommand), nameof(StackOnTopCommand), nameof(SyncStackCommand), nameof(NewStackCommand))]
     public partial bool IsOperationActive { get; set; }
+
+    /// <summary>What's running (yours, or an agent's), on <see cref="WorkingStack"/>.</summary>
+    public StackWork Working { get; private set; }
+
+    /// <summary>The stack <see cref="Working"/> is about.</summary>
+    public string? WorkingStack { get; private set; }
+
+    /// <summary>The agent doing it, or null when it's you.</summary>
+    public string? WorkingAgent { get; private set; }
+
+    private bool IsWorkOnSelected => WorkingStack is not null && WorkingStack == SelectedStack?.Name;
+
+    // The buttons of the selected stack: "Pushing…", "Restacking…", ...
+    public bool IsPushing => Working == StackWork.Pushing && IsWorkOnSelected;
+
+    public bool IsRestacking => Working == StackWork.Restacking && IsWorkOnSelected;
+
+    public bool IsSyncing => Working == StackWork.Syncing && IsWorkOnSelected;
+
+    public bool IsUpdatingPullRequests => Working == StackWork.UpdatingPullRequests && IsWorkOnSelected;
+
+    /// <summary>A restack or sync rewrites the files: the window takes no clicks until it's done. Pushes don't.</summary>
+    public bool BlocksWindow => Working is StackWork.Restacking or StackWork.Syncing;
+
+    /// <summary>The working card's title while <see cref="BlocksWindow"/>.</summary>
+    public string BlockedTitle
+    {
+        get
+        {
+            var what = Working == StackWork.Syncing ? "syncing" : "restacking";
+            var stack = WorkingStack ?? "the stack";
+            return WorkingAgent is { } agent ? $"{agent} is {what} {stack}…" : $"{char.ToUpperInvariant(what[0])}{what[1..]} {stack}…";
+        }
+    }
+
+    /// <summary>Next to the title when an agent works on the selected stack: "Claude Code is pushing this stack".</summary>
+    public string WorkingCaption => WorkingAgent is { } agent && IsWorkOnSelected && Verb(Working) is { } verb ? $"{agent} is {verb}" : string.Empty;
+
+    public bool HasWorkingCaption => WorkingCaption.Length > 0;
+
+    private static string? Verb(StackWork work) => work switch
+    {
+        StackWork.Pushing => "pushing this stack",
+        StackWork.Restacking => "restacking this stack",
+        StackWork.Syncing => "syncing this stack",
+        StackWork.UpdatingPullRequests => "updating this stack's pull requests",
+        StackWork.Merging => "merging this stack",
+        _ => null,
+    };
+
+    private static string? ListText(StackWork work) => work switch
+    {
+        StackWork.Pushing => "pushing…",
+        StackWork.Restacking => "restacking…",
+        StackWork.Syncing => "syncing…",
+        StackWork.UpdatingPullRequests => "updating PRs…",
+        StackWork.Merging => "merging…",
+        _ => null,
+    };
+
+    private void SetWork(StackWork work, string? stack, string? agent = null)
+    {
+        Working = work;
+        WorkingStack = work == StackWork.None ? null : stack;
+        WorkingAgent = work == StackWork.None ? null : agent;
+        OnPropertyChanged(nameof(Working));
+        OnPropertyChanged(nameof(BlocksWindow));
+        OnPropertyChanged(nameof(BlockedTitle));
+        NotifyWorkShown();
+        RestackCommand.NotifyCanExecuteChanged();
+        PushStackCommand.NotifyCanExecuteChanged();
+        CreatePullRequestsCommand.NotifyCanExecuteChanged();
+        StackOnTopCommand.NotifyCanExecuteChanged();
+        SyncStackCommand.NotifyCanExecuteChanged();
+        NewStackCommand.NotifyCanExecuteChanged();
+        AddOnTopCommand.NotifyCanExecuteChanged();
+    }
+
+    // The selected stack's buttons and cards, and the list's rows, show what's running.
+    private void NotifyWorkShown()
+    {
+        OnPropertyChanged(nameof(IsPushing));
+        OnPropertyChanged(nameof(IsRestacking));
+        OnPropertyChanged(nameof(IsSyncing));
+        OnPropertyChanged(nameof(IsUpdatingPullRequests));
+        OnPropertyChanged(nameof(WorkingCaption));
+        OnPropertyChanged(nameof(HasWorkingCaption));
+
+        foreach (var item in Stacks)
+        {
+            item.WorkText = item.Name == WorkingStack ? ListText(Working) : null;
+        }
+
+        var stack = IsWorkOnSelected ? SelectedStack?.Stack : null;
+        var order = stack?.Branches.Select(branch => branch.Name).ToList() ?? [];
+        var firstToRestack = stack?.Branches.ToList().FindIndex(branch => branch.NeedsRestack) ?? -1;
+        var merged = stack is null ? 0 : MergedCount;
+        foreach (var card in Branches)
+        {
+            var index = order.IndexOf(card.Name);
+            card.WorkText = stack is null ? null : Working switch
+            {
+                StackWork.Pushing => card.NeedsPush ? "pushing" : null,
+                StackWork.Restacking => firstToRestack >= 0 && index >= firstToRestack ? "restacking" : null,
+                StackWork.Syncing => index >= 0 && index < merged ? "removing" : "rebasing",
+                StackWork.UpdatingPullRequests => "updating PR",
+                StackWork.Merging => card.HasPullRequest ? "merging" : null,
+                _ => null,
+            };
+        }
+    }
 
     /// <summary>How many branches at the bottom of the selected stack are merged on GitHub.</summary>
     public int MergedCount => SelectedStack?.Stack is { } stack
@@ -372,6 +524,7 @@ public sealed partial class StacksViewModel : ObservableObject
 
     partial void OnSelectedStackChanged(StackItemViewModel? value)
     {
+        NotifyWorkShown();
         if (!_refreshing)
         {
             _ = ShowBranchesAsync();
@@ -478,7 +631,7 @@ public sealed partial class StacksViewModel : ObservableObject
         var bottom = rest.FirstOrDefault()?.Name;
 
         var outcome = RebaseOutcome.UpToDate;
-        await RunAsync(async () => outcome = await _stacks.SyncMergedAsync(repository, stack, count, _currentBranch, autoStash: true));
+        await RunAsync(async () => outcome = await _stacks.SyncMergedAsync(repository, stack, count, _currentBranch, autoStash: true), StackWork.Syncing);
 
         switch (outcome)
         {
@@ -615,11 +768,8 @@ public sealed partial class StacksViewModel : ObservableObject
                 ShowCreated(stack, created, commitCounts);
             }
 
-            if (Pushed is { } pushed)
-            {
-                await pushed(); // asks GitHub again, so the badges show the new PRs
-            }
-        });
+            AskGitHubAgain(); // so the badges show the new PRs
+        }, StackWork.UpdatingPullRequests);
     }
 
     // The "Pull request created" toast: bottom first, like the stack; its button opens the top one.
@@ -818,7 +968,7 @@ public sealed partial class StacksViewModel : ObservableObject
         }
     }
 
-    private bool CanAct() => !IsBusy && !IsOperationActive;
+    private bool CanAct() => !IsBusy && !IsOperationActive && Working == StackWork.None;
 
     private bool CanActOnSelection() => CanAct() && SelectedStack is not null;
 
@@ -860,7 +1010,7 @@ public sealed partial class StacksViewModel : ObservableObject
                         : "Restacking stopped on a conflict. Resolve it under Conflicts and press Continue: the rest of the stack follows.");
                     break;
             }
-        });
+        }, StackWork.Restacking);
 
         if (outcome is RebaseOutcome.Done or RebaseOutcome.UpToDate && then is not null)
         {
@@ -897,12 +1047,14 @@ public sealed partial class StacksViewModel : ObservableObject
             }
 
             pushed = true;
-            NoticeRaised?.Invoke(new Notice("Stack pushed", $"{stack.Branches.Count} branches of {stack.Name}"));
-            if (Pushed is { } onPushed)
+            foreach (var card in Branches)
             {
-                await onPushed();
+                card.ShowPushed(); // at once: the refresh after it reads git, GitHub's pull requests come in the background
             }
-        });
+
+            NoticeRaised?.Invoke(new Notice("Stack pushed", $"{stack.Branches.Count} branches of {stack.Name}"));
+            AskGitHubAgain();
+        }, StackWork.Pushing);
 
         return pushed;
     }
@@ -943,11 +1095,8 @@ public sealed partial class StacksViewModel : ObservableObject
             }
 
             NoticeRaised?.Invoke(new Notice("Stack synced", $"{stack.Name} is on {trunk}, pushed, and its pull requests updated"));
-            if (Pushed is { } pushed)
-            {
-                await pushed();
-            }
-        });
+            AskGitHubAgain();
+        }, StackWork.UpdatingPullRequests);
     }
 
     private bool SelectStackWith(string branch)
@@ -1000,6 +1149,8 @@ public sealed partial class StacksViewModel : ObservableObject
             Branches.Add(card);
         }
 
+        NotifyWorkShown();
+
         if (SelectedStack?.Stack is { } shown)
         {
             _ = ShowGitHubStackAsync(shown);
@@ -1021,6 +1172,27 @@ public sealed partial class StacksViewModel : ObservableObject
         OnPropertyChanged(nameof(MergedText));
     }
 
+    // The pull requests are asked for again in the background: the stack's buttons don't wait for GitHub's answer.
+    private void AskGitHubAgain()
+    {
+        if (Pushed is { } pushed)
+        {
+            _ = AskAsync(pushed);
+        }
+
+        async Task AskAsync(Func<Task> ask)
+        {
+            try
+            {
+                await ask();
+            }
+            catch (Exception exception) when (exception is GitCommandException or PullRequestException or Octokit.ApiException or HttpRequestException or InvalidOperationException)
+            {
+                // The badges stay as they were until the next refresh asks again.
+            }
+        }
+    }
+
     private void NotifyListChanged()
     {
         OnPropertyChanged(nameof(HasStacks));
@@ -1028,9 +1200,10 @@ public sealed partial class StacksViewModel : ObservableObject
         OnPropertyChanged(nameof(Hint));
     }
 
-    private async Task RunAsync(Func<Task> action)
+    private async Task RunAsync(Func<Task> action, StackWork work = StackWork.Changing)
     {
         IsBusy = true;
+        SetWork(work, SelectedStack?.Name);
         try
         {
             await action();
@@ -1047,6 +1220,7 @@ public sealed partial class StacksViewModel : ObservableObject
         {
             IsBusy = false;
             IsSwitching = false;
+            SetWork(StackWork.None, null);
         }
 
         if (RepositoryChanged is { } handler)
