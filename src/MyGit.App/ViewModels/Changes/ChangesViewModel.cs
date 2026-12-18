@@ -425,6 +425,23 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public bool IsNotCommitting => !IsCommitting;
 
+    private bool _agentCommitting;
+
+    /// <summary>An agent is committing: the commit button says "Committing…" as if you'd pressed it.</summary>
+    public void ShowAgentCommitting(bool committing)
+    {
+        if (committing && !IsCommitting)
+        {
+            _agentCommitting = true;
+            IsCommitting = true;
+        }
+        else if (!committing && _agentCommitting)
+        {
+            _agentCommitting = false;
+            IsCommitting = false;
+        }
+    }
+
     public bool CanCommit => !IsCommitting && Summary.Trim().Length > 0 && (StagedCount > 0 || IsAmend);
 
     public string CommitButtonText =>

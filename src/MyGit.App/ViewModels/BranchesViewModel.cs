@@ -774,7 +774,21 @@ public sealed partial class BranchesViewModel : ObservableObject
     // Branches (local names, or "origin/x") being deleted on GitHub: their rows stay, faded, until it's done.
     private readonly HashSet<string> _deletingOnGitHub = new(StringComparer.Ordinal);
 
-    private bool IsDeletingOnGitHub(string name) => _deletingOnGitHub.Contains(name);
+    // The branch an agent is deleting on GitHub ("origin/x", or "x"), shown like one of yours.
+    private string? _agentDeleting;
+
+    private bool IsDeletingOnGitHub(string name) =>
+        _deletingOnGitHub.Contains(name) || _agentDeleting is { } agent && (agent == name || agent == $"origin/{name}");
+
+    /// <summary>An agent deletes <paramref name="branch"/> on GitHub (null: done): its row fades with "Deleting on GitHub…".</summary>
+    public void ShowAgentDeleting(string? branch)
+    {
+        if (branch != _agentDeleting)
+        {
+            _agentDeleting = branch;
+            ApplyFilter();
+        }
+    }
 
     // Deleting: only here, the rows go at once; also on GitHub, they stay faded with "Deleting on GitHub…" (the reload
     // after it puts back what's true, so one GitHub refused comes back as it was).

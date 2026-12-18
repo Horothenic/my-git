@@ -229,6 +229,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         AgentActivity = new AgentActivityViewModel(host, Notifications, RefreshAsync);
         host.Approver = AgentApprovals;
+        WatchAgentWork(host);
         OnPropertyChanged(nameof(AgentActivity));
     }
 
@@ -324,7 +325,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (Branches.IsSwitching || Stacks.IsSwitching)
+        if (Branches.IsSwitching || Stacks.IsSwitching || _agentSwitching > 0)
         {
             return; // git is halfway through a switch (the watcher saw it start): the refresh after it reads it all
         }

@@ -181,7 +181,7 @@ public sealed class WriteTools(
                 await branches.SwitchAsync(info.Path, previous, stash: false, token) == SwitchOutcome.Done
                     ? null
                     : $"Couldn't switch back to {previous}: uncommitted changes would be overwritten.");
-        });
+        }, subject: branch);
 
     [McpServerTool(Name = "stash", Destructive = false)]
     [Description("Puts uncommitted changes aside (new files too), leaving the working tree clean. Bring them back with pop_stash." + NeedsLocal)]
@@ -276,12 +276,13 @@ public sealed class WriteTools(
     private Task<string> Change(
         string repository,
         string tool,
-        Func<RepositoryInfo, Task<(string Summary, Func<CancellationToken, Task<string?>>? Undo)>> run) =>
+        Func<RepositoryInfo, Task<(string Summary, Func<CancellationToken, Task<string?>>? Undo)>> run,
+        string? subject = null) =>
         agentChanges.RunAsync(repository, tool, AgentLevel.Local, async info =>
         {
             var (summary, undo) = await run(info);
             return new ChangeDone(summary, undo);
-        });
+        }, subject);
 
     // The paths to stage or unstage: the ones asked for (each must have changes on that side), or all of them.
     private async Task<IReadOnlyCollection<string>> ChooseAsync(string path, string[]? paths, bool all, bool staged, CancellationToken cancellationToken)
