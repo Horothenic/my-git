@@ -108,7 +108,7 @@
           <TreeView.ContextMenu>
             <ContextMenu>
               <MenuItem x:Name="UnstagedStageItem" Header="Stage" InputGesture="Enter" />
-              <MenuItem x:Name="UnstagedDiscardItem" Classes="danger" Header="Discard changes…" InputGesture="Delete" />
+              <MenuItem x:Name="UnstagedDiscardItem" Classes="danger" Header="Discard changes…" InputGesture="{x:Static services:Hotkeys.DiscardGesture}" />
               <MenuItem x:Name="UnstagedHideItem" Header="Hide" InputGesture="H" />
               <MenuItem x:Name="UnstagedStashItem" Header="Stash…" />
               <Separator />

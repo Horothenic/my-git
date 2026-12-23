@@ -213,7 +213,7 @@ public sealed partial class ChangesView : UserControl
                 RunAndSelectNext(tree, staged, vm => vm.ToggleStageAsync(Selection(tree), staged));
                 e.Handled = true;
                 break;
-            case Key.Delete when !staged:
+            case var key when !staged && Services.Hotkeys.IsDiscard(key):
                 RunAndSelectNext(tree, staged, vm => vm.DiscardAsync(Selection(tree)));
                 e.Handled = true;
                 break;
