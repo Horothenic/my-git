@@ -13,6 +13,15 @@ public static class Hotkeys
     /// <summary>The modifier for app shortcuts: Ctrl, or ⌘ on a Mac.</summary>
     public static KeyModifiers Command { get; } = IsMac ? KeyModifiers.Meta : KeyModifiers.Control;
 
+    /// <summary>The key shown beside Discard in menus: Delete, or ⌫ on a Mac.</summary>
+    public static KeyGesture DiscardGesture { get; } = new(IsMac ? Key.Back : Key.Delete);
+
+    /// <summary>
+    /// Whether a key discards: Delete, and on a Mac also ⌫, which is what its "delete" key sends
+    /// (laptops have no forward delete key).
+    /// </summary>
+    public static bool IsDiscard(Key key) => key == Key.Delete || (IsMac && key == Key.Back);
+
     /// <summary>"Ctrl+Shift+P" as this platform writes it: unchanged on Windows, "⌘⇧P" on a Mac.</summary>
     public static string Show(string shortcut) => !IsMac
         ? shortcut

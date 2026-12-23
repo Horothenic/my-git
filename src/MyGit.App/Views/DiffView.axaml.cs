@@ -15,7 +15,7 @@ namespace MyGit.App.Views;
 /// extend, Ctrl+A for the whole side, Ctrl+C copies (cut long lines are copied whole).
 /// Picking lines (the Changes tab): click a red or green line number, Shift+click for a range, Ctrl+click to add, drag to
 /// extend. Selected text picks its changed lines too (like Fork). A box goes around the picked lines (else the hunk under
-/// the pointer) with Stage and Discard at its top right; Enter stages (or unstages) the lines, Del discards, Esc clears.
+/// the pointer) with Stage and Discard at its top right; Enter stages (or unstages) the lines, Del (⌫ on a Mac) discards, Esc clears.
 /// </summary>
 public sealed partial class DiffView : UserControl
 {
@@ -396,7 +396,7 @@ public sealed partial class DiffView : UserControl
                 viewModel.StageBoxCommand.Execute(null);
                 e.Handled = true;
                 break;
-            case Key.Delete when viewModel.IsUnstaged:
+            case var key when viewModel.IsUnstaged && Services.Hotkeys.IsDiscard(key):
                 viewModel.DiscardBoxCommand.Execute(null);
                 e.Handled = true;
                 break;
