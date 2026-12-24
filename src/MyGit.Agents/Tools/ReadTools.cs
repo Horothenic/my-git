@@ -59,7 +59,7 @@ public sealed class ReadTools(
     [McpServerTool(Name = "get_status", ReadOnly = true, Idempotent = true)]
     [Description("The working tree: the branch, and the files that are staged and unstaged (a file can be in both when only part of it is staged).")]
     public Task<StatusResult> GetStatus(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         CancellationToken cancellationToken) =>
         Git(async () =>
         {
@@ -72,7 +72,7 @@ public sealed class ReadTools(
     [McpServerTool(Name = "get_diff", ReadOnly = true, Idempotent = true)]
     [Description("The diff of one changed file in the working tree, as a unified diff.")]
     public Task<string> GetDiff(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("The file's path from get_status, relative to the repository, with forward slashes.")] string path,
         [Description("true: what's staged for this file. false (default): what isn't staged yet.")] bool staged = false,
         CancellationToken cancellationToken = default) =>
@@ -89,7 +89,7 @@ public sealed class ReadTools(
     [McpServerTool(Name = "get_log", ReadOnly = true, Idempotent = true)]
     [Description("Recent commits on the current branch (and its upstream), newest first, with the branches and tags on each.")]
     public Task<IReadOnlyList<CommitResult>> GetLog(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("How many commits (default 30, at most 200).")] int count = 30,
         [Description("Commits to skip first, to page back.")] int skip = 0,
         CancellationToken cancellationToken = default) =>
@@ -104,7 +104,7 @@ public sealed class ReadTools(
     [McpServerTool(Name = "get_commit", ReadOnly = true, Idempotent = true)]
     [Description("One commit: its full message, author, parents and the files it changed. Pass path for that file's diff in the commit too.")]
     public Task<CommitDetailsResult> GetCommit(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("A commit id (full or short), branch or tag.")] string commit,
         [Description("Optional: a file the commit changed, to include its diff.")] string? path = null,
         CancellationToken cancellationToken = default) =>
@@ -130,7 +130,7 @@ public sealed class ReadTools(
     [McpServerTool(Name = "list_branches", ReadOnly = true, Idempotent = true)]
     [Description("Local branches (with upstream, ahead/behind since the last fetch, and whether the upstream was deleted, e.g. after a merged PR) and remote branches not checked out yet.")]
     public Task<BranchesResult> ListBranches(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         CancellationToken cancellationToken) =>
         Git(async () =>
         {
@@ -144,7 +144,7 @@ public sealed class ReadTools(
     [McpServerTool(Name = "list_stacks", ReadOnly = true, Idempotent = true)]
     [Description("The stacks of branches in My Git: each one's trunk and its branches bottom first, each with its parent, commit count and whether it needs a restack.")]
     public Task<IReadOnlyList<StackResult>> ListStacks(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         CancellationToken cancellationToken) =>
         Git(async () =>
         {

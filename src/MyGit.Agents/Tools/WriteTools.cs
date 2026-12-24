@@ -7,6 +7,7 @@ using MyGit.Core.Git;
 using MyGit.Core.History;
 using MyGit.Core.Repositories;
 using MyGit.Core.Stashes;
+using static MyGit.Agents.Tools.ToolText;
 
 namespace MyGit.Agents.Tools;
 
@@ -28,12 +29,11 @@ public sealed class WriteTools(
     BranchService branches,
     StashService stashes)
 {
-    private const string NeedsLocal = " Needs \"Read and local changes\" access.";
 
     [McpServerTool(Name = "stage", Destructive = false, Idempotent = true)]
     [Description("Stages files (whole files), like ticking them in My Git's Changes tab. Pass paths from get_status, or all=true for every change." + NeedsLocal)]
     public Task<string> Stage(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: stage every change instead of paths.")] bool all = false,
         CancellationToken cancellationToken = default) =>
@@ -51,7 +51,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "unstage", Destructive = false, Idempotent = true)]
     [Description("Unstages files (their changes stay in the working tree). Pass paths from get_status, or all=true." + NeedsLocal)]
     public Task<string> Unstage(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: unstage everything instead of paths.")] bool all = false,
         CancellationToken cancellationToken = default) =>
@@ -69,7 +69,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "commit", Destructive = false)]
     [Description("Commits what's staged, on the current branch (hooks run as usual). The first line of the message is the summary. amend=true replaces the last commit instead (only if it isn't pushed)." + NeedsLocal)]
     public Task<string> Commit(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("The commit message: a summary line, then optionally a blank line and a description.")] string message,
         [Description("true: replace the last commit with the staged changes and this message.")] bool amend = false,
         CancellationToken cancellationToken = default) =>
@@ -100,7 +100,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "create_branch", Destructive = false)]
     [Description("Creates a branch at the current commit (or start_point) and switches to it, unless switch_to_it=false. Uncommitted changes come along." + NeedsLocal)]
     public Task<string> CreateBranch(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("The new branch's name, e.g. \"fix-login\".")] string name,
         [Description("Where it starts: a branch, tag or commit id. Default: the current commit.")] string? start_point = null,
         [Description("false: create it without switching to it.")] bool switch_to_it = true,
@@ -150,7 +150,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "switch_branch", Destructive = false)]
     [Description("Switches to a branch. A GitHub branch that isn't here yet (e.g. \"origin/fix-login\" from list_branches) is checked out as a local branch that tracks it. If uncommitted changes would be overwritten it stops, unless stash=true: then they're stashed, and brought back on the branch." + NeedsLocal)]
     public Task<string> SwitchBranch(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("A local branch, or a remote one like \"origin/fix-login\".")] string branch,
         [Description("true: stash uncommitted changes, switch, and bring them back.")] bool stash = false,
         CancellationToken cancellationToken = default) =>
@@ -192,7 +192,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "stash", Destructive = false)]
     [Description("Puts uncommitted changes aside (new files too), leaving the working tree clean. Bring them back with pop_stash." + NeedsLocal)]
     public Task<string> Stash(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Optional: what the stash is, to find it later.")] string? message = null,
         CancellationToken cancellationToken = default) =>
         Change(repository, "stash", async info =>
@@ -210,7 +210,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "discard", Destructive = true)]
     [Description("Throws away uncommitted changes to files (staged and unstaged; new files are removed), like Discard in My Git. Pass paths from get_status, or all=true. A backup goes in the stash list, so the user can undo it from My Git's agent list." + NeedsLocal)]
     public Task<string> Discard(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: discard every change instead of paths.")] bool all = false,
         CancellationToken cancellationToken = default) =>
@@ -245,7 +245,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "pop_stash", Destructive = false)]
     [Description("Brings a stash's changes back into the working tree and removes it from the list (kept if they clash). Default: the newest." + NeedsLocal)]
     public Task<string> PopStash(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Which stash, from list_stashes (0 is the newest).")] int index = 0,
         CancellationToken cancellationToken = default) =>
         Change(repository, "pop_stash", async info =>
@@ -260,8 +260,8 @@ public sealed class WriteTools(
             return await stashes.ApplyAsync(info.Path, stash, remove: true, cancellationToken) switch
             {
                 StashApplyOutcome.Done => ($"Brought back the stash “{stash.Message}”", null),
-                StashApplyOutcome.Conflict => throw new AgentToolException(
-                    "Its changes clash with the files as they are now: the clashing files are marked as conflicts, and the stash was kept."),
+                StashApplyOutcome.Conflict =>
+                    ($"Brought back the stash “{stash.Message}”, but it clashes with the files as they are now: get_status shows the conflicted files, the user can resolve them in My Git, and the stash was kept", null),
                 _ => throw new AgentToolException("Files as they are now would be overwritten by it, so nothing changed. Commit or stash them first."),
             };
         });
@@ -269,7 +269,7 @@ public sealed class WriteTools(
     [McpServerTool(Name = "list_stashes", ReadOnly = true, Idempotent = true)]
     [Description("The stashes, newest first (index 0), with their message, the branch they came from and when.")]
     public async Task<IReadOnlyList<StashResult>> ListStashes(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         CancellationToken cancellationToken = default)
     {
         caller.Require(AgentLevel.Read);
@@ -338,11 +338,6 @@ public sealed class WriteTools(
         await commits.GetHeadAsync(path, cancellationToken) is { } head
         && (await git.RunAsync(path, ["branch", "-r", "--contains", head], cancellationToken: cancellationToken)) is { Succeeded: true } result
         && result.OutputLines.Count > 0;
-
-    private static string Files(IReadOnlyCollection<string> paths) =>
-        paths.Count == 1 ? paths.First() : $"{paths.Count} files";
-
-    private static string Plural(int count, string word) => count == 1 ? $"1 {word}" : $"{count} {word}s";
 }
 
 public sealed record StashResult(int Index, string Message, string Branch, DateTimeOffset Date);
