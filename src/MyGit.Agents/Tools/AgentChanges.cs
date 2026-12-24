@@ -1,3 +1,4 @@
+using MyGit.Core.Changes;
 using MyGit.Core.Git;
 using MyGit.Core.Repositories;
 
@@ -35,7 +36,7 @@ public sealed class AgentChanges(AgentCaller caller, AgentRepositories repositor
             activity.Add(agent, info.Name, tool, done.Summary, undo: done.Undo);
             return done.Summary + ".";
         }
-        catch (Exception exception) when (exception is AgentToolException or GitCommandException or InvalidOperationException)
+        catch (Exception exception) when (exception is AgentToolException or GitCommandException or InvalidOperationException or StaleDiffException)
         {
             activity.Add(agent, info.Name, tool, $"Tried {tool.Replace('_', ' ')}", exception.Message);
             throw exception as AgentToolException ?? new AgentToolException(exception.Message);

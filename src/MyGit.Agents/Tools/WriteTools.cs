@@ -3,6 +3,7 @@ using ModelContextProtocol.Server;
 using MyGit.Core.Branches;
 using MyGit.Core.Changes;
 using MyGit.Core.Commits;
+using MyGit.Core.Diffs;
 using MyGit.Core.Git;
 using MyGit.Core.History;
 using MyGit.Core.Repositories;
@@ -27,18 +28,25 @@ public sealed class WriteTools(
     CommitService commits,
     HistoryService history,
     BranchService branches,
-    StashService stashes)
+    StashService stashes,
+    DiffService diffs,
+    PartialChangesService partial)
 {
-
     [McpServerTool(Name = "stage", Destructive = false, Idempotent = true)]
-    [Description("Stages files (whole files), like ticking them in My Git's Changes tab. Pass paths from get_status, or all=true for every change." + NeedsLocal)]
+    [Description("Stages files, like ticking them in My Git's Changes tab. Pass paths from get_status, or all=true for every change. To stage only part of a file, pass its path and the headers of the hunks from get_diff." + NeedsLocal)]
     public Task<string> Stage(
         [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: stage every change instead of paths.")] bool all = false,
+        [Description("With exactly one path: only these hunks of it, by their header in get_diff, e.g. \"@@ -12,3 +12,4 @@\".")] string[]? hunks = null,
         CancellationToken cancellationToken = default) =>
         Change(repository, "stage", async info =>
         {
+            if (hunks is { Length: > 0 })
+            {
+                return await MoveHunksAsync(info.Path, paths, hunks, staged: false, cancellationToken);
+            }
+
             var chosen = await ChooseAsync(info.Path, paths, all, staged: false, cancellationToken);
             await changes.StageAsync(info.Path, chosen, cancellationToken);
             return ($"Staged {Files(chosen)}", async token =>
@@ -49,14 +57,20 @@ public sealed class WriteTools(
         });
 
     [McpServerTool(Name = "unstage", Destructive = false, Idempotent = true)]
-    [Description("Unstages files (their changes stay in the working tree). Pass paths from get_status, or all=true." + NeedsLocal)]
+    [Description("Unstages files (their changes stay in the working tree). Pass paths from get_status, or all=true. For only part of a file, pass its path and the headers of the hunks from get_diff with staged=true." + NeedsLocal)]
     public Task<string> Unstage(
         [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: unstage everything instead of paths.")] bool all = false,
+        [Description("With exactly one path: only these hunks of it, by their header in get_diff (staged=true).")] string[]? hunks = null,
         CancellationToken cancellationToken = default) =>
         Change(repository, "unstage", async info =>
         {
+            if (hunks is { Length: > 0 })
+            {
+                return await MoveHunksAsync(info.Path, paths, hunks, staged: true, cancellationToken);
+            }
+
             var chosen = await ChooseAsync(info.Path, paths, all, staged: true, cancellationToken);
             await changes.UnstageAsync(info.Path, chosen, cancellationToken);
             return ($"Unstaged {Files(chosen)}", async token =>
@@ -189,6 +203,91 @@ public sealed class WriteTools(
                     : $"Couldn't switch back to {previous}: uncommitted changes would be overwritten.");
         }, subject: branch);
 
+    [McpServerTool(Name = "rename_branch", Destructive = false)]
+    [Description("Renames a local branch. Its branch on GitHub, if it has one, keeps the old name and stays linked." + NeedsLocal)]
+    public Task<string> RenameBranch(
+        [Description(ToolText.RepositoryArgument)] string repository,
+        [Description("The branch's name now.")] string branch,
+        [Description("Its new name.")] string new_name,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "rename_branch", async info =>
+        {
+            new_name = new_name.Trim();
+            var local = await LocalBranchAsync(info.Path, branch, cancellationToken);
+            if (await history.ValidateBranchNameAsync(info.Path, new_name, cancellationToken) is { } problem)
+            {
+                throw new AgentToolException(problem);
+            }
+
+            await branches.RenameAsync(info.Path, local.Name, new_name, cancellationToken);
+            var onGitHub = local.Upstream is { } upstream && !local.UpstreamGone ? $" (on GitHub it's still {upstream})" : string.Empty;
+            return ($"Renamed {local.Name} to {new_name}{onGitHub}", async token =>
+            {
+                if (await branches.GetTipAsync(info.Path, new_name, token) is null)
+                {
+                    return $"{new_name} isn't there anymore.";
+                }
+
+                if (await branches.GetTipAsync(info.Path, local.Name, token) is not null)
+                {
+                    return $"There's another branch called {local.Name} now.";
+                }
+
+                await branches.RenameAsync(info.Path, new_name, local.Name, token);
+                return null;
+            });
+        }, subject: branch);
+
+    [McpServerTool(Name = "delete_branch", Destructive = true)]
+    [Description("Deletes a local branch (not the one you're on, nor one in a stack). Its branch on GitHub stays: delete_github_branch is for that. If it has commits that aren't merged or pushed it stops, unless force=true." + NeedsLocal)]
+    public Task<string> DeleteBranch(
+        [Description(ToolText.RepositoryArgument)] string repository,
+        [Description("The local branch.")] string branch,
+        [Description("true: delete it even with commits that aren't anywhere else.")] bool force = false,
+        CancellationToken cancellationToken = default) =>
+        Change(repository, "delete_branch", async info =>
+        {
+            var local = await LocalBranchAsync(info.Path, branch, cancellationToken);
+            if (local.IsCurrent)
+            {
+                throw new AgentToolException($"You're on {local.Name}; switch to another branch first.");
+            }
+
+            var parents = await branches.GetStackParentsAsync(info.Path, cancellationToken);
+            if (parents.ContainsKey(local.Name))
+            {
+                throw new AgentToolException($"{local.Name} is in a stack; take it out with remove_from_stack first.");
+            }
+
+            if (parents.Where(entry => entry.Value == local.Name).Select(entry => entry.Key).ToList() is { Count: > 0 } above)
+            {
+                throw new AgentToolException($"{string.Join(", ", above)} {(above.Count == 1 ? "is" : "are")} stacked on {local.Name}, so it stays.");
+            }
+
+            var tip = await branches.GetTipAsync(info.Path, local.Name, cancellationToken);
+            if (await branches.DeleteAsync(info.Path, local.Name, force, cancellationToken) == DeleteOutcome.NotMerged)
+            {
+                throw new AgentToolException($"{local.Name} has commits that aren't merged or pushed. If the user is fine with losing them, call again with force=true.");
+            }
+
+            return ($"Deleted {local.Name} ({tip![..7]})", async token =>
+            {
+                if (await branches.GetTipAsync(info.Path, local.Name, token) is not null)
+                {
+                    return $"There's a branch called {local.Name} again.";
+                }
+
+                await history.CreateBranchAsync(info.Path, local.Name, tip, switchToIt: false, token);
+                if (local.Upstream is { } upstream && !local.UpstreamGone)
+                {
+                    // Only the link to GitHub: if that branch is gone since, this one is back all the same.
+                    await git.RunAsync(info.Path, ["branch", $"--set-upstream-to={upstream}", local.Name], cancellationToken: token);
+                }
+
+                return null;
+            });
+        }, subject: branch);
+
     [McpServerTool(Name = "stash", Destructive = false)]
     [Description("Puts uncommitted changes aside (new files too), leaving the working tree clean. Bring them back with pop_stash." + NeedsLocal)]
     public Task<string> Stash(
@@ -289,6 +388,84 @@ public sealed class WriteTools(
             var (summary, undo) = await run(info);
             return new ChangeDone(summary, undo);
         }, subject);
+
+    private async Task<LocalBranch> LocalBranchAsync(string path, string branch, CancellationToken cancellationToken) =>
+        (await branches.ListAsync(path, cancellationToken)).Local.FirstOrDefault(item => item.Name == branch.Trim())
+        ?? throw new AgentToolException($"There's no local branch \"{branch}\". list_branches lists them.");
+
+    // Stages or unstages some hunks of one file. They're named by header, not by number: if the file changed since the
+    // agent read the diff, the header isn't there anymore and nothing happens, instead of the wrong hunk moving.
+    private async Task<(string Summary, Func<CancellationToken, Task<string?>>? Undo)> MoveHunksAsync(
+        string root, string[]? paths, string[] hunks, bool staged, CancellationToken cancellationToken)
+    {
+        if (paths is not [var path])
+        {
+            throw new AgentToolException("hunks go with exactly one path.");
+        }
+
+        var status = await changes.GetStatusAsync(root, cancellationToken);
+        var change = (staged ? status.Staged : status.Unstaged).FirstOrDefault(item => item.Path == path)
+            ?? throw new AgentToolException($"{path} has no {(staged ? "staged" : "unstaged")} changes. get_status lists the files that do.");
+        if (!PartialChangesService.Supports(change))
+        {
+            throw new AgentToolException($"{path} is {change.Kind.ToString().ToLowerInvariant()}, so it goes whole: leave out hunks.");
+        }
+
+        var diff = await diffs.GetDiffAsync(root, change, staged, cancellationToken);
+        var ranges = diff.Hunks.Select(hunk => HunkRange(hunk.Header)).ToList();
+        var picked = new HashSet<DiffLineRef>();
+        var chosen = hunks.Select(HunkRange).Distinct(StringComparer.Ordinal).ToList();
+        foreach (var range in chosen)
+        {
+            var index = ranges.IndexOf(range);
+            if (index < 0)
+            {
+                throw new AgentToolException($"{path} has no hunk \"{range}\" (anymore). Its hunks now: {string.Join(", ", ranges)}.");
+            }
+
+            picked.UnionWith(PatchBuilder.AllChanges(diff, index));
+        }
+
+        var before = await IndexEntryAsync(root, path, cancellationToken);
+        if (staged)
+        {
+            await partial.UnstageAsync(root, change, diff, picked, cancellationToken);
+        }
+        else
+        {
+            await partial.StageAsync(root, change, diff, picked, cancellationToken);
+        }
+
+        var after = await IndexEntryAsync(root, path, cancellationToken);
+        return ($"{(staged ? "Unstaged" : "Staged")} {Plural(chosen.Count, "hunk")} of {path}", async token =>
+        {
+            if (await IndexEntryAsync(root, path, token) != after)
+            {
+                return $"What's staged of {path} changed since, so it was left as it is.";
+            }
+
+            await git.RunCheckedAsync(
+                root,
+                before is null ? ["update-index", "--force-remove", "--", path] : ["update-index", "--add", "--cacheinfo", $"{before},{path}"],
+                cancellationToken: token);
+            return null;
+        });
+    }
+
+    // "@@ -12,3 +12,4 @@ class Foo" → "@@ -12,3 +12,4 @@": git adds the line above the hunk for people to read.
+    private static string HunkRange(string header)
+    {
+        header = header.Trim();
+        var end = header.Length > 2 ? header.IndexOf("@@", 2, StringComparison.Ordinal) : -1;
+        return end < 0 ? header : header[..(end + 2)];
+    }
+
+    // What's staged for a file, as "mode,id" (how update-index takes it), or null when git doesn't track it yet.
+    private async Task<string?> IndexEntryAsync(string root, string path, CancellationToken cancellationToken)
+    {
+        var entry = (await git.LinesAsync(root, ["--literal-pathspecs", "ls-files", "--stage", "--", path], cancellationToken)).FirstOrDefault();
+        return entry?.Split(' ', '\t') is [var mode, var id, ..] ? $"{mode},{id}" : null;
+    }
 
     // The paths to stage or unstage: the ones asked for (each must have changes on that side), or all of them.
     private async Task<IReadOnlyCollection<string>> ChooseAsync(string path, string[]? paths, bool all, bool staged, CancellationToken cancellationToken)

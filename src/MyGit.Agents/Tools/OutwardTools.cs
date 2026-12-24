@@ -42,7 +42,7 @@ public sealed class OutwardTools(
         });
 
     [McpServerTool(Name = "pull", Destructive = false)]
-    [Description("Brings the current branch up to date with its GitHub branch. Uncommitted changes are put aside and back. If it stops on conflicts, the user resolves them in My Git (or aborts)." + NeedsLocal)]
+    [Description("Brings the current branch up to date with its GitHub branch. Uncommitted changes are put aside and back. If it stops on conflicts, resolve and stage them, then call continue_operation." + NeedsLocal)]
     public Task<string> Pull(
         [Description(ToolText.RepositoryArgument)] string repository,
         [Description("\"rebase\" (default): your commits go on top; \"merge\": a merge commit; \"ff-only\": only if nothing of yours is in the way.")] string mode = "rebase",

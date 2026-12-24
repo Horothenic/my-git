@@ -9,7 +9,7 @@ internal static class ToolText
     public const string Asks = " The user is asked in My Git first: the call waits for their answer (up to 2 minutes) and fails if they deny it.";
 
     /// <summary>What to do about conflicts, after "… stopped on conflicts. ".</summary>
-    public const string HowToResolve = "The user can resolve them in My Git and press Continue (or Abort); get_status shows the conflicted files";
+    public const string HowToResolve = "get_status shows the conflicted files. Resolve and stage them, then call continue_operation; or the user can do it in My Git";
 
     /// <summary>"1 branch", "2 branches", "3 files".</summary>
     public static string Plural(int count, string word) =>

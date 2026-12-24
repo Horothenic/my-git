@@ -1,6 +1,6 @@
 namespace MyGit.Agents;
 
-/// <summary>The critical changes on GitHub that wait for your OK in My Git.</summary>
+/// <summary>The critical changes that wait for your OK in My Git: on GitHub, or here when they can't be undone.</summary>
 public enum ApprovalKind
 {
     /// <summary>Replaces commits on GitHub (--force-with-lease).</summary>
@@ -20,6 +20,9 @@ public enum ApprovalKind
 
     /// <summary>After a merge: deletes the merged branches here and on GitHub, and rewrites and pushes the rest.</summary>
     SyncStack,
+
+    /// <summary>Aborts a stopped rebase or merge, or leaves a commit out of it.</summary>
+    AbandonOperation,
 }
 
 /// <summary>
@@ -43,7 +46,7 @@ public sealed record ApprovalRequest(
     /// <summary>When it's denied if nobody answers (set by <see cref="AgentApprovals"/>).</summary>
     public DateTimeOffset Deadline { get; init; }
 
-    public bool IsDanger => Kind is ApprovalKind.ForcePush or ApprovalKind.DeleteOnGitHub;
+    public bool IsDanger => Kind is ApprovalKind.ForcePush or ApprovalKind.DeleteOnGitHub or ApprovalKind.AbandonOperation;
 }
 
 /// <summary>The app's side: shows the card and waits for Allow or Deny.</summary>
