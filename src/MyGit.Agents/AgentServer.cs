@@ -78,7 +78,9 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services.AddSingleton(provider => new HistoryService(git));
         builder.Services.AddSingleton(provider => new BranchService(git));
         builder.Services.AddSingleton(provider => new OperationService(git));
+        builder.Services.AddSingleton(provider => new RebaseService(git));
         builder.Services.AddSingleton(provider => new StackService(git, new RebaseService(git)));
+        builder.Services.AddSingleton(provider => new PartialChangesService(git, new ChangesService(git), new DiffService(git)));
 
         builder.Services
             .AddMcpServer(options => options.ServerInfo = new() { Name = "My Git", Version = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(AgentServer).Assembly).GetName().Version?.ToString(3) ?? "0.0.0" })
@@ -86,7 +88,8 @@ public sealed class AgentServer : IAsyncDisposable
             .WithTools<ReadTools>()
             .WithTools<WriteTools>()
             .WithTools<OutwardTools>()
-            .WithTools<StackTools>();
+            .WithTools<StackTools>()
+            .WithTools<OperationTools>();
 
         var app = builder.Build();
         var server = new AgentServer(app, port);

@@ -17,9 +17,10 @@ public sealed class ReadToolsTests
         var tools = (await client.ListToolsAsync()).ToDictionary(tool => tool.Name);
 
         string[] reading = ["compare_branches", "get_commit", "get_diff", "get_log", "get_pull_request", "get_status", "list_branches", "list_pull_requests", "list_repositories", "list_stacks", "list_stashes"];
-        string[] local = ["add_to_stack", "commit", "create_branch", "create_stack", "fetch", "pop_stash", "pull", "remove_from_stack", "restack", "stack_branch_on_top", "stage", "stash", "switch_branch", "unstage"];
+        string[] local = ["add_to_stack", "commit", "continue_operation", "create_branch", "create_stack", "fetch", "pop_stash", "pull", "remove_from_stack", "rename_branch", "restack", "stack_branch_on_top", "stage", "stash", "switch_branch", "unstage"];
         string[] outward = ["create_pull_request", "create_stack_pull_requests", "push", "push_stack"];
-        string[] destructive = ["delete_github_branch", "discard", "merge_pull_request", "merge_stack", "sync_stack"];
+        string[] destructiveHere = ["abort_operation", "delete_branch", "discard"];
+        string[] destructive = ["abort_operation", "delete_branch", "delete_github_branch", "discard", "merge_pull_request", "merge_stack", "sync_stack"];
         Assert.Equal(reading.Concat(local).Concat(outward).Concat(destructive).Order(StringComparer.Ordinal), tools.Keys.Order(StringComparer.Ordinal));
         Assert.All(reading, name => Assert.True(tools[name].ProtocolTool.Annotations?.ReadOnlyHint, $"{name} isn't marked read-only"));
         Assert.All(local.Concat(outward), name =>
@@ -28,10 +29,10 @@ public sealed class ReadToolsTests
             Assert.False(tools[name].ProtocolTool.Annotations?.DestructiveHint ?? true, $"{name} isn't marked non-destructive");
         });
         Assert.All(destructive, name => Assert.True(tools[name].ProtocolTool.Annotations?.DestructiveHint, $"{name} isn't marked destructive"));
-        Assert.All(local.Append("discard"), name => Assert.Contains("Read and local changes", tools[name].Description));
-        Assert.All(outward.Concat(destructive).Where(name => name != "discard"), name => Assert.Contains("\"Everything\"", tools[name].Description));
+        Assert.All(local.Concat(destructiveHere), name => Assert.Contains("Read and local changes", tools[name].Description));
+        Assert.All(outward.Concat(destructive).Except(destructiveHere), name => Assert.Contains("\"Everything\"", tools[name].Description));
         // The critical ones say they ask first.
-        Assert.All(["push_stack", "merge_pull_request", "merge_stack", "delete_github_branch", "sync_stack"], name => Assert.Contains("asked in My Git", tools[name].Description));
+        Assert.All(["abort_operation", "push_stack", "merge_pull_request", "merge_stack", "delete_github_branch", "sync_stack"], name => Assert.Contains("asked in My Git", tools[name].Description));
         Assert.All(tools.Values, tool => Assert.False(string.IsNullOrWhiteSpace(tool.Description), $"{tool.Name} has no description"));
     }
 

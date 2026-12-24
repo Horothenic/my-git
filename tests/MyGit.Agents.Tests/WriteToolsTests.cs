@@ -327,6 +327,86 @@ public sealed class WriteToolsTests
     }
 
     [Fact]
+    public async Task Rename_branch_and_undo()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        await GitAsync(fixture, "branch", "old");
+
+        Assert.Equal("Renamed old to new.", await OkAsync(client, "rename_branch", On(fixture, ("branch", "old"), ("new_name", "new"))));
+        Assert.Equal("main\nnew", (await GitAsync(fixture, "branch", "--format=%(refname:short)")).ReplaceLineEndings("\n"));
+        Assert.Contains("no local branch \"old\"", await RefusedAsync(client, "rename_branch", On(fixture, ("branch", "old"), ("new_name", "x"))));
+        Assert.Contains("already exists", await RefusedAsync(client, "rename_branch", On(fixture, ("branch", "new"), ("new_name", "main"))));
+
+        Assert.Null(await fixture.Activity.Entries.First(entry => entry.Succeeded).UndoAsync());
+        Assert.Equal("main\nold", (await GitAsync(fixture, "branch", "--format=%(refname:short)")).ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task Delete_branch_keeps_unmerged_work_unless_forced_and_undo_brings_it_back()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        await GitAsync(fixture, "switch", "-c", "work");
+        await fixture.Repository.CommitFileAsync("w.txt", "w\n", "Work");
+        var tip = await GitAsync(fixture, "rev-parse", "HEAD");
+        Assert.Contains("You're on work", await RefusedAsync(client, "delete_branch", On(fixture, ("branch", "work"))));
+        await GitAsync(fixture, "switch", "main");
+
+        Assert.Contains("force=true", await RefusedAsync(client, "delete_branch", On(fixture, ("branch", "work"))));
+        await OkAsync(client, "delete_branch", On(fixture, ("branch", "work"), ("force", true)));
+        Assert.Equal("main", await GitAsync(fixture, "branch", "--format=%(refname:short)"));
+
+        await UndoLastAsync(fixture);
+        Assert.Equal(tip, await GitAsync(fixture, "rev-parse", "work"));
+    }
+
+    [Fact]
+    public async Task Delete_branch_leaves_stacks_alone()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        await GitAsync(fixture, "branch", "bottom");
+        await GitAsync(fixture, "branch", "base");
+        await GitAsync(fixture, "config", "branch.bottom.mygit-parent", "base");
+
+        Assert.Contains("is in a stack", await RefusedAsync(client, "delete_branch", On(fixture, ("branch", "bottom"))));
+        Assert.Contains("bottom is stacked on base", await RefusedAsync(client, "delete_branch", On(fixture, ("branch", "base"))));
+    }
+
+    [Fact]
+    public async Task Stage_and_unstage_only_some_hunks_and_undo()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        await GitAsync(fixture, "config", "core.autocrlf", "false");
+        var lines = Enumerable.Range(1, 20).Select(number => $"line {number}").ToArray();
+        await fixture.Repository.CommitFileAsync("long.txt", string.Join('\n', lines) + "\n", "Long");
+        lines[1] = "TWO";
+        lines[17] = "EIGHTEEN";
+        await WriteAsync(fixture, "long.txt", string.Join('\n', lines) + "\n");
+        var diff = await OkAsync(client, "get_diff", On(fixture, ("path", "long.txt")));
+        var headers = diff.ReplaceLineEndings("\n").Split('\n').Where(line => line.StartsWith("@@", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, headers.Length);
+
+        Assert.Equal("Staged 1 hunk of long.txt.", await OkAsync(client, "stage", On(fixture, ("paths", new[] { "long.txt" }), ("hunks", new[] { headers[1] }))));
+        var staged = await GitAsync(fixture, "show", ":long.txt");
+        Assert.Contains("EIGHTEEN", staged);
+        Assert.DoesNotContain("TWO", staged);
+
+        await UndoLastAsync(fixture);
+        Assert.Equal("", await GitAsync(fixture, "diff", "--cached"));
+
+        await OkAsync(client, "stage", On(fixture, ("all", true)));
+        await OkAsync(client, "unstage", On(fixture, ("paths", new[] { "long.txt" }), ("hunks", new[] { headers[0] })));
+        Assert.DoesNotContain("TWO", await GitAsync(fixture, "show", ":long.txt"));
+        Assert.Contains("EIGHTEEN", await GitAsync(fixture, "show", ":long.txt"));
+
+        Assert.Contains("no hunk", await RefusedAsync(client, "stage", On(fixture, ("paths", new[] { "long.txt" }), ("hunks", new[] { "@@ -99,1 +99,1 @@" }))));
+        Assert.Contains("exactly one path", await RefusedAsync(client, "stage", On(fixture, ("hunks", new[] { headers[0] }))));
+    }
+
+    [Fact]
     public async Task Stash_list_and_pop_and_undoing_a_stash_brings_it_back()
     {
         var (fixture, client) = await StartAsync();
