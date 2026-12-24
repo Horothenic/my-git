@@ -7,7 +7,10 @@ namespace MyGit.Agents.Setup;
 public static class AgentInstructions
 {
     /// <summary>In the skill's file, so My Git only ever replaces its own.</summary>
-    private const string Mark = "<!-- Written by My Git (Settings > Agents). Updating it there replaces changes made here. -->";
+    private const string Mark = MarkStart + "Agents window). Updating it there replaces changes made here. -->";
+
+    /// <summary>What every version's mark starts with (1.10.0 said "Settings > Agents").</summary>
+    private const string MarkStart = "<!-- Written by My Git (";
 
     /// <summary>For AGENTS.md, Cursor's rules, and the like.</summary>
     public static string Text { get; } = """
@@ -92,7 +95,7 @@ public static class AgentInstructions
 
         var text = File.ReadAllText(file);
         return text.ReplaceLineEndings("\n") == Skill ? SetupState.Ready
-            : text.Contains(Mark, StringComparison.Ordinal) ? SetupState.Old
+            : text.Contains(MarkStart, StringComparison.Ordinal) ? SetupState.Old
             : SetupState.SomeoneElses;
     }
 

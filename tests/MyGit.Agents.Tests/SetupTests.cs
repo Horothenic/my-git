@@ -188,6 +188,20 @@ public sealed class SetupTests : IDisposable
         Assert.Equal("mine", File.ReadAllText(file));
     }
 
+    [Fact]
+    public void The_skill_from_1_10_0_is_still_My_Gits_own()
+    {
+        AgentInstructions.InstallSkill(_folder);
+        var file = AgentInstructions.SkillFile(_folder);
+        var released = File.ReadAllText(file).Replace("(Agents window)", "(Settings > Agents)", StringComparison.Ordinal);
+        File.WriteAllText(file, released);
+
+        Assert.Contains("<!-- Written by My Git (Settings > Agents). Updating it there replaces changes made here. -->", released);
+        Assert.Equal(SetupState.Old, AgentInstructions.SkillState(_folder));
+        AgentInstructions.InstallSkill(_folder);
+        Assert.Equal(SetupState.Ready, AgentInstructions.SkillState(_folder));
+    }
+
     // The instructions are written by hand: the commands in them have to exist.
     [Fact]
     public void Every_command_in_the_instructions_is_real()

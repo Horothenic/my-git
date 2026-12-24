@@ -19,7 +19,7 @@ public sealed class AgentCaller
         if (!Agent.Allows(level))
         {
             throw new AgentToolException(
-                $"\"{Agent.Name}\" can only {Describe(Agent.Level)}. To do this, change its access in My Git's Settings > Agents.");
+                $"\"{Agent.Name}\" can only {Describe(Agent.Level)}. To do this, change its access in My Git's Agents window.");
         }
     }
 

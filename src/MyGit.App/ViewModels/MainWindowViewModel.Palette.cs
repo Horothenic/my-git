@@ -107,6 +107,14 @@ public sealed partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private Task OpenAgentsAsync()
+    {
+        DialogOpening?.Invoke();
+        Account.CloseMenu();
+        return _dialogs.ShowAgentsAsync();
+    }
+
+    [RelayCommand]
     private Task ShowShortcutsAsync()
     {
         Account.CloseMenu();
@@ -202,6 +210,7 @@ public sealed partial class MainWindowViewModel
             new("Add a local repository…", MaterialIconKind.FolderPlusOutline, RepositoryPicker.AddLocalCommand),
             new("Switch theme (dark / light)", MaterialIconKind.ThemeLightDark, ToggleThemeCommand),
             new("Settings…", MaterialIconKind.CogOutline, OpenSettingsCommand),
+            new("Agents…", MaterialIconKind.RobotOutline, OpenAgentsCommand),
             new("Keyboard shortcuts", MaterialIconKind.KeyboardOutline, ShowShortcutsCommand),
             new($"Check for updates ({Updates?.Version ?? "dev build"})", MaterialIconKind.Update, Updates?.CheckNowCommand ?? RefreshCommand),
             Account.IsSignedIn

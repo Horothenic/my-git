@@ -15,6 +15,7 @@ public sealed class DialogService : IDialogService
     private readonly Func<SignInViewModel> _createSignIn;
     private readonly Func<IFolderPicker, CloneViewModel> _createClone;
     private readonly Func<IFolderPicker, SettingsViewModel> _createSettings;
+    private readonly Func<AgentsViewModel> _createAgents;
 
     /// <param name="createClone">Builds the clone view model; gets a folder picker owned by the main window.</param>
     /// <param name="createSettings">Builds the Settings view model; gets a folder picker owned by the main window.</param>
@@ -22,13 +23,15 @@ public sealed class DialogService : IDialogService
         Window owner,
         Func<SignInViewModel> createSignIn,
         Func<IFolderPicker, CloneViewModel> createClone,
-        Func<IFolderPicker, SettingsViewModel> createSettings)
+        Func<IFolderPicker, SettingsViewModel> createSettings,
+        Func<AgentsViewModel> createAgents)
     {
         _owner = owner;
         _host = ((MainWindow)owner).Dialogs;
         _createSignIn = createSignIn;
         _createClone = createClone;
         _createSettings = createSettings;
+        _createAgents = createAgents;
     }
 
     public async Task ShowSettingsAsync()
@@ -37,7 +40,13 @@ public sealed class DialogService : IDialogService
         var viewModel = _createSettings(new FolderPicker(_owner));
         window.DataContext = viewModel;
         await _host.ShowAsync(window);
-        viewModel.Agents.Detach();
+    }
+
+    public async Task ShowAgentsAsync()
+    {
+        var viewModel = _createAgents();
+        await _host.ShowAsync(new AgentsWindow { DataContext = viewModel });
+        viewModel.Detach();
     }
 
     public Task ShowShortcutsAsync() => _host.ShowAsync(new ShortcutsWindow());

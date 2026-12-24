@@ -53,11 +53,12 @@ My Git signs in with one GitHub account through GitHub's device flow (the "My Gi
 
 Claude Code, Cursor and other agents that can run commands work through My Git with `mygit`. Their changes show in the app, with Undo, and the critical ones wait for your OK. The rule is: **look with `git`, change with `mygit`**.
 
-It's off until you turn it on in **Settings > Agents**, and only works while My Git is open.
+Set it up once in the **Agents** window (click your name, then **Agents…**). It only works while My Git is open.
 
-1. Turn on **Agent access**, and press **Install** next to **mygit command** (a link in `~/.local/bin` on a Mac, your PATH on Windows).
-2. Press **Install** next to **Instructions** for Claude Code (a skill in `~/.claude/skills/my-git`), or copy them into another agent's rules.
-3. Let the agent run `mygit pair`. My Git shows a card with the same code as the terminal, where you choose what it can do.
+1. Turn on agent access.
+2. Install the `mygit` command (a link in `~/.local/bin` on a Mac, your PATH on Windows).
+3. Install the instructions for Claude Code (a skill in `~/.claude/skills/my-git`). For another agent, copy them from **Advanced** into its rules.
+4. Ask the agent to run `mygit pair`. My Git shows a card with the same code as the terminal, where you choose what it can do. Each agent needs this once, so no other program on your computer can use My Git without asking.
 
 `mygit help` lists the commands and `mygit help <command>` explains one. It works in your own terminal too.
 
@@ -67,10 +68,10 @@ It's off until you turn it on in **Settings > Agents**, and only works while My 
 | Read and local changes | Also stage (whole files or single hunks), commit, branch, switch, stash, discard, fetch, pull, go on after conflicts, and make or restack stacks |
 | Everything | Also push, open and merge pull requests, sync stacks, and delete GitHub branches |
 
-- The app listens on `http://127.0.0.1:47100`, on this computer only (the port can be changed in Settings), and every command needs a paired agent's token. `mygit` keeps its tokens in `agent-tokens.json` in the app data folder; My Git keeps only their hashes.
+- The app listens on `http://127.0.0.1:47100`, on this computer only (the port can be changed in **Advanced**), and every command needs a paired agent's token. `mygit` keeps its tokens in `agent-tokens.json` in the app data folder; My Git keeps only their hashes.
 - When a command needs your OK it waits a little, then ends with a number: `mygit wait <number>` says how it went. Exit codes: 0 done, 1 refused or failed, 2 written wrong, 3 still waiting, 4 My Git can't be reached.
-- `mygit` guides agents, it doesn't lock them in: one that can run `git` can still change things with it. **Copy Claude Code rules** gives you rules that stop the usual ones.
-- For an agent on another computer, use **Pair by hand**, which shows the token and the SSH tunnel to set up.
+- `mygit` guides agents, it doesn't lock them in: one that can run `git` can still change things with it. **Copy rules** in **Advanced** gives you rules for Claude Code that stop the usual ones.
+- For an agent on another computer, use **Pair by hand** in **Advanced**, which shows the token and the SSH tunnel to set up.
 - Coming from the MCP server: remove it from your agent (`claude mcp remove my-git`) and follow the steps above. Tokens you already paired keep working.
 - Force pushes, pushes to the default branch, stack pushes, stack syncs, merges, deleting a GitHub branch and aborting a stopped rebase or merge wait for your OK on a card in My Git. No answer in 10 minutes means no.
 - The robot button lists the last 200 changes agents made. The ones since My Git started have Undo, where a change can be taken back.

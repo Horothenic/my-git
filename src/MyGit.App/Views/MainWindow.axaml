@@ -756,6 +756,12 @@
                         <TextBlock Text="Settings…" />
                       </StackPanel>
                     </Button>
+                    <Button Classes="list-row" Command="{Binding OpenAgentsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="RobotOutline" Width="16" Height="16" />
+                        <TextBlock Text="Agents…" />
+                      </StackPanel>
+                    </Button>
                     <Button Classes="list-row" Command="{Binding ShowShortcutsCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <mi:MaterialIcon Kind="KeyboardOutline" Width="16" Height="16" />
@@ -797,6 +803,12 @@
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <mi:MaterialIcon Kind="CogOutline" Width="16" Height="16" />
                         <TextBlock Text="Settings…" />
+                      </StackPanel>
+                    </Button>
+                    <Button Classes="list-row" Command="{Binding OpenAgentsCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <mi:MaterialIcon Kind="RobotOutline" Width="16" Height="16" />
+                        <TextBlock Text="Agents…" />
                       </StackPanel>
                     </Button>
                     <Button Classes="list-row" Command="{Binding ShowShortcutsCommand}">
