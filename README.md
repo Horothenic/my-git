@@ -36,6 +36,7 @@ dotnet test MyGit.slnx
 | `src/MyGit.Agents` | The MCP server agents connect to: its tools, pairing, approvals and activity log |
 | `tests/MyGit.Core.Tests` | xUnit tests that run against real temporary git repositories |
 | `tests/MyGit.Agents.Tests` | xUnit tests for the MCP server and its tools |
+| `tests/MyGit.App.Tests` | xUnit tests for view models and platform texts (no window is opened) |
 
 App data lives in `%APPDATA%\MyGit`, or `~/Library/Application Support/My Git` on a Mac (`repositories.json`, `settings.json`, `agents.json`, `agent-activity.json`). My Git adds no files to your working tree; a stack's order is kept in the repository's own `.git/config` (`branch.<name>.mygit-parent` and `mygit-base`).
 
