@@ -64,7 +64,12 @@ public static class CommandHelp
           --wait <seconds>  how long to wait for an answer
           mygit help <command>  what it does and its options
 
-        Ends with 0 when it's done, 1 when it was refused or failed, 2 when it was written wrong.
+        When the user has to answer first, it says so and ends with 3. It goes ahead once they allow it:
+          mygit wait <number>    how it went (waits a little for the answer)
+          mygit cancel <number>  take it back while nobody answered
+
+        Ends with 0 when it's done, 1 when it was refused or failed, 2 when it was written wrong,
+        3 when it isn't done yet, 4 when My Git can't be reached.
 
         """.ReplaceLineEndings("\n");
 

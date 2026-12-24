@@ -6,7 +6,7 @@ namespace MyGit.Cli;
 internal sealed record RunRequest(IReadOnlyList<string> Arguments, string Folder);
 
 /// <summary>What to print, and the exit code (My Git's side: CommandResponse).</summary>
-internal sealed record RunResponse(int ExitCode, string? Output, string? Error);
+internal sealed record RunResponse(int ExitCode, string? Output, string? Error, int? Waiting = null);
 
 /// <summary>The one thing it reads from My Git's settings.</summary>
 internal sealed record PortSetting([property: JsonPropertyName("AgentsPort")] int? AgentsPort);

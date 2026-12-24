@@ -64,5 +64,5 @@ Claude Code, Cursor and other MCP agents can use the repositories added to My Gi
 | Everything | Also push, open and merge pull requests, sync stacks, and delete GitHub branches |
 
 - The server listens on `http://127.0.0.1:47100/mcp`, on this computer only (the port can be changed in Settings), and every request needs a paired agent's token.
-- Force pushes, pushes to the default branch, stack pushes, stack syncs, merges, deleting a GitHub branch and aborting a stopped rebase or merge wait for your OK on a card in My Git. No answer in 2 minutes means no.
+- Force pushes, pushes to the default branch, stack pushes, stack syncs, merges, deleting a GitHub branch and aborting a stopped rebase or merge wait for your OK on a card in My Git. No answer in 10 minutes means no.
 - The robot button lists the last 200 changes agents made. The ones since My Git started have Undo, where a change can be taken back.

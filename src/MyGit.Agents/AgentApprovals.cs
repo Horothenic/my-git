@@ -56,10 +56,33 @@ public interface IAgentApprover
     Task<bool> AskAsync(ApprovalRequest request, CancellationToken cancellationToken);
 }
 
-/// <summary>Asks before a critical change, and refuses it (with why) unless you allow it in time.</summary>
+/// <summary>Asks before a critical change, and refuses it (with why) unless you allow it in time. One per call.</summary>
 public sealed class AgentApprovals(IAgentApprover? approver, TimeSpan? timeout = null)
 {
-    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(2);
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(10);
+
+    private readonly Lock _lock = new();
+    private CancellationTokenSource? _asking;
+    private string? _withdrawn;
+
+    /// <summary>What the user is being asked right now, or null.</summary>
+    public ApprovalRequest? Waiting { get; private set; }
+
+    /// <summary>Takes the card away, and the change is refused with this reason. False when nothing is being asked.</summary>
+    public bool Withdraw(string reason)
+    {
+        lock (_lock)
+        {
+            if (_asking is null)
+            {
+                return false;
+            }
+
+            _withdrawn = reason;
+            _asking.Cancel();
+            return true;
+        }
+    }
 
     public TimeSpan Timeout { get; } = timeout ?? DefaultTimeout;
 
@@ -73,6 +96,12 @@ public sealed class AgentApprovals(IAgentApprover? approver, TimeSpan? timeout =
 
         using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timer.CancelAfter(Timeout);
+        lock (_lock)
+        {
+            _asking = timer;
+            Waiting = request;
+        }
+
         bool allowed;
         try
         {
@@ -80,7 +109,20 @@ public sealed class AgentApprovals(IAgentApprover? approver, TimeSpan? timeout =
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new AgentToolException($"Nobody answered in My Git within {Describe(Timeout)}, so it wasn't done. Ask the user, then try again.");
+            throw new AgentToolException(_withdrawn ?? $"Nobody answered in My Git within {Describe(Timeout)}, so it wasn't done. Ask the user, then try again.");
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                _asking = null;
+                Waiting = null;
+            }
+        }
+
+        if (_withdrawn is not null)
+        {
+            throw new AgentToolException(_withdrawn); // taken back just before the answer
         }
 
         if (!allowed)
