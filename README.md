@@ -33,6 +33,7 @@ dotnet test MyGit.slnx
 | `src/MyGit.App` | Avalonia UI: `Views` (XAML), `ViewModels`, `Styles`, `Services` |
 | `src/MyGit.Core` | Git and repository logic, no UI code. All git writes go through `GitRunner`. |
 | `src/MyGit.GitHub` | GitHub sign-in (device flow), the account and token, repository listing (Octokit) |
+| `src/MyGit.Cli` | The `mygit` command: sends what's typed to the running app and prints the answer |
 | `src/MyGit.Agents` | The MCP server agents connect to: its tools, pairing, approvals and activity log |
 | `tests/MyGit.Core.Tests` | xUnit tests that run against real temporary git repositories |
 | `tests/MyGit.Agents.Tests` | xUnit tests for the MCP server and its tools |
