@@ -9,11 +9,15 @@ namespace MyGit.App.Services;
 /// GitHub for agents, through the account signed in to My Git: the repository is the one its origin points at.
 /// GitHub's refusals come back as messages the agent can act on.
 /// </summary>
-public sealed class AgentGitHub(PullRequestService pullRequests, GitHubStackService stacks, RepositoryService repositories) : IAgentGitHub
+public sealed class AgentGitHub(
+    PullRequestService pullRequests, PullRequestDetailsService details, GitHubStackService stacks, RepositoryService repositories) : IAgentGitHub
 {
     public Task<IReadOnlyList<AgentPullRequest>> ListPullRequestsAsync(string repositoryPath, CancellationToken cancellationToken) =>
         CallAsync(repositoryPath, async repository =>
             (IReadOnlyList<AgentPullRequest>)[.. (await pullRequests.ListAsync(repository)).Select(ToAgent)], cancellationToken);
+
+    public Task<AgentPullRequestDetails> GetPullRequestAsync(string repositoryPath, int number, CancellationToken cancellationToken) =>
+        CallAsync(repositoryPath, async repository => ToAgent(await details.GetAsync(repository, number, cancellationToken)), cancellationToken);
 
     public Task<AgentPullRequest> CreatePullRequestAsync(
         string repositoryPath, string head, string @base, string title, string body, bool draft, CancellationToken cancellationToken) =>
@@ -88,8 +92,13 @@ public sealed class AgentGitHub(PullRequestService pullRequests, GitHubStackServ
             pullRequests.HandleRejected(exception);
             throw new AgentToolException($"GitHub refused: {exception.ApiError?.Message ?? exception.Message}");
         }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new AgentToolException("GitHub took too long to answer. Try again in a moment.");
+        }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException)
         {
+            pullRequests.HandleRejected(exception);
             throw new AgentToolException($"Couldn't reach GitHub: {exception.Message}");
         }
     }
@@ -97,4 +106,14 @@ public sealed class AgentGitHub(PullRequestService pullRequests, GitHubStackServ
     private static AgentPullRequest ToAgent(PullRequestInfo pullRequest) => new(
         pullRequest.Number, pullRequest.Title, pullRequest.Url, pullRequest.HeadBranch, pullRequest.BaseBranch,
         pullRequest.State.ToString().ToLowerInvariant(), pullRequest.HeadSha);
+
+    private static AgentPullRequestDetails ToAgent(PullRequestDetails pullRequest) => new(
+        pullRequest.Number, pullRequest.Title, pullRequest.Url, pullRequest.Head, pullRequest.Base,
+        pullRequest.State.ToString().ToLowerInvariant(), pullRequest.Author, pullRequest.Body, pullRequest.ReviewDecision, pullRequest.Mergeable,
+        pullRequest.CheckState.ToString().ToLowerInvariant(),
+        [.. pullRequest.Checks.Select(check => new AgentCheck(check.Name, check.State.ToString().ToLowerInvariant(), check.Url))],
+        [.. pullRequest.Reviews.Select(review => new AgentReview(review.Author, review.State, review.Body, review.At))],
+        [.. pullRequest.Comments.Select(comment => new AgentComment(comment.Author, comment.Body, comment.At))],
+        [.. pullRequest.Threads.Select(thread => new AgentThread(
+            thread.Path, thread.Line, thread.IsResolved, [.. thread.Comments.Select(comment => new AgentComment(comment.Author, comment.Body, comment.At))]))]);
 }

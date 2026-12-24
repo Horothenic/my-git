@@ -5,6 +5,37 @@ namespace MyGit.Agents;
 /// <param name="HeadSha">The head branch's last commit on GitHub.</param>
 public sealed record AgentPullRequest(int Number, string Title, string Url, string Head, string Base, string State, string? HeadSha = null);
 
+/// <summary>A pull request with what's needed to work on it: its description, checks, reviews and comments.</summary>
+/// <param name="ReviewDecision">"approved", "changes_requested", "review_required", or null when no review is needed.</param>
+/// <param name="Mergeable">"mergeable", "conflicting" or "unknown".</param>
+/// <param name="CheckState">All the checks as one: "none", "pending", "passed", "failed" or "cancelled".</param>
+/// <param name="Threads">Conversations on lines of the changes.</param>
+public sealed record AgentPullRequestDetails(
+    int Number,
+    string Title,
+    string Url,
+    string Head,
+    string Base,
+    string State,
+    string Author,
+    string Body,
+    string? ReviewDecision,
+    string Mergeable,
+    string CheckState,
+    IReadOnlyList<AgentCheck> Checks,
+    IReadOnlyList<AgentReview> Reviews,
+    IReadOnlyList<AgentComment> Comments,
+    IReadOnlyList<AgentThread> Threads);
+
+/// <param name="State">"pending", "passed", "failed", "skipped" or "cancelled".</param>
+public sealed record AgentCheck(string Name, string State, string? Url);
+
+public sealed record AgentReview(string Author, string State, string Body, DateTimeOffset? At);
+
+public sealed record AgentComment(string Author, string Body, DateTimeOffset? At);
+
+public sealed record AgentThread(string Path, int? Line, bool IsResolved, IReadOnlyList<AgentComment> Comments);
+
 /// <summary>
 /// GitHub, through the account signed in to My Git (the app provides it). Each method throws
 /// <see cref="AgentToolException"/> with a reason the agent can act on (not signed in, not on GitHub, GitHub refused).
@@ -13,6 +44,9 @@ public interface IAgentGitHub
 {
     /// <summary>The repository's pull requests from its own branches, most recently updated first.</summary>
     Task<IReadOnlyList<AgentPullRequest>> ListPullRequestsAsync(string repositoryPath, CancellationToken cancellationToken);
+
+    /// <summary>One pull request with its checks, reviews and comments.</summary>
+    Task<AgentPullRequestDetails> GetPullRequestAsync(string repositoryPath, int number, CancellationToken cancellationToken);
 
     Task<AgentPullRequest> CreatePullRequestAsync(
         string repositoryPath, string head, string @base, string title, string body, bool draft, CancellationToken cancellationToken);
@@ -42,6 +76,8 @@ internal sealed class NoGitHub : IAgentGitHub
     private static AgentToolException Unavailable() => new("My Git can't reach GitHub from here.");
 
     public Task<IReadOnlyList<AgentPullRequest>> ListPullRequestsAsync(string repositoryPath, CancellationToken cancellationToken) => throw Unavailable();
+
+    public Task<AgentPullRequestDetails> GetPullRequestAsync(string repositoryPath, int number, CancellationToken cancellationToken) => throw Unavailable();
 
     public Task<AgentPullRequest> CreatePullRequestAsync(
         string repositoryPath, string head, string @base, string title, string body, bool draft, CancellationToken cancellationToken) => throw Unavailable();

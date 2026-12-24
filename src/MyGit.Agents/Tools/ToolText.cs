@@ -19,5 +19,20 @@ internal static class ToolText
     public static string Files(IReadOnlyCollection<string> paths) =>
         paths.Count == 1 ? paths.First() : Plural(paths.Count, "file");
 
+    /// <summary>The longest diff a tool returns: more than this costs an agent more than it tells.</summary>
+    public const int MaxDiff = 60_000;
+
+    /// <summary>A diff cut at the last whole line that fits, saying so and how to see the rest.</summary>
+    public static string CutDiff(string diff, int max = MaxDiff)
+    {
+        if (diff.Length <= max)
+        {
+            return diff;
+        }
+
+        var end = diff.LastIndexOf('\n', max - 1);
+        return $"{diff[..(end < 0 ? max : end + 1)]}[Cut here: the whole diff has {diff.Length:N0} characters. Pass path to see one file's.]";
+    }
+
     public static bool IsOpen(AgentPullRequest pullRequest) => pullRequest.State is "open" or "draft";
 }

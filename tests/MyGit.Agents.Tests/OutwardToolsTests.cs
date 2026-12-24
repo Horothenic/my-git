@@ -59,6 +59,14 @@ internal sealed class FakeGitHub : IAgentGitHub
     public Task<IReadOnlyList<AgentPullRequest>> ListPullRequestsAsync(string repositoryPath, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<AgentPullRequest>>([.. PullRequests]);
 
+    public Task<AgentPullRequestDetails> GetPullRequestAsync(string repositoryPath, int number, CancellationToken cancellationToken)
+    {
+        var found = PullRequests.SingleOrDefault(pullRequest => pullRequest.Number == number) ?? throw new AgentToolException($"There's no #{number}.");
+        return Task.FromResult(new AgentPullRequestDetails(
+            number, found.Title, found.Url, found.Head, found.Base, found.State, "ana", Bodies.GetValueOrDefault(number, string.Empty), null, "mergeable",
+            "failed", [new AgentCheck("windows", "failed", null)], [], [new AgentComment("ben", "Looks good", null)], []));
+    }
+
     public Task<AgentPullRequest> CreatePullRequestAsync(string repositoryPath, string head, string @base, string title, string body, bool draft, CancellationToken cancellationToken)
     {
         var created = new AgentPullRequest(PullRequests.Count + 1, title, $"https://github.com/o/r/pull/{PullRequests.Count + 1}", head, @base, draft ? "draft" : "open");
@@ -519,6 +527,19 @@ public sealed class OutwardToolsTests : IAsyncLifetime
 
         Assert.Equal([1], open.EnumerateArray().Select(item => item.GetProperty("number").GetInt32()));
         Assert.Equal(2, all.GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Get_pull_request_finds_it_by_number_or_by_branch()
+    {
+        await StartAsync(level: AgentLevel.Read);
+        _gitHub.PullRequests.Add(new AgentPullRequest(6, "First try", "https://github.com/o/r/pull/6", "fix", "main", "closed"));
+        _gitHub.PullRequests.Add(new AgentPullRequest(7, "Fix login", "https://github.com/o/r/pull/7", "fix", "main", "open"));
+
+        Assert.Contains("\"checkState\":\"failed\"", await OkAsync("get_pull_request", ("number", 6)));
+        Assert.Contains("Fix login", await OkAsync("get_pull_request", ("branch", "fix"))); // the open one
+        Assert.Contains("main has no pull request", await RefusedAsync("get_pull_request")); // the current branch
+        Assert.Contains("no #9", await RefusedAsync("get_pull_request", ("number", 9)));
     }
 
     [Fact]
