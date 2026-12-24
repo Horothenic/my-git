@@ -8,10 +8,7 @@ namespace MyGit.Core.Operations;
 /// The command git runs, with git's placeholders $BASE, $LOCAL, $REMOTE and $MERGED.
 /// Null for the merge tool already set up in the user's git config.
 /// </param>
-public sealed record MergeTool(string Name, string? Command)
-{
-    public bool IsGitConfigured => Command is null;
-}
+public sealed record MergeTool(string Name, string? Command);
 
 public enum MergeToolOutcome
 {

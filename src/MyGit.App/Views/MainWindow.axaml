@@ -286,7 +286,7 @@
 
     <!-- ===== Branch picker (the Branch button, Ctrl+B): one wide column, so long names show in full ===== -->
     <!-- ===== Repositories (the Repository button, Ctrl+R): like the branch picker; reorder sets Ctrl+1…9 ===== -->
-    <Border x:Name="RepositoryOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding RepositoryPicker.IsOpen}">
+    <Border x:Name="RepositoryOverlay" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding RepositoryPicker.IsOpen}">
       <Border x:Name="RepositoryPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="560">
                 <StackPanel x:DataType="vm:MainWindowViewModel" Spacing="8" Margin="14">
                   <TextBox x:Name="RepositorySearchBox" PlaceholderText="Search your repositories"
@@ -390,7 +390,7 @@
     </Border>
 
     <!-- Half the window wide (at least 560 px), centered, full height: sized in code-behind -->
-    <Border x:Name="BranchPickerOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Branches.IsPickerOpen}">
+    <Border x:Name="BranchPickerOverlay" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding Branches.IsPickerOpen}">
       <Border x:Name="BranchPickerPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="560">
         <DockPanel Margin="14">
           <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,0,8">
@@ -535,7 +535,7 @@
     </Border>
 
     <!-- ===== Command palette (Ctrl+Shift+P) ===== -->
-    <Border x:Name="PaletteOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Palette.IsOpen}">
+    <Border x:Name="PaletteOverlay" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding Palette.IsOpen}">
       <Border Classes="palette" Width="560" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,70,0,0">
         <DockPanel>
           <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Margin="10" PlaceholderText="Type a command, branch or repository…"
@@ -907,7 +907,7 @@
 
     <!-- ===== An agent asks before a critical change on GitHub: a card each, oldest on top. Nothing happens until Allow;
          Deny, or no answer in time, tells the agent no. ===== -->
-    <Border x:Name="AgentApprovalsOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding AgentApprovals.HasCards}">
+    <Border x:Name="AgentApprovalsOverlay" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding AgentApprovals.HasCards}">
       <ScrollViewer HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36">
         <ItemsControl ItemsSource="{Binding AgentApprovals.Cards}">
           <ItemsControl.ItemTemplate>
@@ -964,7 +964,7 @@
     </Border>
 
     <!-- ===== Interactive rebase: the plan, over the window like the branch picker (Esc cancels) ===== -->
-    <Border x:Name="RebasePlanOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding Operation.IsPlanning}">
+    <Border x:Name="RebasePlanOverlay" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding Operation.IsPlanning}">
       <Border x:Name="RebasePlanPanel" Classes="palette" Margin="0,36,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Width="820">
         <views:InteractiveRebasePanel DataContext="{Binding Operation.Planner}" />
       </Border>
@@ -972,7 +972,7 @@
 
     <!-- ===== While a rebase runs: its card, each commit ticking off. Nothing else can start (no cancel: stopping git
          midway would leave it half done). ===== -->
-    <Border x:Name="BusyOverlay" Background="#73000000" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsBlocked}" Cursor="Wait">
+    <Border x:Name="BusyOverlay" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding IsBlocked}" Cursor="Wait">
       <Border Classes="palette" Width="560" Padding="16,14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,0">
         <StackPanel Spacing="10">
           <DockPanel>

@@ -71,8 +71,6 @@ public sealed partial class MainWindowViewModel
     /// <summary>"Open in Windows Terminal".</summary>
     public string OpenInTerminalText => _shell?.TerminalName is { } terminal ? $"Open in {terminal}" : "Open in terminal (none found)";
 
-    public bool IsOnGitHub => PullRequests.Repository is not null;
-
     /// <summary>Set by the app at startup (it needs the window to exist first).</summary>
     public void UseShell(IShellService shell)
     {
