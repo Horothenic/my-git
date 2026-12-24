@@ -152,6 +152,21 @@ public sealed class HistoryService
         }).ToList();
     }
 
+    /// <summary>
+    /// The full commit id of a branch, tag or (short) id that someone typed or an agent sent, or null when there's no
+    /// such commit. Resolve those first: git would take "--output=file" where a commit goes as an option.
+    /// </summary>
+    public async Task<string?> ResolveCommitAsync(string repositoryPath, string revision, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(revision) || revision.TrimStart().StartsWith('-'))
+        {
+            return null;
+        }
+
+        var result = await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "--quiet", $"{revision.Trim()}^{{commit}}"], cancellationToken: cancellationToken);
+        return result.Succeeded ? result.StandardOutput.Trim() : null;
+    }
+
     public async Task<CommitDetails> GetDetailsAsync(string repositoryPath, string sha, CancellationToken cancellationToken = default)
     {
         var info = await _git.RunCheckedAsync(
@@ -268,8 +283,8 @@ public sealed class HistoryService
     /// <summary>Creates a branch at <paramref name="startPoint"/> (a commit id or tag), and switches to it if asked.</summary>
     public Task CreateBranchAsync(string repositoryPath, string name, string startPoint, bool switchToIt, CancellationToken cancellationToken = default) =>
         switchToIt
-            ? _git.RunCheckedAsync(repositoryPath, ["switch", "-c", name, startPoint], cancellationToken: cancellationToken)
-            : _git.RunCheckedAsync(repositoryPath, ["branch", name, startPoint], cancellationToken: cancellationToken);
+            ? _git.RunCheckedAsync(repositoryPath, ["switch", "-c", name, "--no-track", startPoint], cancellationToken: cancellationToken)
+            : _git.RunCheckedAsync(repositoryPath, ["branch", "--no-track", name, startPoint], cancellationToken: cancellationToken);
 
     /// <summary>
     /// Creates a tag on a commit. With a message it's an annotated tag (author and date recorded),

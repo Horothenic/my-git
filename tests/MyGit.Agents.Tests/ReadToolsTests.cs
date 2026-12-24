@@ -162,6 +162,21 @@ public sealed class ReadToolsTests
     }
 
     [Fact]
+    public async Task Get_commit_never_passes_an_option_to_git()
+    {
+        await using var fixture = await StartAsync();
+        await fixture.Repository.CommitFileAsync("a.txt", "one\n", "First");
+        var client = await fixture.ConnectAsync();
+        var target = Path.Combine(fixture.Repository.Path, "written.txt");
+
+        // "git show --output=file" writes the file: an agent that can only read must not get there.
+        var result = await CallAsync(client, "get_commit", new() { ["repository"] = fixture.RepositoryName, ["commit"] = $"--output={target}" });
+
+        Assert.True(result.IsError);
+        Assert.False(File.Exists(target));
+    }
+
+    [Fact]
     public async Task List_branches_shows_the_current_one_and_the_others()
     {
         await using var fixture = await StartAsync();

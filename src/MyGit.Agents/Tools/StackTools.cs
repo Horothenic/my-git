@@ -226,18 +226,29 @@ public sealed class StackTools(
                     $"Restacking {stack.Name} stopped on a conflict. The user resolves it in My Git and presses Continue; then call restack again for the rest");
             }
 
-            var moved = 0;
-            foreach (var (name, tip, _) in before)
+            var after = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var (name, _, _) in before)
             {
-                moved += await branches.GetTipAsync(info.Path, name, cancellationToken) != tip ? 1 : 0;
+                after[name] = await branches.GetTipAsync(info.Path, name, cancellationToken) ?? string.Empty;
             }
+
+            var moved = before.Count(entry => after[entry.Branch] != entry.Tip);
 
             return new ChangeDone($"Restacked {stack.Name}: {Plural(moved, "branch")} moved", async token =>
             {
-                var on = await repositoryService.GetCurrentBranchAsync(info.Path, token);
-                foreach (var (name, tip, @base) in before)
+                foreach (var (name, _, _) in before)
                 {
-                    string[] arguments = name == on ? ["reset", "--quiet", "--keep", tip] : ["update-ref", $"refs/heads/{name}", tip];
+                    if (await branches.GetTipAsync(info.Path, name, token) != after[name])
+                    {
+                        return $"{name} changed since the restack, so nothing was put back (that would lose what's new on it).";
+                    }
+                }
+
+                // The branch you're on goes first: git refuses it when your uncommitted changes are in the way, and then nothing moved.
+                var on = await repositoryService.GetCurrentBranchAsync(info.Path, token);
+                foreach (var (name, tip, @base) in before.OrderByDescending(entry => entry.Branch == on))
+                {
+                    string[] arguments = name == on ? ["reset", "--quiet", "--keep", tip] : ["update-ref", $"refs/heads/{name}", tip, after[name]];
                     var result = await git.RunAsync(info.Path, arguments, cancellationToken: token);
                     if (!result.Succeeded)
                     {
@@ -336,6 +347,8 @@ public sealed class StackTools(
 
             var merged = stack.Branches.Take(mergedCount).ToList();
             var rest = stack.Branches.Skip(mergedCount).ToList();
+            var shown = await RefSnapshot.TakeAsync(
+                git, info.Path, [.. stack.Branches.SelectMany(entry => new[] { $"refs/heads/{entry.Name}", $"refs/remotes/origin/{entry.Name}" })], cancellationToken);
             await approvals.RequireAsync(new ApprovalRequest(
                 caller.Agent, info.Name, ApprovalKind.SyncStack, $"sync the stack {stack.Name} after its merge",
                 $"{info.Name} · into {stack.Trunk}",
@@ -345,6 +358,8 @@ public sealed class StackTools(
                 "Sync stack"), cancellationToken);
 
             var numbers = stack.Branches.Select(entry => Of(entry.Name)?.Number).OfType<int>().ToList();
+            await shown.RequireUnchangedAsync(cancellationToken);
+
             var mergedNumbers = merged.Select(entry => Of(entry.Name)?.Number).OfType<int>().ToHashSet();
             var current = await repositoryService.GetCurrentBranchAsync(info.Path, cancellationToken);
             var outcome = await stacks.SyncMergedAsync(info.Path, stack, mergedCount, current, autoStash: true, cancellationToken: cancellationToken);

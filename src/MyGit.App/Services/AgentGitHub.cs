@@ -26,10 +26,10 @@ public sealed class AgentGitHub(PullRequestService pullRequests, GitHubStackServ
             return true;
         }, cancellationToken);
 
-    public Task MergeAsync(string repositoryPath, int number, string method, CancellationToken cancellationToken) =>
+    public Task MergeAsync(string repositoryPath, int number, string method, string? expectedHead, CancellationToken cancellationToken) =>
         CallAsync(repositoryPath, async repository =>
         {
-            await pullRequests.MergeAsync(repository, number, method);
+            await pullRequests.MergeAsync(repository, number, method, expectedHead);
             return true;
         }, cancellationToken);
 
@@ -96,5 +96,5 @@ public sealed class AgentGitHub(PullRequestService pullRequests, GitHubStackServ
 
     private static AgentPullRequest ToAgent(PullRequestInfo pullRequest) => new(
         pullRequest.Number, pullRequest.Title, pullRequest.Url, pullRequest.HeadBranch, pullRequest.BaseBranch,
-        pullRequest.State.ToString().ToLowerInvariant());
+        pullRequest.State.ToString().ToLowerInvariant(), pullRequest.HeadSha);
 }

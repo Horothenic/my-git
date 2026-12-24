@@ -113,8 +113,14 @@ public sealed class WriteTools(
                 throw new AgentToolException(problem);
             }
 
+            var start = string.IsNullOrWhiteSpace(start_point) ? "HEAD" : start_point.Trim();
+            if (start != "HEAD" && await history.ResolveCommitAsync(info.Path, start, cancellationToken) is null)
+            {
+                throw new AgentToolException($"There's no commit, branch or tag \"{start}\" to start from.");
+            }
+
             var previous = await repositoryService.GetCurrentBranchAsync(info.Path, cancellationToken);
-            await history.CreateBranchAsync(info.Path, name, string.IsNullOrWhiteSpace(start_point) ? "HEAD" : start_point.Trim(), switch_to_it, cancellationToken);
+            await history.CreateBranchAsync(info.Path, name, start, switch_to_it, cancellationToken);
             var tip = await branches.GetTipAsync(info.Path, name, cancellationToken);
             return (switch_to_it ? $"Created {name} and switched to it" : $"Created {name}", async token =>
             {

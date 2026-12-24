@@ -106,6 +106,23 @@ public sealed class HistoryServiceTests
         Assert.Equal("tag", tagType.StandardOutput.Trim()); // annotated, because it has a message
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_branch_made_from_a_remote_one_doesnt_track_it(bool switchToIt)
+    {
+        using var repository = await TempRepository.CreateAsync();
+        await repository.CommitFileAsync("a.txt", "1", "First");
+        await repository.RunAsync("remote", "add", "origin", repository.Path);
+        await repository.RunAsync("fetch", "-q", "origin");
+
+        await _history.CreateBranchAsync(repository.Path, "fix", "origin/main", switchToIt);
+
+        // Tracking origin/main would make a push of fix fail, or go to main.
+        var upstream = await repository.RunAsync("for-each-ref", "--format=%(upstream)", "refs/heads/fix");
+        Assert.Equal(string.Empty, upstream.StandardOutput.Trim());
+    }
+
     [Fact]
     public async Task ValidateNames_RejectsBadAndExistingNames()
     {

@@ -111,7 +111,9 @@ public sealed class ReadTools(
         Git(async () =>
         {
             var root = Resolve(repository);
-            var details = await history.GetDetailsAsync(root, commit, cancellationToken);
+            var sha = await history.ResolveCommitAsync(root, commit, cancellationToken)
+                ?? throw new AgentToolException($"There's no commit, branch or tag \"{commit}\" here.");
+            var details = await history.GetDetailsAsync(root, sha, cancellationToken);
             string? diff = null;
             if (path is not null)
             {
