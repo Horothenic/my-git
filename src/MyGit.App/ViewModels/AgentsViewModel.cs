@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyGit.Agents;
+using MyGit.Agents.Setup;
 using MyGit.App.Services;
 
 namespace MyGit.App.ViewModels;
@@ -80,11 +81,15 @@ public sealed partial class AgentsViewModel : ObservableObject
     private readonly AgentHost _host;
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
+    private readonly CommandSetup _command;
+    private readonly string _home;
     private readonly bool _loading;
 
-    public AgentsViewModel(AgentHost host, IDialogService dialogs, IShellService shell)
+    public AgentsViewModel(AgentHost host, IDialogService dialogs, IShellService shell, CommandSetup command, string home)
     {
         _host = host;
+        _command = command;
+        _home = home;
         _dialogs = dialogs;
         _shell = shell;
         _loading = true;
@@ -94,6 +99,77 @@ public sealed partial class AgentsViewModel : ObservableObject
         Reload();
         host.AgentSeen += OnAgentSeen;
         host.PropertyChanged += OnHostChanged;
+        host.Agents.Changed += OnAgentsChanged;
+    }
+
+    /// <summary>"mygit" in a terminal: what's there now, and what the button does.</summary>
+    public string CommandText => CommandProblem ?? (!_command.IsIncluded ? "This build doesn't include it"
+        : _command.State() switch
+        {
+            SetupState.Ready when OperatingSystem.IsWindows() => "Installed. Terminals opened from now on have it.",
+            SetupState.Ready => "Installed in ~/.local/bin (add that to your PATH if a terminal doesn't find it)",
+            SetupState.Old => "Points to another copy of My Git",
+            SetupState.SomeoneElses => $"{_command.Link} is something else",
+            _ => "Agents use it to work through My Git",
+        });
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CommandText))]
+    public partial string? CommandProblem { get; private set; }
+
+    public bool CanInstallCommand => _command.IsIncluded && _command.State() is SetupState.Missing or SetupState.Old;
+
+    /// <summary>The skill that tells Claude Code when to use mygit.</summary>
+    public string SkillText => SkillProblem ?? AgentInstructions.SkillState(_home) switch
+    {
+        SetupState.Ready => "Claude Code knows how to use it",
+        SetupState.Old => "Claude Code has another version of the instructions",
+        SetupState.SomeoneElses => "Claude Code has a my-git skill that isn't from My Git",
+        _ => "Tells Claude Code when to use mygit, in every project",
+    };
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SkillText))]
+    public partial string? SkillProblem { get; private set; }
+
+    public bool CanInstallSkill => AgentInstructions.SkillState(_home) is SetupState.Missing or SetupState.Old;
+
+    [RelayCommand]
+    private async Task InstallCommandAsync()
+    {
+        CommandProblem = await TryAsync(_command.Install);
+        OnPropertyChanged(nameof(CommandText));
+        OnPropertyChanged(nameof(CanInstallCommand));
+    }
+
+    [RelayCommand]
+    private async Task InstallSkillAsync()
+    {
+        SkillProblem = await TryAsync(() => AgentInstructions.InstallSkill(_home));
+        OnPropertyChanged(nameof(SkillText));
+        OnPropertyChanged(nameof(CanInstallSkill));
+    }
+
+    /// <summary>The same instructions, for AGENTS.md or another agent's rules.</summary>
+    [RelayCommand]
+    private Task CopyInstructionsAsync() => _shell.CopyTextAsync(AgentInstructions.Text);
+
+    /// <summary>For Claude Code's settings.json: no commits or pushes with git directly.</summary>
+    [RelayCommand]
+    private Task CopyRulesAsync() => _shell.CopyTextAsync(AgentInstructions.ClaudeCodeRules);
+
+    // Telling Windows about the new PATH can take a second: not on the UI thread. Returns what went wrong.
+    private static async Task<string?> TryAsync(Action install)
+    {
+        try
+        {
+            await Task.Run(install);
+            return null;
+        }
+        catch (Exception exception) when (exception is SetupException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return exception.Message;
+        }
     }
 
     [ObservableProperty]
@@ -223,10 +299,20 @@ public sealed partial class AgentsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProblem));
     }
 
+    // Paired from a terminal while Settings is open. A changed level is already in its row.
+    private void OnAgentsChanged() => Dispatcher.UIThread.Post(() =>
+    {
+        if (!_host.Agents.Agents.Select(agent => agent.Id).SequenceEqual(Agents.Select(row => row.Agent.Id)))
+        {
+            Reload();
+        }
+    });
+
     /// <summary>Settings closed: stop listening to the host.</summary>
     public void Detach()
     {
         _host.AgentSeen -= OnAgentSeen;
         _host.PropertyChanged -= OnHostChanged;
+        _host.Agents.Changed -= OnAgentsChanged;
     }
 }

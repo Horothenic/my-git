@@ -24,6 +24,31 @@ internal sealed class Connection(string dataFolder, Func<string, string?> enviro
     public string AgentKey => Setting("MYGIT_AGENT")
         ?? (Setting("CLAUDECODE") is not null ? "Claude Code" : Setting("CURSOR_AGENT") is not null ? "Cursor" : "Terminal");
 
+    /// <summary>MYGIT_TOKEN is used whatever is saved here.</summary>
+    public bool HasOwnToken => Setting("MYGIT_TOKEN") is not null;
+
+    /// <summary>Keeps this agent's token, in a file only you can read.</summary>
+    public void SaveToken(string token)
+    {
+        var tokens = Tokens;
+        tokens[AgentKey] = token;
+        Directory.CreateDirectory(dataFolder);
+        var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        // Written next to it and moved over it, so it's never half there.
+        var written = $"{TokensFile}.{Environment.ProcessId}";
+        using (var stream = new FileStream(written, options))
+        {
+            JsonSerializer.Serialize(stream, tokens, Messages.Default.DictionaryStringString);
+        }
+
+        File.Move(written, TokensFile, overwrite: true);
+    }
+
     private int Port
     {
         get

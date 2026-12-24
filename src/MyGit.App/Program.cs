@@ -1,4 +1,5 @@
 using Avalonia;
+using MyGit.Agents.Setup;
 using Velopack;
 
 namespace MyGit.App;
@@ -10,7 +11,13 @@ public static class Program
     {
         // Must run first: the installer and updater start the app with special arguments (install, update, uninstall)
         // and expect it to handle them and exit. A normal start just continues.
-        VelopackApp.Build().Run();
+        var velopack = VelopackApp.Build();
+        if (OperatingSystem.IsWindows())
+        {
+            velopack.OnBeforeUninstallFastCallback(_ => new CommandSetup(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)).Uninstall());
+        }
+
+        velopack.Run();
 
         // A Mac app opened from Finder gets a short PATH (no Homebrew): add the usual places for git and editors' tools.
         if (OperatingSystem.IsMacOS())

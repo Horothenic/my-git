@@ -62,7 +62,7 @@ public sealed partial class MainWindowViewModel
     // Puts every running agent change (in this repository) where it shows; nothing while a card asks first.
     private void ShowAgentWork()
     {
-        var shown = AgentApprovals.HasCards ? [] : _agentWorks.Where(IsHere).ToList();
+        var shown = AgentApprovals.Cards.Count > 0 ? [] : _agentWorks.Where(IsHere).ToList();
         AgentWork? Running(params string[] tools) => shown.LastOrDefault(work => tools.Contains(work.Tool));
 
         Sync.ShowAgentWork(Running("push", "pull", "fetch")?.Tool switch

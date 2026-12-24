@@ -67,7 +67,7 @@ public sealed class CliTests : IDisposable
         _environment["CLAUDECODE"] = "1";
         Assert.Equal(0, (await RunAsync(_data, string.Empty, "repos")).Exit);
         _environment["MYGIT_AGENT"] = "Another";
-        Assert.Contains("isn't paired", (await RunAsync(_data, string.Empty, "repos")).Error);
+        Assert.Contains("mygit pair", (await RunAsync(_data, string.Empty, "repos")).Error);
         _environment["MYGIT_TOKEN"] = fixture.Token;
         Assert.Equal(0, (await RunAsync(_data, string.Empty, "repos")).Exit);
     }

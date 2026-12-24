@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MyGit.Agents.Commands;
+using MyGit.Agents.Setup;
 using MyGit.Agents.Tools;
 using MyGit.Core.Branches;
 using MyGit.Core.Changes;
@@ -32,6 +33,12 @@ public sealed class AgentServer : IAsyncDisposable
     /// <summary>Where the mygit command sends what was typed (<see cref="CommandRequest"/>).</summary>
     public const string CommandRoute = "/v1/run";
 
+    /// <summary>Where "mygit pair" asks for a token (<see cref="PairRequest"/>): the one call that doesn't need one.</summary>
+    public const string PairRoute = "/v1/pair";
+
+    /// <summary>A header a web page can't send here without asking first (and My Git never agrees).</summary>
+    public const string PairHeader = "X-MyGit-Pair";
+
     private readonly WebApplication _app;
 
     private AgentServer(WebApplication app, int port)
@@ -58,6 +65,7 @@ public sealed class AgentServer : IAsyncDisposable
         IAgentApprover? approver = null,
         IAgentGitHub? gitHub = null,
         TimeSpan? approvalTimeout = null,
+        IAgentPairer? pairer = null,
         CancellationToken cancellationToken = default)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -73,6 +81,7 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services.AddScoped<AgentChanges>();
         builder.Services.AddScoped<CommandRunner>();
         builder.Services.AddSingleton<CommandJobs>();
+        builder.Services.AddSingleton(new AgentPairings(agents, pairer));
         builder.Services.AddScoped(provider => new AgentApprovals(approver, approvalTimeout));
         builder.Services.AddSingleton(gitHub ?? new NoGitHub());
         builder.Services.AddSingleton(provider => new SyncService(git));
@@ -103,6 +112,20 @@ public sealed class AgentServer : IAsyncDisposable
         // The token check, before MCP: no token, or one that isn't paired (or was revoked), is refused.
         app.Use(async (context, next) =>
         {
+            if (context.Request.Path == PairRoute)
+            {
+                // From a program on this computer, not from a web page open in a browser on it.
+                if (!context.Request.Headers.ContainsKey(PairHeader) || context.Request.Headers.ContainsKey("Origin") || context.Request.Host.Host is not ("127.0.0.1" or "localhost"))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await context.Response.WriteAsync("Pair from a terminal on this computer: mygit pair");
+                    return;
+                }
+
+                await next(context);
+                return;
+            }
+
             // Only these exist. Anything else, like OAuth's discovery and registration paths, is "not found", not
             // "unauthorized": a 401 there tells an MCP client to sign in with OAuth (which My Git doesn't have), and
             // it then fails with "Dynamic Client Registration rejected" instead of sending its token.
@@ -129,6 +152,7 @@ public sealed class AgentServer : IAsyncDisposable
 
         app.MapMcp(Route);
         app.MapPost(CommandRoute, (Delegate)RunCommandAsync);
+        app.MapPost(PairRoute, (Delegate)PairAsync);
         await app.StartAsync(cancellationToken);
 
         if (port == 0 && app.Urls.FirstOrDefault() is { } url)
@@ -141,6 +165,9 @@ public sealed class AgentServer : IAsyncDisposable
 
     private static async Task<IResult> RunCommandAsync(HttpContext context, CommandRequest request, CommandJobs jobs) =>
         Results.Json(await jobs.RunAsync((PairedAgent)context.Items[AgentCaller.ItemKey]!, request, context.RequestAborted));
+
+    private static async Task<IResult> PairAsync(HttpContext context, PairRequest request, AgentPairings pairings) =>
+        Results.Json(await pairings.PairAsync(request, context.RequestAborted));
 
     public async ValueTask DisposeAsync()
     {
