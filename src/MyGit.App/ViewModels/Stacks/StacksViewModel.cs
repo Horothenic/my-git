@@ -69,6 +69,8 @@ public sealed partial class StackBranchViewModel(StackEntry entry, LocalBranch? 
 
     public bool HasPullRequest => PullRequest is not null;
 
+    public bool HasChecks => PullRequest is { ChecksText.Length: > 0 };
+
     public bool HasNoPullRequest => PullRequest is null;
 
     public string PullRequestBadge => PullRequest?.Badge ?? string.Empty;

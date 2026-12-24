@@ -65,6 +65,16 @@ public sealed record PullRequestDetails(
         }}}
         """;
 
+    /// <summary>The checks of the open pull requests, most recently updated first (see <see cref="ParseChecks"/>).</summary>
+    internal const string OpenChecksQuery =
+        """
+        query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
+          pullRequests(first:50,states:OPEN,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number
+            commits(last:1){nodes{commit{statusCheckRollup{contexts(first:50){nodes{__typename
+              ... on CheckRun{name status conclusion detailsUrl} ... on StatusContext{context state targetUrl}}}}}}}}}
+        }}
+        """;
+
     /// <summary>All checks as one: failed if any failed, else pending if any runs, else passed.</summary>
     public static CheckState Summarize(IReadOnlyList<PullRequestCheck> checks) =>
         checks.Count == 0 ? CheckState.None
@@ -104,7 +114,7 @@ public sealed record PullRequestDetails(
     /// The checks of a pull request's last commit, one per name. A push to a branch with a pull request can run the
     /// same workflow twice, with one of the runs cancelled: a cancelled one only counts when nothing else has its name.
     /// </summary>
-    internal static IReadOnlyList<PullRequestCheck> ParseChecks(JsonElement pullRequest)
+    public static IReadOnlyList<PullRequestCheck> ParseChecks(JsonElement pullRequest)
     {
         if (Nodes(pullRequest, "commits").FirstOrDefault() is not { ValueKind: JsonValueKind.Object } node
             || node.GetProperty("commit").GetProperty("statusCheckRollup") is not { ValueKind: JsonValueKind.Object } rollup)

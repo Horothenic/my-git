@@ -485,7 +485,13 @@
                         <Border Grid.Column="2" Classes="pr-badge" VerticalAlignment="Top" Margin="0,3,0,0" IsVisible="{Binding HasPullRequest}"
                                 Classes.open="{Binding IsPullRequestOpen}" Classes.draft="{Binding IsPullRequestDraft}"
                                 Classes.merged="{Binding IsPullRequestMerged}" Classes.closed="{Binding IsPullRequestClosed}">
-                          <TextBlock Text="{Binding PullRequestBadge}" />
+                          <StackPanel Orientation="Horizontal" Spacing="4" ToolTip.Tip="{Binding PullRequest.ChecksText}" ToolTip.ServiceEnabled="{Binding HasChecks}">
+                            <!-- Its checks (CI): passed, failed or still running -->
+                            <mi:MaterialIcon Classes="checks" Kind="CheckCircle" Foreground="{DynamicResource SuccessBrush}" IsVisible="{Binding PullRequest.HasPassedChecks, FallbackValue=False}" />
+                            <mi:MaterialIcon Classes="checks" Kind="CloseCircle" Foreground="{DynamicResource DangerBrush}" IsVisible="{Binding PullRequest.HasFailedChecks, FallbackValue=False}" />
+                            <mi:MaterialIcon Classes="checks" Kind="ClockOutline" Foreground="{DynamicResource WarningTextBrush}" IsVisible="{Binding PullRequest.HasPendingChecks, FallbackValue=False}" />
+                            <TextBlock Text="{Binding PullRequestBadge}" />
+                          </StackPanel>
                         </Border>
                         <TextBlock Grid.Column="3" Classes="caption" Text="{Binding TrackingText}" VerticalAlignment="Top" Margin="0,4,0,0" IsVisible="{Binding IsNotDeleting}" />
                         <!-- Deleting on GitHub: it stays, faded, until GitHub says it's gone (it comes back if GitHub refuses) -->

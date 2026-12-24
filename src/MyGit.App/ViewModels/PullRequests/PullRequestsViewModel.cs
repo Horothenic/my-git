@@ -15,6 +15,7 @@ namespace MyGit.App.ViewModels.PullRequests;
 public sealed partial class PullRequestsViewModel : ObservableObject
 {
     private readonly PullRequestService _pullRequests;
+    private readonly PullRequestDetailsService _details;
     private readonly PullRequestDraftService _drafts;
     private readonly BaseBranchFinder _baseFinder;
     private readonly RepositoryService _repositories;
@@ -38,6 +39,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject
 
     public PullRequestsViewModel(
         PullRequestService pullRequests,
+        PullRequestDetailsService details,
         PullRequestDraftService drafts,
         BaseBranchFinder baseFinder,
         RepositoryService repositories,
@@ -47,6 +49,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     {
         _settings = settings;
         _pullRequests = pullRequests;
+        _details = details;
         _drafts = drafts;
         _baseFinder = baseFinder;
         _repositories = repositories;
@@ -106,7 +109,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject
     public bool IsClosed => Current?.State == PullRequestState.Closed;
 
     public string ToolTip => Current is { } pullRequest
-        ? $"Pull request #{pullRequest.Number} ({pullRequest.State.ToString().ToLowerInvariant()}): {pullRequest.Title}. Click to open it on GitHub."
+        ? $"Pull request #{pullRequest.Number} ({pullRequest.State.ToString().ToLowerInvariant()}{(pullRequest.ChecksText.Length > 0 ? $", {pullRequest.ChecksText}" : string.Empty)}): {pullRequest.Title}. Click to open it on GitHub."
         : !_pullRequests.IsSignedIn
             ? "Sign in to GitHub to create pull requests"
             : $"Create a pull request for {Branch} (pushes it first if needed)";
@@ -144,7 +147,7 @@ public sealed partial class PullRequestsViewModel : ObservableObject
             try
             {
                 var branches = await _pullRequests.GetBranchesAsync(repository);
-                var byBranch = PullRequestService.ByBranch(await _pullRequests.ListAsync(repository));
+                var byBranch = PullRequestService.ByBranch(await WithChecksAsync(repository, await _pullRequests.ListAsync(repository)));
                 if (_repositoryPath != repositoryPath)
                 {
                     return; // another repository was opened while GitHub answered
@@ -174,6 +177,26 @@ public sealed partial class PullRequestsViewModel : ObservableObject
         }
 
         ShowCurrent();
+    }
+
+    // Adds how each open pull request's checks stand. Without that answer the list is still good, so it goes on.
+    private async Task<IReadOnlyList<PullRequestInfo>> WithChecksAsync(GitHubRepositoryId repository, IReadOnlyList<PullRequestInfo> pullRequests)
+    {
+        if (!pullRequests.Any(pullRequest => pullRequest.IsActive))
+        {
+            return pullRequests;
+        }
+
+        try
+        {
+            var checks = await _details.GetOpenChecksAsync(repository);
+            return [.. pullRequests.Select(pullRequest => pullRequest with { Checks = checks.GetValueOrDefault(pullRequest.Number) })];
+        }
+        catch (Exception exception) when (exception is PullRequestException or TaskCanceledException
+            || (exception is HttpRequestException && !MyGit.GitHub.Accounts.AccountManager.IsRejection(exception)))
+        {
+            return pullRequests;
+        }
     }
 
     /// <summary>A switch to <paramref name="branch"/> started: its pull request (as GitHub said last) shows at once.</summary>

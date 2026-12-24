@@ -843,6 +843,11 @@
   <Style Selector="Border.pr-badge TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
   </Style>
+  <Style Selector="mi|MaterialIcon.checks">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
 
   <!-- Built-in conflict resolver (VS Code style) -->
   <Style Selector="SelectableTextBlock.code">

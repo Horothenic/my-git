@@ -53,6 +53,15 @@ public sealed class PullRequestDetailsTests
     }
 
     [Fact]
+    public void Checks_are_said_in_words_only_when_there_are_any()
+    {
+        var info = new PullRequestInfo(1, "Fix", PullRequestState.Open, "https://github.com/o/r/pull/1", "fix", "main", DateTimeOffset.Now);
+
+        Assert.Equal(string.Empty, info.ChecksText);
+        Assert.Equal("checks failed", (info with { Checks = CheckState.Failed }).ChecksText);
+    }
+
+    [Fact]
     public void One_failure_is_enough_and_a_running_check_keeps_it_pending()
     {
         Assert.Equal(CheckState.Failed, Parse(Checks(Run("mac", "IN_PROGRESS", null), Run("windows", "COMPLETED", "TIMED_OUT"))).CheckState);

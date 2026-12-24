@@ -24,6 +24,24 @@ public sealed record PullRequestInfo(
 {
     public bool IsActive => State is PullRequestState.Open or PullRequestState.Draft;
 
+    /// <summary>How its checks (CI) stand; <see cref="CheckState.None"/> until GitHub was asked, and once it's merged or closed.</summary>
+    public CheckState Checks { get; init; }
+
+    public bool HasPassedChecks => Checks == CheckState.Passed;
+
+    public bool HasFailedChecks => Checks == CheckState.Failed;
+
+    public bool HasPendingChecks => Checks == CheckState.Pending;
+
+    /// <summary>e.g. "checks passed"; empty when there's nothing to say.</summary>
+    public string ChecksText => Checks switch
+    {
+        CheckState.Passed => "checks passed",
+        CheckState.Failed => "checks failed",
+        CheckState.Pending => "checks running",
+        _ => string.Empty,
+    };
+
     /// <summary>e.g. "#12 open", "#9 merged".</summary>
     public string Badge => $"#{Number} {State.ToString().ToLowerInvariant()}";
 }
