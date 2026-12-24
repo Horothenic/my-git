@@ -912,9 +912,38 @@
     </Border>
 
     <!-- ===== An agent asks before a critical change on GitHub: a card each, oldest on top. Nothing happens until Allow;
-         Deny, or no answer in time, tells the agent no. ===== -->
-    <Border x:Name="AgentApprovalsOverlay" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding AgentApprovals.HasCards}">
+         Deny, or no answer in time, tells the agent no. Over the popups too (Settings, when you pair one from there). ===== -->
+    <Border x:Name="AgentApprovalsOverlay" ZIndex="1" Background="{DynamicResource ScrimBrush}" IsVisible="False" controls:PopupFade.IsOpen="{Binding AgentApprovals.HasCards}">
       <ScrollViewer HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,36">
+       <StackPanel>
+        <!-- An agent asks to be paired ("mygit pair"): the code is the one its terminal shows -->
+        <ItemsControl ItemsSource="{Binding AgentApprovals.Pairings}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PairingCardViewModel">
+              <Border Classes="palette" Width="540" Padding="16,14" Margin="0,0,0,12">
+                <StackPanel Spacing="10">
+                  <DockPanel>
+                    <mi:MaterialIcon DockPanel.Dock="Left" Kind="RobotOutline" Width="20" Height="20" Margin="0,0,10,0" VerticalAlignment="Top" />
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeHeading}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap"
+                                 Text="It can use the repositories added to My Git, while My Git is open. Only allow it if its terminal shows this code." />
+                    </StackPanel>
+                  </DockPanel>
+                  <TextBlock Text="{Binding Code}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" FontSize="28" LetterSpacing="6" HorizontalAlignment="Center" />
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="Can" VerticalAlignment="Center" Margin="0,0,10,0" />
+                    <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" HorizontalAlignment="Stretch" />
+                  </DockPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="Deny" Command="{Binding DenyCommand}" />
+                    <Button Classes="accent" Content="Pair" Command="{Binding AllowCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <ItemsControl ItemsSource="{Binding AgentApprovals.Cards}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:ApprovalCardViewModel">
@@ -966,6 +995,7 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+       </StackPanel>
       </ScrollViewer>
     </Border>
 

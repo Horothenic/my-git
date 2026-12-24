@@ -54,6 +54,9 @@ public sealed class App : Application
             var historyService = new HistoryService(git);
             var agentHost = new AgentHost(git, settingsStore, repositoryStore, new MyGit.Agents.AgentStore(MyGit.Agents.AgentStore.DefaultFilePath));
 
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var commandSetup = new MyGit.Agents.Setup.CommandSetup(AppContext.BaseDirectory, home);
+
             var themeService = new ThemeService(settingsStore);
             themeService.ApplySaved();
 
@@ -71,7 +74,7 @@ public sealed class App : Application
                 createClone: folderPicker => new CloneViewModel(
                     cloneService, gitHubRepositories, accounts, repositoryStore, repositoryService, settingsStore, folderPicker),
                 createSettings: folderPicker => new SettingsViewModel(
-                    settingsStore, themeService, main!.Account, new AgentsViewModel(agentHost, dialogsForSettings!, shell), folderPicker,
+                    settingsStore, themeService, main!.Account, new AgentsViewModel(agentHost, dialogsForSettings!, shell, commandSetup, home), folderPicker,
                     flat => main!.Changes.SetFlat(flat)));
             dialogsForSettings = dialogs;
 

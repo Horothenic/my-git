@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyGit.Agents;
+using MyGit.Agents.Setup;
 
 namespace MyGit.App.ViewModels;
 
@@ -84,11 +85,45 @@ public sealed partial class ApprovalCardViewModel : ObservableObject
     }
 }
 
+/// <summary>The "Claude Code wants to be paired" card: what it can do is chosen here, and starts at reading only.</summary>
+public sealed partial class PairingCardViewModel(PairingRequest request, Action<PairingCardViewModel> close) : ObservableObject
+{
+    private readonly TaskCompletionSource<AgentLevel?> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public string Title => $"{request.Name} wants to be paired";
+
+    /// <summary>Also in the terminal that asked.</summary>
+    public string Code => request.Code;
+
+    public IReadOnlyList<AgentLevelOption> Levels => AgentLevelOption.All;
+
+    [ObservableProperty]
+    public partial AgentLevelOption Level { get; set; } = AgentLevelOption.For(AgentLevel.Read);
+
+    internal Task<AgentLevel?> Answer => _answer.Task;
+
+    /// <summary>The command was stopped or the time ran out.</summary>
+    internal void Cancel() => _answer.TrySetCanceled();
+
+    [RelayCommand]
+    private void Allow() => Respond(Level.Level);
+
+    [RelayCommand]
+    private void Deny() => Respond(null);
+
+    private void Respond(AgentLevel? level)
+    {
+        _answer.TrySetResult(level);
+        close(this);
+    }
+}
+
 /// <summary>
 /// The approval cards over the window: one per critical change an agent asks for (force push, push to main, push a
-/// stack, merge, delete on GitHub), oldest on top. The agent's call waits for the answer.
+/// stack, merge, delete on GitHub), oldest on top. The agent's call waits for the answer. Above them, an agent that asks
+/// to be paired.
 /// </summary>
-public sealed partial class AgentApprovalsViewModel : ObservableObject, IAgentApprover
+public sealed partial class AgentApprovalsViewModel : ObservableObject, IAgentApprover, IAgentPairer
 {
     private readonly DispatcherTimer _timer;
 
@@ -106,7 +141,10 @@ public sealed partial class AgentApprovalsViewModel : ObservableObject, IAgentAp
 
     public ObservableCollection<ApprovalCardViewModel> Cards { get; } = [];
 
-    public bool HasCards => Cards.Count > 0;
+    /// <summary>One at most (see <see cref="AgentPairings"/>).</summary>
+    public ObservableCollection<PairingCardViewModel> Pairings { get; } = [];
+
+    public bool HasCards => Cards.Count > 0 || Pairings.Count > 0;
 
     /// <summary>A card came up (the window asks for attention if it's in the background).</summary>
     public event Action? CardShown;
@@ -128,6 +166,33 @@ public sealed partial class AgentApprovalsViewModel : ObservableObject, IAgentAp
             Remove(card);
         }));
         return await card.Answer;
+    }
+
+    public async Task<AgentLevel?> AskAsync(PairingRequest request, CancellationToken cancellationToken)
+    {
+        var card = await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var added = new PairingCardViewModel(request, Remove);
+            Pairings.Add(added);
+            Changed();
+            CardShown?.Invoke();
+            return added;
+        });
+
+        await using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() =>
+        {
+            card.Cancel();
+            Remove(card);
+        }));
+        return await card.Answer;
+    }
+
+    private void Remove(PairingCardViewModel card)
+    {
+        if (Pairings.Remove(card))
+        {
+            Changed();
+        }
     }
 
     private void Remove(ApprovalCardViewModel card)

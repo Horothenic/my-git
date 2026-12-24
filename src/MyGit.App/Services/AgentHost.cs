@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MyGit.Agents;
+using MyGit.Agents.Setup;
 using MyGit.Core.Git;
 using MyGit.Core.Repositories;
 using MyGit.Core.Settings;
@@ -34,6 +35,9 @@ public sealed partial class AgentHost : ObservableObject
 
     /// <summary>Shows the approval cards (set before the server starts).</summary>
     public IAgentApprover? Approver { get; set; }
+
+    /// <summary>Shows the card of an agent that asks to be paired (set before the server starts).</summary>
+    public IAgentPairer? Pairer { get; set; }
 
     /// <summary>GitHub through the signed-in account (set before the server starts).</summary>
     public IAgentGitHub? GitHub { get; set; }
@@ -119,7 +123,7 @@ public sealed partial class AgentHost : ObservableObject
             var repositories = new AgentRepositories(() => Dispatcher.UIThread.CheckAccess()
                 ? [.. _repositories.Repositories]
                 : Dispatcher.UIThread.Invoke(() => (IReadOnlyList<RepositoryInfo>)[.. _repositories.Repositories]));
-            _server = await AgentServer.StartAsync(Port, _git, Agents, repositories, Activity, Approver, GitHub);
+            _server = await AgentServer.StartAsync(Port, _git, Agents, repositories, Activity, Approver, GitHub, pairer: Pairer);
             _server.AgentSeen += agent => Dispatcher.UIThread.Post(() =>
             {
                 LastSeen[agent.Id] = DateTimeOffset.Now;

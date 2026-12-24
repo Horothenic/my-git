@@ -63,6 +63,7 @@ public static class CommandHelp
           --json            the result as data
           --wait <seconds>  how long to wait for an answer
           mygit help <command>  what it does and its options
+          mygit pair            ask the user to pair this agent with My Git
 
         When the user has to answer first, it says so and ends with 3. It goes ahead once they allow it:
           mygit wait <number>    how it went (waits a little for the answer)

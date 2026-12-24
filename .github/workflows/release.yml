@@ -32,6 +32,12 @@ jobs:
       - name: Publish
         run: dotnet publish src/MyGit.App/MyGit.App.csproj --configuration Release --runtime win-x64 --self-contained -p:Version=${{ env.VERSION }} --output publish
 
+      # In a folder of its own: next to MyGit.exe it would be the same file name. Without its debug symbols.
+      - name: Publish the mygit command
+        run: |
+          dotnet publish src/MyGit.Cli/MyGit.Cli.csproj --configuration Release --runtime win-x64 -p:Version=${{ env.VERSION }} --output publish/cli
+          Remove-Item publish/cli/*.pdb
+
       - name: Install vpk
         run: dotnet tool install --global vpk --version 1.2.161
 
@@ -62,6 +68,11 @@ jobs:
 
       - name: Publish for Apple Silicon
         run: dotnet publish src/MyGit.App/MyGit.App.csproj --configuration Release --runtime osx-arm64 --self-contained -p:Version=${{ env.VERSION }} --output publish
+
+      - name: Publish the mygit command
+        run: |
+          dotnet publish src/MyGit.Cli/MyGit.Cli.csproj --configuration Release --runtime osx-arm64 -p:Version=${{ env.VERSION }} --output publish/cli
+          rm -rf publish/cli/*.dSYM publish/cli/*.pdb
 
       - name: Install vpk
         run: dotnet tool install --global vpk --version 1.2.161

@@ -232,6 +232,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         AgentActivity = new AgentActivityViewModel(host, Notifications, RefreshAsync);
         host.Approver = AgentApprovals;
+        host.Pairer = AgentApprovals;
         WatchAgentWork(host);
         OnPropertyChanged(nameof(AgentActivity));
     }

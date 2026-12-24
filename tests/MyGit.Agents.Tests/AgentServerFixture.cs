@@ -4,6 +4,7 @@ using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using MyGit.Agents.Commands;
+using MyGit.Agents.Setup;
 using MyGit.Core.Repositories;
 using MyGit.Core.Tests;
 
@@ -47,7 +48,8 @@ public sealed class AgentServerFixture : IAsyncDisposable
         AgentLevel level = AgentLevel.Read,
         IAgentApprover? approver = null,
         IAgentGitHub? gitHub = null,
-        TimeSpan? approvalTimeout = null)
+        TimeSpan? approvalTimeout = null,
+        IAgentPairer? pairer = null)
     {
         var repository = await TempRepository.CreateAsync();
         var storeFolder = TempRepository.CreateEmptyFolder();
@@ -55,7 +57,7 @@ public sealed class AgentServerFixture : IAsyncDisposable
         var (_, token) = store.Pair("test agent", level);
         var repositories = new AgentRepositories(() => [RepositoryInfo.FromPath(repository.Path)]);
         var activity = new AgentActivityLog();
-        var server = await AgentServer.StartAsync(0, repository.Git, store, repositories, activity, approver, gitHub, approvalTimeout);
+        var server = await AgentServer.StartAsync(0, repository.Git, store, repositories, activity, approver, gitHub, approvalTimeout, pairer);
         return new AgentServerFixture(repository, storeFolder, store, server, token, activity);
     }
 
