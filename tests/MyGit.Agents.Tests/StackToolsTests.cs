@@ -1,5 +1,4 @@
 using System.Text.Json;
-using ModelContextProtocol.Client;
 using MyGit.Core.Tests;
 using static MyGit.Agents.Tests.AgentServerFixture;
 
@@ -11,7 +10,6 @@ public sealed class StackToolsTests : IAsyncLifetime
     private readonly string _remote = TempRepository.CreateEmptyFolder();
     private readonly FakeGitHub _gitHub = new();
     private AgentServerFixture _fixture = null!;
-    private McpClient _client = null!;
     private FakeApprover _approver = new(answer: true);
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -35,7 +33,6 @@ public sealed class StackToolsTests : IAsyncLifetime
         await _fixture.Repository.Git.RunCheckedAsync(_remote, ["init", "--bare", "-q", "-b", "main"]);
         await _fixture.Repository.RunAsync("remote", "add", "origin", _remote);
         await _fixture.Repository.RunAsync("push", "-q", "-u", "origin", "main");
-        _client = await _fixture.ConnectAsync();
     }
 
     private Dictionary<string, object?> On((string Key, object? Value)[] arguments)
@@ -51,15 +48,15 @@ public sealed class StackToolsTests : IAsyncLifetime
 
     private async Task<string> OkAsync(string tool, params (string Key, object? Value)[] arguments)
     {
-        var result = await CallAsync(_client, tool, On(arguments));
-        Assert.True(result.IsError is not true, $"{tool}: {Text(result)}");
+        var result = await _fixture.CallAsync(tool, On(arguments));
+        Assert.True(result.ExitCode == 0, $"{tool}: {Text(result)}");
         return Text(result);
     }
 
     private async Task<string> RefusedAsync(string tool, params (string Key, object? Value)[] arguments)
     {
-        var result = await CallAsync(_client, tool, On(arguments));
-        Assert.True(result.IsError, $"{tool} should have been refused: {Text(result)}");
+        var result = await _fixture.CallAsync(tool, On(arguments));
+        Assert.True(result.ExitCode != 0, $"{tool} should have been refused: {Text(result)}");
         return Text(result);
     }
 
@@ -84,7 +81,7 @@ public sealed class StackToolsTests : IAsyncLifetime
     // The stacks as list_stacks shows them: each one's branches as (name, parent, needs restack).
     private async Task<List<List<(string? Name, string? Parent, bool NeedsRestack)>>> StacksAsync()
     {
-        var stacks = Json(await CallAsync(_client, "list_stacks", On([])));
+        var stacks = Json(await _fixture.CallAsync("list_stacks", On([])));
         return [.. stacks.EnumerateArray().Select(stack => stack.GetProperty("branches").EnumerateArray()
             .Select(branch => (branch.GetProperty("name").GetString(), branch.GetProperty("parent").GetString(), branch.GetProperty("needsRestack").GetBoolean()))
             .ToList())];
@@ -217,7 +214,7 @@ public sealed class StackToolsTests : IAsyncLifetime
         await _fixture.Repository.CommitFileAsync("b2.txt", "b2\n", "More on b");
         await OkAsync("create_stack", ("top", "b"));
 
-        Assert.Contains("push_stack", await RefusedAsync("create_stack_pull_requests"));
+        Assert.Contains("mygit stack push", await RefusedAsync("create_stack_pull_requests"));
         await _fixture.Repository.RunAsync("push", "-q", "origin", "a", "b");
 
         Assert.Equal("Opened #1, #2 for the stack a; linked as stack #99 on GitHub.", await OkAsync("create_stack_pull_requests", ("draft", true)));

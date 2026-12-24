@@ -21,6 +21,18 @@ public sealed class CommandLineTests
         Assert.All(AgentCommand.All.SelectMany(command => command.Options.Concat(command.Arguments)), parameter => Assert.NotEmpty(parameter.Description));
     }
 
+    // What it needs and that it asks are in the help, so an agent knows before it tries.
+    [Fact]
+    public void The_help_says_what_a_change_needs_and_when_the_user_is_asked()
+    {
+        string[] reading = ["pr list", "pr view", "repos", "stack list", "status"];
+        string[] onGitHub = ["branch delete-github", "pr create", "pr merge", "push", "stack merge", "stack prs", "stack push", "stack sync"];
+        string[] asking = ["abort", "branch delete-github", "pr merge", "stack merge", "stack push", "stack sync"];
+        Assert.All(AgentCommand.All.Where(command => !reading.Contains(command.Name)), command =>
+            Assert.Contains(onGitHub.Contains(command.Name) ? "\"Everything\" access" : "\"Read and local changes\" access", command.Details));
+        Assert.All(asking, name => Assert.Contains("asked in My Git", AgentCommand.All.Single(command => command.Name == name).Details));
+    }
+
     [Theory]
     [InlineData("branch rename", "mygit branch rename <branch> <new-name>")]
     [InlineData("stage", "mygit stage [<paths>...] [--all] [--hunk <value>...]")]

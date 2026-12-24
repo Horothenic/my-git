@@ -5,7 +5,7 @@
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         x:Class="MyGit.App.Views.PairAgentWindow"
         x:DataType="vm:PairAgentViewModel"
-        Title="Pair an agent"
+        Title="Pair by hand"
         Width="520">
 
   <card:CardView.Styles>
@@ -28,15 +28,15 @@
   <StackPanel Margin="22,20" Spacing="8">
     <StackPanel Orientation="Horizontal" Spacing="8">
       <mi:MaterialIcon Kind="RobotOutline" Width="18" Height="18" />
-      <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" Text="Pair an agent" VerticalAlignment="Center" />
+      <TextBlock FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" Text="Pair by hand" VerticalAlignment="Center" />
     </StackPanel>
 
     <!-- First: a name and what it can do -->
     <StackPanel Spacing="8" IsVisible="{Binding IsAsking}">
       <TextBlock Classes="caption" TextWrapping="Wrap"
-                 Text="The agent gets a token to connect with. It can use the repositories added to My Git, and only while My Git is open." />
+                 Text="For an agent on another computer: on this one, let it run &quot;mygit pair&quot;. It can use the repositories added to My Git, and only while My Git is open." />
       <TextBlock Classes="label" Text="Name" />
-      <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="Claude Code on this PC" />
+      <TextBox x:Name="NameBox" Text="{Binding Name}" PlaceholderText="Claude Code on the server" />
       <TextBlock Classes="label" Text="Can" />
       <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" HorizontalAlignment="Stretch" />
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
@@ -50,35 +50,28 @@
       <TextBlock Classes="caption" TextWrapping="Wrap"
                  Text="Copy it now: My Git keeps only a fingerprint of it, so it can't show it again. Lost it? Revoke the agent and pair it again." />
 
-      <TextBlock Classes="label" Text="Token" />
+      <TextBlock Classes="label" Text="There: an environment variable for mygit" TextWrapping="Wrap" />
       <DockPanel>
-        <Button DockPanel.Dock="Right" Margin="8,0,0,0" Command="{Binding CopyTokenCommand}" ToolTip.Tip="Copy the token">
+        <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CopyVariableCommand}" ToolTip.Tip="Copy the variable">
           <mi:MaterialIcon Kind="ContentCopy" Width="14" Height="14" />
         </Button>
         <Border Classes="code">
-          <SelectableTextBlock Classes="code" Text="{Binding Token}" />
+          <SelectableTextBlock Classes="code" Text="{Binding Variable}" />
         </Border>
       </DockPanel>
 
-      <TextBlock Classes="label" Text="Claude Code: run in a terminal" />
+      <TextBlock Classes="label" Text="Here: a tunnel, so the other computer reaches My Git" TextWrapping="Wrap" />
       <DockPanel>
-        <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CopyClaudeCodeCommand}" ToolTip.Tip="Copy the command">
+        <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CopyTunnelCommand}" ToolTip.Tip="Copy the command">
           <mi:MaterialIcon Kind="ContentCopy" Width="14" Height="14" />
         </Button>
         <Border Classes="code">
-          <SelectableTextBlock Classes="code" Text="{Binding ClaudeCodeCommand}" />
+          <SelectableTextBlock Classes="code" Text="{Binding Tunnel}" />
         </Border>
       </DockPanel>
 
-      <TextBlock Classes="label" Text="Cursor: add to ~/.cursor/mcp.json" />
-      <DockPanel>
-        <Button DockPanel.Dock="Right" Margin="8,0,0,0" VerticalAlignment="Top" Command="{Binding CopyCursorCommand}" ToolTip.Tip="Copy the config">
-          <mi:MaterialIcon Kind="ContentCopy" Width="14" Height="14" />
-        </Button>
-        <Border Classes="code">
-          <SelectableTextBlock Classes="code" Text="{Binding CursorConfig}" />
-        </Border>
-      </DockPanel>
+      <TextBlock Classes="caption" TextWrapping="Wrap"
+                 Text="It changes the repositories on this computer, so it says which one: mygit status --repo my-project" />
 
       <Button Classes="accent default" Content="Done" Command="{Binding DoneCommand}" HorizontalAlignment="Right" Margin="0,8,0,0" />
     </StackPanel>

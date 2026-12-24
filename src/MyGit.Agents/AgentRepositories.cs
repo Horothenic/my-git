@@ -3,8 +3,8 @@ using MyGit.Core.Repositories;
 namespace MyGit.Agents;
 
 /// <summary>
-/// The repositories agents can reach: only the ones added to My Git. A tool's <c>repository</c> argument is a name from
-/// list_repositories or a path, so an agent can't point git at any other folder.
+/// The repositories agents can reach: only the ones added to My Git. What --repo takes is a name from
+/// the list or a path, so an agent can't point git at any other folder.
 /// </summary>
 public sealed class AgentRepositories
 {
@@ -35,7 +35,7 @@ public sealed class AgentRepositories
         if (match is null)
         {
             var names = all.Count == 0 ? "none have been added" : string.Join(", ", all.Select(info => info.Name));
-            throw new AgentToolException($"\"{repository}\" isn't one of the repositories in My Git ({names}). Use list_repositories.");
+            throw new AgentToolException($"\"{repository}\" isn't one of the repositories in My Git ({names}). mygit repos lists them.");
         }
 
         return match;

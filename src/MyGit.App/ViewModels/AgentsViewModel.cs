@@ -241,7 +241,7 @@ public sealed partial class AgentsViewModel : ObservableObject
     [RelayCommand]
     private async Task PairAsync()
     {
-        await _dialogs.ShowPairAgentAsync(new PairAgentViewModel(_host.Agents, Address, _shell));
+        await _dialogs.ShowPairAgentAsync(new PairAgentViewModel(_host.Agents, _host.Port, _shell));
         Reload();
     }
 

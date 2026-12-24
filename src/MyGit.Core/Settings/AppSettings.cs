@@ -54,7 +54,7 @@ public sealed class AppSettings
     /// <summary>Agents (Claude Code, Cursor) can connect to My Git while it's open: Settings > Agents. Off until turned on.</summary>
     public bool AgentsEnabled { get; set; }
 
-    /// <summary>The port agents connect to on this computer (http://127.0.0.1:port/mcp).</summary>
+    /// <summary>The port agents connect to on this computer (http://127.0.0.1:port).</summary>
     public int AgentsPort { get; set; } = 47100;
 
     /// <summary>Whether "Assign to me" starts ticked when creating a pull request (the last choice).</summary>

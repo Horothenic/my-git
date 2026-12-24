@@ -43,10 +43,6 @@ public sealed record CommitSummary(
 /// <param name="Text">Only commits with this in their message (upper and lower case are the same).</param>
 public sealed record CommitSearch(string? From = null, string? Path = null, string? Text = null);
 
-/// <summary>What one branch has that another doesn't (see <see cref="HistoryService.CompareAsync"/>).</summary>
-/// <param name="MergeBase">The commit where they split.</param>
-public sealed record BranchComparison(string MergeBase, IReadOnlyList<FileChange> Files, string Patch);
-
 /// <summary>Everything shown for the selected commit.</summary>
 public sealed record CommitDetails(
     string Sha,

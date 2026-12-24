@@ -49,6 +49,9 @@ public sealed class AgentCommand
     /// <summary>False for the ones about My Git itself, like the list of repositories.</summary>
     public bool NeedsRepository { get; }
 
+    /// <summary>The method that does it, "RenameBranch".</summary>
+    internal string Method => _method.Name;
+
     /// <summary>"mygit branch rename &lt;branch&gt; &lt;new-name&gt;".</summary>
     public string Usage => string.Join(' ', new[] { "mygit", Name }.Concat(Arguments.Concat(Options).Select(parameter => parameter.Usage)));
 

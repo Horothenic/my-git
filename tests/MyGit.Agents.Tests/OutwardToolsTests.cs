@@ -1,4 +1,3 @@
-using ModelContextProtocol.Client;
 using MyGit.Core.Operations;
 using MyGit.Core.Stacks;
 using MyGit.Core.Tests;
@@ -133,7 +132,6 @@ public sealed class OutwardToolsTests : IAsyncLifetime
     private readonly string _remote = TempRepository.CreateEmptyFolder();
     private readonly FakeGitHub _gitHub = new();
     private AgentServerFixture _fixture = null!;
-    private McpClient _client = null!;
     private FakeApprover _approver = new(answer: true);
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -157,7 +155,6 @@ public sealed class OutwardToolsTests : IAsyncLifetime
         await _fixture.Repository.Git.RunCheckedAsync(_remote, ["init", "--bare", "-q", "-b", "main"]);
         await _fixture.Repository.RunAsync("remote", "add", "origin", _remote);
         await _fixture.Repository.RunAsync("push", "-q", "-u", "origin", "main");
-        _client = await _fixture.ConnectAsync();
     }
 
     private Dictionary<string, object?> On(params (string Key, object? Value)[] arguments)
@@ -173,15 +170,15 @@ public sealed class OutwardToolsTests : IAsyncLifetime
 
     private async Task<string> OkAsync(string tool, params (string Key, object? Value)[] arguments)
     {
-        var result = await CallAsync(_client, tool, On(arguments));
-        Assert.True(result.IsError is not true, $"{tool}: {Text(result)}");
+        var result = await _fixture.CallAsync(tool, On(arguments));
+        Assert.True(result.ExitCode == 0, $"{tool}: {Text(result)}");
         return Text(result);
     }
 
     private async Task<string> RefusedAsync(string tool, params (string Key, object? Value)[] arguments)
     {
-        var result = await CallAsync(_client, tool, On(arguments));
-        Assert.True(result.IsError, $"{tool} should have been refused: {Text(result)}");
+        var result = await _fixture.CallAsync(tool, On(arguments));
+        Assert.True(result.ExitCode != 0, $"{tool} should have been refused: {Text(result)}");
         return Text(result);
     }
 
@@ -305,7 +302,7 @@ public sealed class OutwardToolsTests : IAsyncLifetime
         await File.WriteAllTextAsync(Path.Combine(_fixture.Repository.Path, "f.txt"), "better\n");
         await _fixture.Repository.RunAsync("commit", "-q", "-a", "--amend", "-m", "Work on fix, better");
 
-        Assert.Contains("force=true", await RefusedAsync("push"));
+        Assert.Contains("--force", await RefusedAsync("push"));
         Assert.Empty(_approver.Asked);
 
         Assert.Equal("Force pushed fix to origin/fix: 1 up, 1 replaced.", await OkAsync("push", ("force", true)));
@@ -522,8 +519,8 @@ public sealed class OutwardToolsTests : IAsyncLifetime
         _gitHub.PullRequests.Add(new AgentPullRequest(1, "Open", "u", "a", "main", "open"));
         _gitHub.PullRequests.Add(new AgentPullRequest(2, "Merged", "u", "b", "main", "merged"));
 
-        var open = Json(await CallAsync(_client, "list_pull_requests", On()));
-        var all = Json(await CallAsync(_client, "list_pull_requests", On(("open_only", false))));
+        var open = Json(await _fixture.CallAsync("list_pull_requests", On()));
+        var all = Json(await _fixture.CallAsync("list_pull_requests", On(("open_only", false))));
 
         Assert.Equal([1], open.EnumerateArray().Select(item => item.GetProperty("number").GetInt32()));
         Assert.Equal(2, all.GetArrayLength());
@@ -550,7 +547,6 @@ public sealed class OutwardToolsTests : IAsyncLifetime
         await _fixture.Repository.Git.RunCheckedAsync(_remote, ["init", "--bare", "-q", "-b", "main"]);
         await _fixture.Repository.RunAsync("remote", "add", "origin", _remote);
         await _fixture.Repository.RunAsync("push", "-q", "-u", "origin", "main");
-        _client = await _fixture.ConnectAsync();
         await _fixture.Repository.CommitFileAsync("b.txt", "b\n", "Straight to main");
 
         Assert.Contains("can't ask right now", await RefusedAsync("push"));

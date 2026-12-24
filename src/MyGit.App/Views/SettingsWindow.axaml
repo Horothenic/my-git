@@ -100,7 +100,7 @@
         </Button>
         <TextBlock Text="Port" VerticalAlignment="Center" Margin="12,0,0,0" />
         <TextBox Text="{Binding Agents.PortText, UpdateSourceTrigger=LostFocus}" Width="70" MaxLength="5"
-                 ToolTip.Tip="1024 to 65535. Agents you already paired need the new address after you change it." />
+                 ToolTip.Tip="1024 to 65535. Agents on this computer find it by themselves; a tunnel from another one needs the new port." />
       </StackPanel>
 
       <TextBlock Grid.Row="4" Text="mygit command" />
