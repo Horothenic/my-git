@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MyGit.Agents.Tests/MyGit.Agents.Tests.csproj" />
+    <Project Path="tests/MyGit.App.Tests/MyGit.App.Tests.csproj" />
     <Project Path="tests/MyGit.Core.Tests/MyGit.Core.Tests.csproj" />
   </Folder>
 </Solution>
