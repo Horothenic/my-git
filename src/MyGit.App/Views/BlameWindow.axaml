@@ -1,0 +1,40 @@
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MyGit.App.ViewModels.History"
+        x:Class="MyGit.App.Views.BlameWindow"
+        x:DataType="vm:BlameViewModel"
+        Title="Who changed each line"
+        Width="1000" Height="680">
+
+  <!-- A file's lines, each with the commit that last changed it; Enter or double-click shows that commit in the History tab -->
+  <DockPanel Margin="20,16">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+      <TextBlock Text="Who changed each line" FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" />
+      <TextBlock Classes="caption" Text="{Binding Subtitle}" TextTrimming="PrefixCharacterEllipsis" />
+    </StackPanel>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button Content="Close" Command="{Binding CancelCommand}" />
+        <Button Classes="accent default" Content="Show in History" Command="{Binding ShowInHistoryCommand}" />
+      </StackPanel>
+      <TextBlock Classes="caption" Text="{Binding Note}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+
+    <ListBox x:Name="LineList" Classes="commits" ItemsSource="{Binding Lines}" SelectedItem="{Binding Selected}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:BlameRowViewModel">
+          <Grid ColumnDefinitions="130,90,50,*" Height="20" ColumnSpacing="8" Background="Transparent" ToolTip.Tip="{Binding ToolTip}">
+            <TextBlock Classes="caption" Text="{Binding Who}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Classes="caption" Text="{Binding When}" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Number}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       FontFamily="Cascadia Mono, Consolas, Menlo, monospace" />
+            <TextBlock Grid.Column="3" Text="{Binding Text}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace"
+                       FontSize="{StaticResource FontSizeCaption}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</card:CardView>

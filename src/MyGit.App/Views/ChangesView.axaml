@@ -113,6 +113,7 @@
               <MenuItem x:Name="UnstagedStashItem" Header="Stash…" />
               <Separator />
               <MenuItem x:Name="UnstagedHistoryItem" Header="File history…" />
+              <MenuItem x:Name="UnstagedBlameItem" Header="Who changed each line…" />
               <MenuItem x:Name="UnstagedOpenItem" Header="Open in editor" />
               <MenuItem x:Name="UnstagedExplorerItem" Header="{x:Static services:PlatformText.ShowInFiles}" />
               <MenuItem x:Name="UnstagedCopyItem" Header="Copy path" />
@@ -152,6 +153,7 @@
                 <MenuItem x:Name="StagedUnstageItem" Header="Unstage" InputGesture="Enter" />
                 <Separator />
                 <MenuItem x:Name="StagedHistoryItem" Header="File history…" />
+                <MenuItem x:Name="StagedBlameItem" Header="Who changed each line…" />
                 <MenuItem x:Name="StagedOpenItem" Header="Open in editor" />
                 <MenuItem x:Name="StagedExplorerItem" Header="{x:Static services:PlatformText.ShowInFiles}" />
                 <MenuItem x:Name="StagedCopyItem" Header="Copy path" />

@@ -1047,6 +1047,11 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
 
     public void ShowFileHistory(FileTreeNodeViewModel node) => FileHistoryRequested?.Invoke(node.Change?.OriginalPath ?? node.Path);
 
+    /// <summary>Raised to show who last changed each line of a file: its path.</summary>
+    public event Action<string>? BlameRequested;
+
+    public void ShowBlame(FileTreeNodeViewModel node) => BlameRequested?.Invoke(node.Path);
+
     public void OpenInEditor(FileTreeNodeViewModel node) => _shell.OpenInEditor(FullPath(node));
 
     /// <summary>Folder tree (false) or flat list (true), from Settings.</summary>

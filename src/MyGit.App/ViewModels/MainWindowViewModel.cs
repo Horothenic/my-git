@@ -144,6 +144,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         History.MessageRaised += ShowMessage;
         History.ShowRequested += () => SelectedTabIndex = 1;
         Changes.FileHistoryRequested += path => _ = History.ShowFileHistoryAsync(path);
+        Changes.BlameRequested += path => _ = History.ShowBlameAsync(path, sha: null);
         History.RepositoryChanged += RefreshAsync;
         Sync.MessageRaised += ShowMessage;
         Sync.RepositoryChanged += RefreshAsync;

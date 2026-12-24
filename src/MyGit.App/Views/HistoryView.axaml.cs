@@ -64,6 +64,16 @@ public sealed partial class HistoryView : UserControl
             }
         };
 
+        FileBlameItem.Click += (_, _) =>
+        {
+            if (ViewModel is { SelectedFile: { } file, Details: { } details } viewModel)
+            {
+                // A deleted file isn't in this commit any more: its lines are the ones from the commit before.
+                var sha = file.Kind == ChangeKind.Deleted && details.Parents.Count > 0 ? details.Parents[0] : details.Sha;
+                _ = viewModel.ShowBlameAsync(file.Path, sha);
+            }
+        };
+
         // Load the next page when the last rows come into view.
         CommitList.ContainerPrepared += (_, e) =>
         {
