@@ -22,6 +22,16 @@ public sealed class PullRequestDetailsService(AccountManager accounts)
         return PullRequestDetails.Parse(json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("pullRequest"));
     }
 
+    /// <summary>How the checks of each open pull request stand, by its number (the 50 most recently updated).</summary>
+    public async Task<IReadOnlyDictionary<int, CheckState>> GetOpenChecksAsync(GitHubRepositoryId repository, CancellationToken cancellationToken = default)
+    {
+        using var json = await QueryAsync(PullRequestDetails.OpenChecksQuery, new { owner = repository.Owner, name = repository.Name }, cancellationToken);
+        return json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("pullRequests").GetProperty("nodes").EnumerateArray()
+            .ToDictionary(
+                pullRequest => pullRequest.GetProperty("number").GetInt32(),
+                pullRequest => PullRequestDetails.Summarize(PullRequestDetails.ParseChecks(pullRequest)));
+    }
+
     private async Task<JsonDocument> QueryAsync(string query, object variables, CancellationToken cancellationToken)
     {
         if (accounts.AccessToken is not { } token)

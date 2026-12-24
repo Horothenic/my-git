@@ -68,6 +68,8 @@ public sealed partial class LocalBranchItemViewModel(LocalBranch branch, Branche
 
     public bool HasPullRequest => PullRequest is not null;
 
+    public bool HasChecks => PullRequest is { ChecksText.Length: > 0 };
+
     /// <summary>Its pull request was merged and GitHub got every commit it has: deleting it loses nothing.</summary>
     public bool IsSafelyMerged { get; init; }
 
