@@ -325,7 +325,7 @@ public sealed partial class OperationViewModel : ObservableObject
 
         if (choices.Count == 0)
         {
-            MessageRaised?.Invoke("You have no other local branch to cherry-pick onto. Check out a branch first (Ctrl+B).");
+            MessageRaised?.Invoke($"You have no other local branch to cherry-pick onto. Check out a branch first ({Hotkeys.Show("Ctrl+B")}).");
             return;
         }
 

@@ -13,7 +13,7 @@ public sealed partial class ShortcutsWindow : CardView
     public ShortcutsWindow()
     {
         InitializeComponent();
-        List.ItemsSource = MainWindowViewModel.Shortcuts.Select(shortcut => new Row(Hotkeys.Show(shortcut.Keys), shortcut.Action)).ToList();
+        List.ItemsSource = MainWindowViewModel.Shortcuts.Select(shortcut => new Row(Hotkeys.Show(shortcut.Keys), Hotkeys.Show(shortcut.Action))).ToList();
         CloseButton.Click += (_, _) => Close();
     }
 }

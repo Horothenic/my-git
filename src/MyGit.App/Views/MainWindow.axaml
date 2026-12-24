@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="using:MyGit.App.Controls"
+        xmlns:services="using:MyGit.App.Services"
         xmlns:vm="using:MyGit.App.ViewModels"
         xmlns:views="using:MyGit.App.Views"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
@@ -92,7 +93,7 @@
 
           <!-- Repository dropdown -->
           <Button x:Name="RepositoryButton" Classes="toolbar-dropdown" Command="{Binding RepositoryPicker.OpenPickerCommand}" IsEnabled="{Binding CanPickRepository}"
-                  ToolTip.Tip="Your repositories (Ctrl+R). Ctrl+1…9 opens them by their place in the list.">
+                  ToolTip.Tip="{x:Static services:PlatformText.RepositoriesTip}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <mi:MaterialIcon Grid.Column="0" Kind="SourceRepository" Width="18" Height="18" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -106,7 +107,7 @@
 
           <!-- Branch dropdown: switch, new, fast-forward, rename, delete -->
           <Button x:Name="BranchButton" Classes="toolbar-dropdown branch" IsEnabled="{Binding CanPickBranch}"
-                  Command="{Binding Branches.OpenPickerCommand}" ToolTip.Tip="Your branches, and GitHub's (Ctrl+B)">
+                  Command="{Binding Branches.OpenPickerCommand}" ToolTip.Tip="{x:Static services:PlatformText.BranchesTip}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
               <mi:MaterialIcon Grid.Column="0" Kind="SourceBranch" Width="18" Height="18" />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -305,13 +306,13 @@
                                   ToolTip.Tip="{Binding Path}">
                             <Button.ContextMenu>
                               <ContextMenu>
-                                <MenuItem Header="Show in Explorer" Command="{Binding ShowInExplorerCommand}" />
+                                <MenuItem Header="{x:Static services:PlatformText.ShowInFiles}" Command="{Binding ShowInExplorerCommand}" />
                                 <MenuItem Header="Remove from list" Command="{Binding RemoveCommand}" />
                               </ContextMenu>
                             </Button.ContextMenu>
                             <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
                               <!-- Drag to reorder (or Alt+↑ ↓): the order sets Ctrl+1…9 -->
-                              <Border Grid.Column="3" Classes="repo-grip" ToolTip.Tip="Drag to reorder (or Alt+↑ ↓)"
+                              <Border Grid.Column="3" Classes="repo-grip" ToolTip.Tip="{x:Static services:PlatformText.ReorderTip}"
                                       IsVisible="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RepositoryPicker.CanReorder}">
                                 <mi:MaterialIcon Kind="DragVertical" Width="16" Height="16" Foreground="{DynamicResource TextMutedBrush}" />
                               </Border>
@@ -357,7 +358,7 @@
                     <Button Classes="list-row" Command="{Binding ShowRepositoryInExplorerCommand}">
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <mi:MaterialIcon Kind="FolderOpenOutline" Width="16" Height="16" />
-                        <TextBlock Text="Show in Explorer" />
+                        <TextBlock Text="{x:Static services:PlatformText.ShowInFiles}" />
                       </StackPanel>
                     </Button>
                     <Button Classes="list-row" Command="{Binding OpenOnGitHubCommand}" IsVisible="{Binding PullRequests.IsGitHubRepository}">

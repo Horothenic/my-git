@@ -715,8 +715,8 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         var detail = untracked == 0
             ? "Your changes will be lost. This can't be undone."
             : untracked == files.Count
-                ? "New files are moved to the Recycle Bin."
-                : "Changes to existing files are lost and can't be undone. New files are moved to the Recycle Bin.";
+                ? $"New files are moved to {PlatformText.Trash}."
+                : $"Changes to existing files are lost and can't be undone. New files are moved to {PlatformText.Trash}.";
 
         if (await _dialogs.ConfirmAsync($"Discard changes to {what}?", detail, "Discard"))
         {
@@ -901,7 +901,7 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         var during = IsOperationActive ? " The stopped rebase (or merge) stays in progress: Continue or Abort it afterwards." : string.Empty;
         if (!await _dialogs.ConfirmAsync(
                 $"Discard all {(count == 1 ? "1 change" : $"{count} changes")}?",
-                "Every uncommitted change goes: staged and unstaged edits, new files (to the Recycle Bin) and files you've hidden. " +
+                $"Every uncommitted change goes: staged and unstaged edits, new files (to {PlatformText.Trash}) and files you've hidden. " +
                 "Your commits and stashes aren't touched." + during,
                 "Discard all"))
         {

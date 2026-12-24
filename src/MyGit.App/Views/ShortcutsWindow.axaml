@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mi="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:views="using:MyGit.App.Views"
+        xmlns:services="using:MyGit.App.Services"
         x:Class="MyGit.App.Views.ShortcutsWindow"
         Title="Keyboard shortcuts"
         Width="520">
@@ -23,7 +24,7 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
-    <TextBlock Classes="caption" TextWrapping="Wrap" Text="The file keys (Enter, Ctrl+A, Delete, H) work in the Changes tab's file lists." />
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static services:PlatformText.FileKeysHint}" />
     <Button x:Name="CloseButton" Classes="accent default" Content="Close" HorizontalAlignment="Right" />
   </StackPanel>
 </card:CardView>
