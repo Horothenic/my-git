@@ -224,11 +224,11 @@ public sealed partial class SyncViewModel : ObservableObject
                 break;
             case PullOutcome.StashConflict:
                 MessageRaised?.Invoke($"Pulled from {result.Upstream}, but putting your uncommitted changes back conflicted. " +
-                                      "Your changes are safe in the stash (git stash list).");
+                                      "Your changes are safe in the stash (Stashes in the Changes tab).");
                 break;
             case PullOutcome.Conflict:
-                MessageRaised?.Invoke($"The pull from {result.Upstream} stopped on a conflict. Resolve it in your editor, then run " +
-                                      "\"git rebase --continue\" (or \"git rebase --abort\" to undo the pull). A conflict screen comes in a later version.");
+                MessageRaised?.Invoke($"The pull from {result.Upstream} stopped on a conflict. " +
+                                      "Resolve the files under Conflicts in the Changes tab, then press Continue (or Abort to undo the pull).");
                 break;
             case PullOutcome.NotFastForward:
                 MessageRaised?.Invoke($"Can't fast-forward: you and {result.Upstream} both have new commits. Pull with rebase or merge instead.");

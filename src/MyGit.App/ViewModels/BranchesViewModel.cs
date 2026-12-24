@@ -863,8 +863,8 @@ public sealed partial class BranchesViewModel : ObservableObject
 
             if (outcome == SwitchOutcome.StashConflict)
             {
-                MessageRaised?.Invoke($"Switched to {target}. Your uncommitted changes clash with it, so they stayed safe in the stash " +
-                                      "(git stash list). Switch back to get them with \"git stash pop\".");
+                MessageRaised?.Invoke($"Switched to {target}. Your uncommitted changes clash with it, so they stayed safe in the stash. " +
+                                      "Switch back and bring them back from Stashes in the Changes tab.");
             }
         });
     }

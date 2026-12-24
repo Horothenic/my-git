@@ -274,14 +274,12 @@ public sealed partial class HistoryViewModel : ObservableObject
     public Task CherryPickAsync(CommitRowViewModel commit) => RunCommitActionAsync(
         "Cherry-pick",
         repository => _actions.CherryPickAsync(repository, commit.Commit),
-        "That change is already on this branch, so there was nothing to cherry-pick.",
-        "cherry-pick");
+        "That change is already on this branch, so there was nothing to cherry-pick.");
 
     public Task RevertAsync(CommitRowViewModel commit) => RunCommitActionAsync(
         "Revert",
         repository => _actions.RevertAsync(repository, commit.Commit),
-        "Nothing to revert: that change isn't on this branch anymore.",
-        "revert");
+        "Nothing to revert: that change isn't on this branch anymore.");
 
     public async Task ResetAsync(CommitRowViewModel commit)
     {
@@ -308,7 +306,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         await RunAsync(() => _actions.ResetAsync(repository, commit.Sha, mode));
     }
 
-    private async Task RunCommitActionAsync(string name, Func<string, Task<CommitActionOutcome>> action, string nothingToDo, string gitCommand)
+    private async Task RunCommitActionAsync(string name, Func<string, Task<CommitActionOutcome>> action, string nothingToDo)
     {
         if (_repositoryPath is not { } repository)
         {
@@ -323,8 +321,8 @@ public sealed partial class HistoryViewModel : ObservableObject
                     MessageRaised?.Invoke(nothingToDo);
                     break;
                 case CommitActionOutcome.Conflict:
-                    MessageRaised?.Invoke($"{name} stopped on a conflict. Resolve the files in your editor, then run \"git {gitCommand} --continue\" " +
-                                          $"(or \"git {gitCommand} --abort\" to cancel). A conflict screen comes in a later version.");
+                    MessageRaised?.Invoke($"{name} stopped on a conflict. " +
+                                          "Resolve the files under Conflicts in the Changes tab, then press Continue (or Abort to cancel).");
                     break;
             }
         });
