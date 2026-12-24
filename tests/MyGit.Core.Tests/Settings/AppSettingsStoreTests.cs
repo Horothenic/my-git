@@ -14,12 +14,15 @@ public sealed class AppSettingsStoreTests : IDisposable
         var store = new AppSettingsStore(FilePath);
         store.Settings.LastRepositoryPath = @"C:\code\my-git";
         store.Settings.Theme = "Light";
+        store.Settings.FetchInBackground = true;
         store.Save();
 
         var reloaded = new AppSettingsStore(FilePath).Settings;
 
         Assert.Equal(@"C:\code\my-git", reloaded.LastRepositoryPath);
         Assert.Equal("Light", reloaded.Theme);
+        Assert.True(reloaded.FetchInBackground);
+        Assert.False(new AppSettings().FetchInBackground); // off until turned on
     }
 
     [Fact]

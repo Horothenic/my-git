@@ -139,6 +139,7 @@ public sealed class App : Application
             agentHost.GitHub = new AgentGitHub(new MyGit.GitHub.PullRequests.PullRequestService(accounts), new MyGit.GitHub.PullRequests.PullRequestDetailsService(accounts), new MyGit.GitHub.PullRequests.GitHubStackService(accounts), repositoryService);
             viewModel.UseAgents(agentHost);
             viewModel.AgentApprovals.CardShown += () => WindowAttention.Request(window);
+            viewModel.Sync.StartBackgroundFetch(() => settingsStore.Settings.FetchInBackground);
             viewModel.Operation.AutoStashByDefault = () => settingsStore.Settings.AutoStashByDefault;
 
             if (OperatingSystem.IsMacOS())

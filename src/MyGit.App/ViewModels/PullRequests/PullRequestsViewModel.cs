@@ -10,7 +10,7 @@ namespace MyGit.App.ViewModels.PullRequests;
 /// <summary>
 /// The pull request button in the toolbar: creates a pull request (pushes first, then opens the dialog),
 /// or opens the branch's pull request on GitHub (the icon is then colored by its state).
-/// GitHub is asked on open, branch switch, fetch, push and after creating; never in the background.
+/// GitHub is asked on open, branch switch, fetch, push and after creating; in the background only after a background fetch (a setting).
 /// </summary>
 public sealed partial class PullRequestsViewModel : ObservableObject
 {

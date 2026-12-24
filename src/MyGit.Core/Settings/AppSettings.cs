@@ -29,6 +29,9 @@ public sealed class AppSettings
     /// <summary>Whether "stash my changes and bring them back" starts ticked before a rebase.</summary>
     public bool AutoStashByDefault { get; set; } = true;
 
+    /// <summary>Fetch from GitHub every few minutes while My Git is open. Off until turned on: it uses the network by itself.</summary>
+    public bool FetchInBackground { get; set; }
+
     /// <summary>The width of the Changes tab's file lists (Unstaged / Staged), as last dragged; null is the default.</summary>
     public double? ChangesFileListWidth { get; set; }
 
