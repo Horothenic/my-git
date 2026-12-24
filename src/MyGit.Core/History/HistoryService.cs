@@ -268,8 +268,8 @@ public sealed class HistoryService
     /// <summary>Creates a branch at <paramref name="startPoint"/> (a commit id or tag), and switches to it if asked.</summary>
     public Task CreateBranchAsync(string repositoryPath, string name, string startPoint, bool switchToIt, CancellationToken cancellationToken = default) =>
         switchToIt
-            ? _git.RunCheckedAsync(repositoryPath, ["switch", "-c", name, startPoint], cancellationToken: cancellationToken)
-            : _git.RunCheckedAsync(repositoryPath, ["branch", name, startPoint], cancellationToken: cancellationToken);
+            ? _git.RunCheckedAsync(repositoryPath, ["switch", "-c", name, "--no-track", startPoint], cancellationToken: cancellationToken)
+            : _git.RunCheckedAsync(repositoryPath, ["branch", "--no-track", name, startPoint], cancellationToken: cancellationToken);
 
     /// <summary>
     /// Creates a tag on a commit. With a message it's an annotated tag (author and date recorded),

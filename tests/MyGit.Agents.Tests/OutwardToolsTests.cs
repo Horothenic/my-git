@@ -15,6 +15,9 @@ internal sealed class FakeApprover(bool? answer)
 
     public bool WasCancelled { get; private set; }
 
+    /// <summary>What happens while the card is up, before the answer.</summary>
+    public Func<Task>? WhileAsking { get; set; }
+
     public IAgentApprover Approver => new Adapter(this);
 
     private sealed class Adapter(FakeApprover owner) : IAgentApprover
@@ -22,6 +25,11 @@ internal sealed class FakeApprover(bool? answer)
         public async Task<bool> AskAsync(ApprovalRequest request, CancellationToken cancellationToken)
         {
             owner.Asked.Add(request);
+            if (owner.WhileAsking is { } happens)
+            {
+                await happens();
+            }
+
             if (owner.Answer is { } given)
             {
                 return given;
@@ -66,8 +74,12 @@ internal sealed class FakeGitHub : IAgentGitHub
         return Task.CompletedTask;
     }
 
-    public Task MergeAsync(string repositoryPath, int number, string method, CancellationToken cancellationToken)
+    /// <summary>The head commit each merge was pinned to.</summary>
+    public List<string?> MergedHeads { get; } = [];
+
+    public Task MergeAsync(string repositoryPath, int number, string method, string? expectedHead, CancellationToken cancellationToken)
     {
+        MergedHeads.Add(expectedHead);
         if (PullRequests.Single(pullRequest => pullRequest.Number == number).Title.Contains("conflict", StringComparison.Ordinal))
         {
             throw new AgentToolException("Merge conflict.");
@@ -235,6 +247,45 @@ public sealed class OutwardToolsTests : IAsyncLifetime
 
         Assert.Equal("Pushed 1 commit to origin/main.", await OkAsync("push"));
         Assert.Equal(await GitAsync("rev-parse", "main"), await OnGitHubAsync("main"));
+    }
+
+    [Fact]
+    public async Task A_branch_with_another_name_that_tracks_main_asks_too()
+    {
+        await StartAsync(answer: false);
+        var before = await OnGitHubAsync("main");
+        await _fixture.Repository.RunAsync("config", "push.default", "upstream");
+        await _fixture.Repository.RunAsync("switch", "-q", "-c", "fix", "--track", "origin/main");
+        await _fixture.Repository.CommitFileAsync("b.txt", "b\n", "Straight to main");
+
+        Assert.Contains("denied", await RefusedAsync("push"));
+
+        Assert.Equal((ApprovalKind.PushToDefault, "push to main"), (_approver.Asked[0].Kind, _approver.Asked[0].Action));
+        Assert.Equal(before, await OnGitHubAsync("main"));
+    }
+
+    [Fact]
+    public async Task A_commit_made_while_the_card_was_up_isnt_pushed()
+    {
+        await StartAsync(answer: true);
+        var before = await OnGitHubAsync("main");
+        await _fixture.Repository.CommitFileAsync("b.txt", "b\n", "On the card");
+        _approver.WhileAsking = () => _fixture.Repository.CommitFileAsync("c.txt", "c\n", "Not on the card");
+
+        Assert.Contains("changed while the user was being asked", await RefusedAsync("push"));
+
+        Assert.Equal(before, await OnGitHubAsync("main"));
+    }
+
+    [Fact]
+    public async Task A_merge_is_pinned_to_the_commit_on_the_card()
+    {
+        await StartAsync(answer: true);
+        _gitHub.PullRequests.Add(new AgentPullRequest(7, "Fix login", "u", "fix", "main", "open", "abc123"));
+
+        await OkAsync("merge_pull_request", ("number", 7));
+
+        Assert.Equal(["abc123"], _gitHub.MergedHeads);
     }
 
     [Fact]

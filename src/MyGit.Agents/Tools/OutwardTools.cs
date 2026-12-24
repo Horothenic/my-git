@@ -105,22 +105,26 @@ public sealed class OutwardTools(
             }
 
             var trunk = await stacks.GetTrunkAsync(info.Path, cancellationToken);
+            var toTrunk = upstream == $"origin/{trunk}"; // by where it goes: a branch with another name can track main
             var where = $"{info.Name} · {branch} → {upstream}";
+            var shown = await RefSnapshot.TakeAsync(git, info.Path, [$"refs/heads/{branch}", $"refs/remotes/{upstream}"], cancellationToken);
             if (force)
             {
                 await approvals.RequireAsync(new ApprovalRequest(
                     caller.Agent, info.Name, ApprovalKind.ForcePush, $"force push {branch}", where,
                     [.. Capped(goingUp.Select(line => $"+ {line}")), .. Capped(replaced.Select(line => $"− {line}"))],
-                    $"Replaces {Plural(replaced.Count, "commit")} on GitHub (−) with the ones here (+).{(branch == trunk ? $" This is {trunk}." : string.Empty)}",
+                    $"Replaces {Plural(replaced.Count, "commit")} on GitHub (−) with the ones here (+).{(toTrunk ? $" This is {trunk}." : string.Empty)}",
                     "Force push"), cancellationToken);
+                await shown.RequireUnchangedAsync(cancellationToken);
             }
-            else if (branch == trunk)
+            else if (toTrunk)
             {
                 await approvals.RequireAsync(new ApprovalRequest(
-                    caller.Agent, info.Name, ApprovalKind.PushToDefault, $"push to {branch}", where,
+                    caller.Agent, info.Name, ApprovalKind.PushToDefault, $"push to {trunk}", where,
                     Capped(goingUp.Select(line => $"+ {line}")),
-                    $"Goes straight to {branch} on GitHub, without a pull request.",
-                    $"Push to {branch}"), cancellationToken);
+                    $"Goes straight to {trunk} on GitHub, without a pull request.",
+                    $"Push to {trunk}"), cancellationToken);
+                await shown.RequireUnchangedAsync(cancellationToken);
             }
 
             var result = await sync.PushAsync(info.Path, force, cancellationToken);
@@ -172,11 +176,14 @@ public sealed class OutwardTools(
                 throw new AgentToolException($"Every branch of {stack.Name} is already on GitHub as it is here.");
             }
 
+            var shown = await RefSnapshot.TakeAsync(
+                git, info.Path, [.. stack.Branches.SelectMany(entry => new[] { $"refs/heads/{entry.Name}", $"refs/remotes/origin/{entry.Name}" })], cancellationToken);
             await approvals.RequireAsync(new ApprovalRequest(
                 caller.Agent, info.Name, ApprovalKind.PushStack, $"push the stack {stack.Name}",
                 $"{info.Name} · {Plural(stack.Branches.Count, "branch")} → origin", lines,
                 replacing ? "Replaces commits on GitHub, as after a restack (with lease: not ones you haven't fetched)." : null,
                 $"Push {Plural(stack.Branches.Count, "branch")}"), cancellationToken);
+            await shown.RequireUnchangedAsync(cancellationToken);
 
             var result = await stacks.PushAsync(info.Path, stack, cancellationToken: cancellationToken);
             if (!result.Succeeded)
@@ -263,7 +270,7 @@ public sealed class OutwardTools(
                 $"{info.Name} on GitHub · {pullRequest.Head} → {pullRequest.Base} · {method}",
                 [$"#{number} {pullRequest.Title}"], null, "Merge"), cancellationToken);
 
-            await gitHub.MergeAsync(info.Path, number, method, cancellationToken);
+            await gitHub.MergeAsync(info.Path, number, method, pullRequest.HeadSha, cancellationToken);
             return new ChangeDone($"Merged #{number} “{pullRequest.Title}” into {pullRequest.Base} ({method})");
         }, subject: number.ToString(CultureInfo.InvariantCulture));
 
@@ -309,7 +316,7 @@ public sealed class OutwardTools(
                         await gitHub.SetBaseAsync(info.Path, pullRequest.Number, stack.Trunk, cancellationToken);
                     }
 
-                    await gitHub.MergeAsync(info.Path, pullRequest.Number, method, cancellationToken);
+                    await gitHub.MergeAsync(info.Path, pullRequest.Number, method, pullRequest.HeadSha, cancellationToken);
                     merged.Add($"#{pullRequest.Number}");
                 }
                 catch (AgentToolException exception) when (merged.Count > 0)
@@ -347,10 +354,12 @@ public sealed class OutwardTools(
             var sha = tip.StandardOutput.Trim();
             var last = await LinesAsync(info.Path, ["log", "-1", "--format=%h %s", sha], cancellationToken);
             var notOnTrunk = await CountAsync(info.Path, $"refs/remotes/origin/{trunk}..{sha}", cancellationToken);
+            var shown = await RefSnapshot.TakeAsync(git, info.Path, [$"refs/remotes/{remoteBranch}"], cancellationToken);
             await approvals.RequireAsync(new ApprovalRequest(
                 caller.Agent, info.Name, ApprovalKind.DeleteOnGitHub, $"delete {remoteBranch} on GitHub", $"{info.Name} on GitHub",
                 [.. last, notOnTrunk == 0 ? $"Everything on it is in {trunk}." : $"{Plural(notOnTrunk, "commit")} on it {IsAre(notOnTrunk)} in {trunk}."],
                 "Its open pull requests close. A local branch with the same name stays.", "Delete on GitHub"), cancellationToken);
+            await shown.RequireUnchangedAsync(cancellationToken);
 
             await branches.DeleteOnRemoteAsync(info.Path, remoteBranch, cancellationToken);
             return new ChangeDone($"Deleted {remoteBranch} on GitHub", async token =>

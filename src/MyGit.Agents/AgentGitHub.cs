@@ -2,7 +2,8 @@ namespace MyGit.Agents;
 
 /// <summary>A pull request, as agents see it.</summary>
 /// <param name="State">"open", "draft", "merged" or "closed".</param>
-public sealed record AgentPullRequest(int Number, string Title, string Url, string Head, string Base, string State);
+/// <param name="HeadSha">The head branch's last commit on GitHub.</param>
+public sealed record AgentPullRequest(int Number, string Title, string Url, string Head, string Base, string State, string? HeadSha = null);
 
 /// <summary>
 /// GitHub, through the account signed in to My Git (the app provides it). Each method throws
@@ -19,7 +20,8 @@ public interface IAgentGitHub
     Task SetBaseAsync(string repositoryPath, int number, string @base, CancellationToken cancellationToken);
 
     /// <param name="method">"merge", "squash" or "rebase".</param>
-    Task MergeAsync(string repositoryPath, int number, string method, CancellationToken cancellationToken);
+    /// <param name="expectedHead">The head commit the user was shown: GitHub refuses when there are newer ones.</param>
+    Task MergeAsync(string repositoryPath, int number, string method, string? expectedHead, CancellationToken cancellationToken);
 
     /// <summary>The pull request's description (empty when it has none).</summary>
     Task<string> GetBodyAsync(string repositoryPath, int number, CancellationToken cancellationToken);
@@ -46,7 +48,7 @@ internal sealed class NoGitHub : IAgentGitHub
 
     public Task SetBaseAsync(string repositoryPath, int number, string @base, CancellationToken cancellationToken) => throw Unavailable();
 
-    public Task MergeAsync(string repositoryPath, int number, string method, CancellationToken cancellationToken) => throw Unavailable();
+    public Task MergeAsync(string repositoryPath, int number, string method, string? expectedHead, CancellationToken cancellationToken) => throw Unavailable();
 
     public Task<string> GetBodyAsync(string repositoryPath, int number, CancellationToken cancellationToken) => throw Unavailable();
 

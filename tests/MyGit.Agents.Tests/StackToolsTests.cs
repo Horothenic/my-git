@@ -175,6 +175,23 @@ public sealed class StackToolsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Undoing_a_restack_keeps_commits_made_since()
+    {
+        await StartAsync(level: AgentLevel.Local);
+        await NewBranchAsync("a");
+        await NewBranchAsync("b"); // from main: not on a yet
+        await OkAsync("create_stack", ("branches", new[] { "a", "b" }));
+        await OkAsync("restack", ("branch", "b"));
+        await _fixture.Repository.CommitFileAsync("later.txt", "later\n", "Made after the restack");
+        var now = await GitAsync("rev-parse", "b");
+
+        var entry = _fixture.Activity.Entries.First(entry => entry.Tool == "restack");
+        Assert.Contains("b changed since the restack", await entry.UndoAsync());
+
+        Assert.Equal(now, await GitAsync("rev-parse", "b"));
+    }
+
+    [Fact]
     public async Task Remove_from_stack_joins_the_branch_above_to_the_one_below_and_undo_puts_it_back()
     {
         await StartAsync(level: AgentLevel.Local);

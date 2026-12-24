@@ -269,7 +269,8 @@ public sealed class PullRequestService
     /// Merges the pull request ("merge", "squash" or "rebase"). Throws <see cref="PullRequestException"/> with GitHub's
     /// reason when it can't be merged (conflicts, required checks or reviews).
     /// </summary>
-    public async Task MergeAsync(GitHubRepositoryId repository, int number, string method)
+    /// <param name="expectedHead">Only merge while this is the head's last commit (null: whatever is there).</param>
+    public async Task MergeAsync(GitHubRepositoryId repository, int number, string method, string? expectedHead = null)
     {
         var mergeMethod = method switch
         {
@@ -280,7 +281,7 @@ public sealed class PullRequestService
 
         try
         {
-            var result = await Client().PullRequest.Merge(repository.Owner, repository.Name, number, new MergePullRequest { MergeMethod = mergeMethod });
+            var result = await Client().PullRequest.Merge(repository.Owner, repository.Name, number, new MergePullRequest { MergeMethod = mergeMethod, Sha = expectedHead });
             if (!result.Merged)
             {
                 throw new PullRequestException(result.Message);
