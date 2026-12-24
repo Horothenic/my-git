@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ModelContextProtocol.Server;
+using MyGit.Agents.Commands;
 using MyGit.Core.Changes;
 using MyGit.Core.Git;
 using MyGit.Core.Operations;
@@ -22,6 +23,7 @@ public sealed class OperationTools(
     OperationService operations,
     RebaseService rebase)
 {
+    [AgentCommand("continue", "Go on with a rebase, merge, cherry-pick or revert")]
     [McpServerTool(Name = "continue_operation", Destructive = false)]
     [Description("Goes on with the rebase, merge, cherry-pick or revert that stopped (get_status shows it as operation), once every conflicted file is resolved and staged. skip=true leaves the commit it stopped at out instead; for that the user is asked in My Git first." + NeedsLocal)]
     public Task<string> ContinueOperation(
@@ -61,6 +63,7 @@ public sealed class OperationTools(
             return new ChangeDone($"Finished {Name(state)}{await BringStashBackAsync(info.Path, cancellationToken)}");
         });
 
+    [AgentCommand("abort", "Cancel a rebase, merge, cherry-pick or revert that stopped")]
     [McpServerTool(Name = "abort_operation", Destructive = true)]
     [Description("Cancels the rebase, merge, cherry-pick or revert that stopped: everything goes back to how it was before it, and conflicts resolved so far are lost." + Asks + NeedsLocal)]
     public Task<string> AbortOperation(

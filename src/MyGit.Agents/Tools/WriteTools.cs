@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ModelContextProtocol.Server;
+using MyGit.Agents.Commands;
 using MyGit.Core.Branches;
 using MyGit.Core.Changes;
 using MyGit.Core.Commits;
@@ -32,13 +33,14 @@ public sealed class WriteTools(
     DiffService diffs,
     PartialChangesService partial)
 {
+    [AgentCommand("stage", "Stage files, or some hunks of one", Arguments = "paths")]
     [McpServerTool(Name = "stage", Destructive = false, Idempotent = true)]
     [Description("Stages files, like ticking them in My Git's Changes tab. Pass paths from get_status, or all=true for every change. To stage only part of a file, pass its path and the headers of the hunks from get_diff." + NeedsLocal)]
     public Task<string> Stage(
         [Description(ToolText.RepositoryArgument)] string repository,
-        [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
+        [RepositoryPaths, Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: stage every change instead of paths.")] bool all = false,
-        [Description("With exactly one path: only these hunks of it, by their header in get_diff, e.g. \"@@ -12,3 +12,4 @@\".")] string[]? hunks = null,
+        [Description("With exactly one path: only these hunks of it, by their header in get_diff, e.g. \"@@ -12,3 +12,4 @@\"."), CommandOption("hunk")] string[]? hunks = null,
         CancellationToken cancellationToken = default) =>
         Change(repository, "stage", async info =>
         {
@@ -56,13 +58,14 @@ public sealed class WriteTools(
             });
         });
 
+    [AgentCommand("unstage", "Unstage files, or some hunks of one", Arguments = "paths")]
     [McpServerTool(Name = "unstage", Destructive = false, Idempotent = true)]
     [Description("Unstages files (their changes stay in the working tree). Pass paths from get_status, or all=true. For only part of a file, pass its path and the headers of the hunks from get_diff with staged=true." + NeedsLocal)]
     public Task<string> Unstage(
         [Description(ToolText.RepositoryArgument)] string repository,
-        [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
+        [RepositoryPaths, Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: unstage everything instead of paths.")] bool all = false,
-        [Description("With exactly one path: only these hunks of it, by their header in get_diff (staged=true).")] string[]? hunks = null,
+        [Description("With exactly one path: only these hunks of it, by their header in get_diff (staged=true)."), CommandOption("hunk")] string[]? hunks = null,
         CancellationToken cancellationToken = default) =>
         Change(repository, "unstage", async info =>
         {
@@ -80,11 +83,12 @@ public sealed class WriteTools(
             });
         });
 
+    [AgentCommand("commit", "Commit what's staged")]
     [McpServerTool(Name = "commit", Destructive = false)]
     [Description("Commits what's staged, on the current branch (hooks run as usual). The first line of the message is the summary. amend=true replaces the last commit instead (only if it isn't pushed)." + NeedsLocal)]
     public Task<string> Commit(
         [Description(ToolText.RepositoryArgument)] string repository,
-        [Description("The commit message: a summary line, then optionally a blank line and a description.")] string message,
+        [Description("The commit message: a summary line, then optionally a blank line and a description."), CommandOption("message", Short = "m")] string message,
         [Description("true: replace the last commit with the staged changes and this message.")] bool amend = false,
         CancellationToken cancellationToken = default) =>
         Change(repository, "commit", async info =>
@@ -111,13 +115,14 @@ public sealed class WriteTools(
                 amend ? null : token => commits.UndoAsync(info.Path, commit, token));
         });
 
+    [AgentCommand("branch create", "Create a branch and switch to it", Arguments = "name")]
     [McpServerTool(Name = "create_branch", Destructive = false)]
     [Description("Creates a branch at the current commit (or start_point) and switches to it, unless switch_to_it=false. Uncommitted changes come along." + NeedsLocal)]
     public Task<string> CreateBranch(
         [Description(ToolText.RepositoryArgument)] string repository,
         [Description("The new branch's name, e.g. \"fix-login\".")] string name,
-        [Description("Where it starts: a branch, tag or commit id. Default: the current commit.")] string? start_point = null,
-        [Description("false: create it without switching to it.")] bool switch_to_it = true,
+        [Description("Where it starts: a branch, tag or commit id. Default: the current commit."), CommandOption("from")] string? start_point = null,
+        [Description("false: create it without switching to it."), CommandOption("stay", TurnsOff = true)] bool switch_to_it = true,
         CancellationToken cancellationToken = default) =>
         Change(repository, "create_branch", async info =>
         {
@@ -161,6 +166,7 @@ public sealed class WriteTools(
             });
         });
 
+    [AgentCommand("switch", "Switch to a branch", Arguments = "branch")]
     [McpServerTool(Name = "switch_branch", Destructive = false)]
     [Description("Switches to a branch. A GitHub branch that isn't here yet (e.g. \"origin/fix-login\" from list_branches) is checked out as a local branch that tracks it. If uncommitted changes would be overwritten it stops, unless stash=true: then they're stashed, and brought back on the branch." + NeedsLocal)]
     public Task<string> SwitchBranch(
@@ -203,6 +209,7 @@ public sealed class WriteTools(
                     : $"Couldn't switch back to {previous}: uncommitted changes would be overwritten.");
         }, subject: branch);
 
+    [AgentCommand("branch rename", "Rename a local branch", Arguments = "branch new_name")]
     [McpServerTool(Name = "rename_branch", Destructive = false)]
     [Description("Renames a local branch. Its branch on GitHub, if it has one, keeps the old name and stays linked." + NeedsLocal)]
     public Task<string> RenameBranch(
@@ -238,6 +245,7 @@ public sealed class WriteTools(
             });
         }, subject: branch);
 
+    [AgentCommand("branch delete", "Delete a local branch", Arguments = "branch")]
     [McpServerTool(Name = "delete_branch", Destructive = true)]
     [Description("Deletes a local branch (not the one you're on, nor one in a stack). Its branch on GitHub stays: delete_github_branch is for that. If it has commits that aren't merged or pushed it stops, unless force=true." + NeedsLocal)]
     public Task<string> DeleteBranch(
@@ -288,11 +296,12 @@ public sealed class WriteTools(
             });
         }, subject: branch);
 
+    [AgentCommand("stash", "Put uncommitted changes aside")]
     [McpServerTool(Name = "stash", Destructive = false)]
     [Description("Puts uncommitted changes aside (new files too), leaving the working tree clean. Bring them back with pop_stash." + NeedsLocal)]
     public Task<string> Stash(
         [Description(ToolText.RepositoryArgument)] string repository,
-        [Description("Optional: what the stash is, to find it later.")] string? message = null,
+        [Description("Optional: what the stash is, to find it later."), CommandOption("message", Short = "m")] string? message = null,
         CancellationToken cancellationToken = default) =>
         Change(repository, "stash", async info =>
         {
@@ -306,11 +315,12 @@ public sealed class WriteTools(
                 token => BringBackAsync(info.Path, stash.Sha, token));
         });
 
+    [AgentCommand("discard", "Throw away uncommitted changes (a backup is kept)", Arguments = "paths")]
     [McpServerTool(Name = "discard", Destructive = true)]
     [Description("Throws away uncommitted changes to files (staged and unstaged; new files are removed), like Discard in My Git. Pass paths from get_status, or all=true. A backup goes in the stash list, so the user can undo it from My Git's agent list." + NeedsLocal)]
     public Task<string> Discard(
         [Description(ToolText.RepositoryArgument)] string repository,
-        [Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
+        [RepositoryPaths, Description("Paths relative to the repository, with forward slashes.")] string[]? paths = null,
         [Description("true: discard every change instead of paths.")] bool all = false,
         CancellationToken cancellationToken = default) =>
         Change(repository, "discard", async info =>
@@ -341,6 +351,7 @@ public sealed class WriteTools(
             return ($"Discarded {Files(chosen)} (backup in the stash list)", token => BringBackAsync(info.Path, backup.Sha, token));
         });
 
+    [AgentCommand("stash pop", "Bring a stash's changes back", Arguments = "index")]
     [McpServerTool(Name = "pop_stash", Destructive = false)]
     [Description("Brings a stash's changes back into the working tree and removes it from the list (kept if they clash). Default: the newest." + NeedsLocal)]
     public Task<string> PopStash(
