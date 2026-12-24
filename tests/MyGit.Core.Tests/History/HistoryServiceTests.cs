@@ -141,6 +141,27 @@ public sealed class HistoryServiceTests
     }
 
     [Fact]
+    public async Task Blame_says_which_commit_last_changed_each_line()
+    {
+        using var repository = await TempRepository.CreateAsync();
+        await repository.CommitFileAsync("a.txt", "one\n\ttwo\nthree\n", "First");
+        await repository.CommitFileAsync("a.txt", "one\n\ttwo\nTHREE\n", "Shout");
+        var second = (await repository.RunAsync("rev-parse", "HEAD")).StandardOutput.Trim();
+        await File.WriteAllTextAsync(Path.Combine(repository.Path, "a.txt"), "one\n\ttwo\nTHREE\nfour\n");
+
+        var lines = await _history.BlameAsync(repository.Path, "a.txt");
+
+        Assert.Equal(["one", "\ttwo", "THREE", "four"], lines.Select(line => line.Text));
+        Assert.Equal([1, 2, 3, 4], lines.Select(line => line.Number));
+        Assert.Equal(["First", "First", "Shout"], lines.Take(3).Select(line => line.Subject));
+        Assert.All(lines.Take(3), line => Assert.Equal("Test User", line.Author));
+        Assert.Equal(second, lines[2].Sha);
+        Assert.Null(lines[3].Sha); // not committed yet
+
+        Assert.Equal(3, (await _history.BlameAsync(repository.Path, "a.txt", second)).Count);
+    }
+
+    [Fact]
     public async Task ValidateNames_RejectsBadAndExistingNames()
     {
         using var repository = await TempRepository.CreateAsync();

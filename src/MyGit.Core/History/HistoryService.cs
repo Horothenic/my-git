@@ -107,6 +107,23 @@ public sealed class HistoryService
     }
 
     /// <summary>
+    /// A file's lines, each with the commit that last changed it: the file on disk, or as it was in
+    /// <paramref name="sha"/> (a full commit id).
+    /// </summary>
+    public async Task<IReadOnlyList<BlameLine>> BlameAsync(string repositoryPath, string path, string? sha = null, CancellationToken cancellationToken = default)
+    {
+        List<string> arguments = ["--no-optional-locks", "blame", "--porcelain"];
+        if (sha is not null)
+        {
+            arguments.Add(sha);
+        }
+
+        arguments.AddRange(["--", path]);
+        var result = await _git.RunCheckedAsync(repositoryPath, arguments, cancellationToken: cancellationToken);
+        return BlameParser.Parse(result.StandardOutput);
+    }
+
+    /// <summary>
     /// What <paramref name="head"/> has that <paramref name="from"/> doesn't: its files and its diff, compared to where
     /// they split (as a pull request shows it). Both are full commit ids.
     /// </summary>

@@ -26,6 +26,9 @@ public interface IDialogService
     /// <summary>Shows "Find a commit" or a file's history; the view model says which commit to go to, if any.</summary>
     Task ShowCommitFinderAsync(ViewModels.History.CommitFinderViewModel viewModel);
 
+    /// <summary>Shows who changed each line of a file; the view model says which commit to go to, if any.</summary>
+    Task ShowBlameAsync(ViewModels.History.BlameViewModel viewModel);
+
     /// <summary>Shows a branch picker; returns the chosen branch, or null when cancelled.</summary>
     Task<string?> PickBranchAsync(ViewModels.PickBranchViewModel viewModel);
 

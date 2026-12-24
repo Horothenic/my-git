@@ -183,7 +183,8 @@
         <ListBox x:Name="FileList" Classes="commit-files" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
           <ListBox.ContextMenu>
             <ContextMenu>
-              <MenuItem x:Name="FileHistoryItem" Header="History of this file…" />
+              <MenuItem x:Name="FileHistoryItem" Header="File history…" />
+              <MenuItem x:Name="FileBlameItem" Header="Who changed each line…" />
             </ContextMenu>
           </ListBox.ContextMenu>
           <ListBox.ItemTemplate>

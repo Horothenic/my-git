@@ -42,20 +42,22 @@ public sealed partial class ChangesView : UserControl
         UnstagedDiscardItem.Click += (_, _) => RunAndSelectNext(UnstagedTree, staged: false, vm => vm.DiscardAsync(Selection(UnstagedTree)));
         UnstagedHideItem.Click += (_, _) => RunAndSelectNext(UnstagedTree, staged: false, vm => vm.ToggleHiddenAsync(Selection(UnstagedTree)));
         UnstagedHistoryItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => vm.ShowFileHistory(node));
+        UnstagedBlameItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => vm.ShowBlame(node));
         UnstagedOpenItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => vm.OpenInEditor(node));
         UnstagedExplorerItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => vm.ShowInExplorer(node));
         UnstagedCopyItem.Click += (_, _) => WithFirst(UnstagedTree, (vm, node) => _ = vm.CopyPathAsync(node));
         UnstagedTree.ContextMenu!.Opening += (_, _) =>
         {
             UnstagedHideItem.Header = ViewModel?.IsShowingHidden == true ? "Unhide" : "Hide";
-            UnstagedHistoryItem.IsEnabled = Selection(UnstagedTree).FirstOrDefault() is { IsFile: true };
+            UnstagedHistoryItem.IsEnabled = UnstagedBlameItem.IsEnabled = Selection(UnstagedTree).FirstOrDefault() is { IsFile: true };
         };
 
         // Staged menu
         StagedTree.ContextMenu!.Opening += (_, _) =>
-            StagedHistoryItem.IsEnabled = Selection(StagedTree).FirstOrDefault() is { IsFile: true };
+            StagedHistoryItem.IsEnabled = StagedBlameItem.IsEnabled = Selection(StagedTree).FirstOrDefault() is { IsFile: true };
         StagedUnstageItem.Click += (_, _) => RunAndSelectNext(StagedTree, staged: true, vm => vm.UnstageAsync(Selection(StagedTree)));
         StagedHistoryItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => vm.ShowFileHistory(node));
+        StagedBlameItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => vm.ShowBlame(node));
         StagedOpenItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => vm.OpenInEditor(node));
         StagedExplorerItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => vm.ShowInExplorer(node));
         StagedCopyItem.Click += (_, _) => WithFirst(StagedTree, (vm, node) => _ = vm.CopyPathAsync(node));
