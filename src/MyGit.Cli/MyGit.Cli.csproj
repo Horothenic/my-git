@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The mygit command: sends what's typed to the running My Git and prints what comes back. It knows no git and no
+    commands itself. Compiled ahead of time (one small file, starts at once), so it uses nothing but the framework.
+    On Windows and Mac disks "mygit" and the app's "MyGit" are the same name: they can't share a folder.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>mygit</AssemblyName>
+    <RootNamespace>MyGit.Cli</RootNamespace>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Version Condition="'$(Version)' == ''">0.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Where My Git keeps its settings and this command its tokens. -->
+    <Compile Include="..\MyGit.Core\Platform\AppPaths.cs" Link="AppPaths.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MyGit.Agents.Tests" />
+  </ItemGroup>
+</Project>

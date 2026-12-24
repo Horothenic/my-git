@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\MyGit.Agents\MyGit.Agents.csproj" />
+    <ProjectReference Include="..\..\src\MyGit.Cli\MyGit.Cli.csproj" />
     <!-- TempRepository -->
     <Compile Include="..\MyGit.Core.Tests\TempRepository.cs" Link="TempRepository.cs" />
   </ItemGroup>
