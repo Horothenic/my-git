@@ -24,7 +24,7 @@ public sealed record AgentLevelOption(AgentLevel Level, string Name)
     public override string ToString() => Name;
 }
 
-/// <summary>One paired agent in Settings > Agents.</summary>
+/// <summary>One paired agent in the Agents window.</summary>
 public sealed partial class PairedAgentRowViewModel : ObservableObject
 {
     private readonly AgentsViewModel _owner;
@@ -74,7 +74,8 @@ public sealed partial class PairedAgentRowViewModel : ObservableObject
 }
 
 /// <summary>
-/// Settings > Agents: turn the server on or off, see the address, pair agents, change what they can do, revoke them.
+/// The Agents window: the steps to set agents up, the paired ones (change what they can do, revoke them), and Advanced
+/// (the address, other agents, another computer).
 /// </summary>
 public sealed partial class AgentsViewModel : ObservableObject
 {
@@ -101,6 +102,15 @@ public sealed partial class AgentsViewModel : ObservableObject
         host.PropertyChanged += OnHostChanged;
         host.Agents.Changed += OnAgentsChanged;
     }
+
+    /// <summary>Raised when the window should close.</summary>
+    public event Action? Finished;
+
+    [ObservableProperty]
+    public partial bool IsAdvancedShown { get; set; }
+
+    [RelayCommand]
+    private void Done() => Finished?.Invoke();
 
     /// <summary>"mygit" in a terminal: what's there now, and what the button does.</summary>
     public string CommandText => CommandProblem ?? (!_command.IsIncluded ? "This build doesn't include it"
@@ -299,7 +309,7 @@ public sealed partial class AgentsViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProblem));
     }
 
-    // Paired from a terminal while Settings is open. A changed level is already in its row.
+    // Paired from a terminal while the window is open. A changed level is already in its row.
     private void OnAgentsChanged() => Dispatcher.UIThread.Post(() =>
     {
         if (!_host.Agents.Agents.Select(agent => agent.Id).SequenceEqual(Agents.Select(row => row.Agent.Id)))
@@ -308,7 +318,7 @@ public sealed partial class AgentsViewModel : ObservableObject
         }
     });
 
-    /// <summary>Settings closed: stop listening to the host.</summary>
+    /// <summary>The window closed: stop listening to the host.</summary>
     public void Detach()
     {
         _host.AgentSeen -= OnAgentSeen;

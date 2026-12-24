@@ -50,7 +50,7 @@ public sealed class AgentServer : IAsyncDisposable
 
     public string Address => $"http://127.0.0.1:{Port}";
 
-    /// <summary>A paired agent made a call (for the "connected" dot in Settings). Raised on a server thread.</summary>
+    /// <summary>A paired agent made a call (for the "connected" dot in the Agents window). Raised on a server thread.</summary>
     public event Action<PairedAgent>? AgentSeen;
 
     /// <param name="port">0 picks a free port (tests).</param>
@@ -120,7 +120,7 @@ public sealed class AgentServer : IAsyncDisposable
                 var isOldAgent = context.Request.Path.StartsWithSegments("/mcp");
                 context.Response.StatusCode = isOldAgent ? StatusCodes.Status410Gone : StatusCodes.Status404NotFound;
                 await context.Response.WriteAsync(isOldAgent
-                    ? "My Git doesn't use MCP anymore. Remove this server, install the mygit command in My Git (Settings > Agents), and use that."
+                    ? "My Git doesn't use MCP anymore. Remove this server, install the mygit command in My Git (its Agents window), and use that."
                     : "Nothing here. Agents work through the mygit command.");
                 return;
             }
@@ -130,7 +130,7 @@ public sealed class AgentServer : IAsyncDisposable
             if (agents.FindByToken(token) is not { } agent)
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await context.Response.WriteAsync("This isn't a paired agent (Settings > Agents in My Git). Pair it with: mygit pair");
+                await context.Response.WriteAsync("This isn't a paired agent (My Git's Agents window lists them). Pair it with: mygit pair");
                 return;
             }
 

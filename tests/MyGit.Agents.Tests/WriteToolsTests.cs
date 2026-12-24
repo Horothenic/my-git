@@ -99,7 +99,7 @@ public sealed class WriteToolsTests
         var message = await RefusedAsync(fixture, tool, On(fixture, (parameter, value)));
 
         Assert.Contains("can only read", message);
-        Assert.Contains("Settings > Agents", message);
+        Assert.Contains("Agents window", message);
         var entry = Assert.Single(fixture.Activity.Entries);
         Assert.Equal((tool, "test agent", false, false), (entry.Tool, entry.Agent.Name, entry.Succeeded, entry.CanUndo));
         // Nothing changed: a.txt is still only modified, nothing staged or stashed, no new branch.

@@ -65,18 +65,20 @@ public sealed class App : Application
             WindowPlacement.Remember(window, settingsStore);
             var shell = new ShellService(window, settingsStore);
 
-            // Settings needs parts of the main view model, which needs the dialogs: filled in right below.
+            // Settings needs parts of the main view model, which needs the dialogs, and Agents opens dialogs of its own:
+            // filled in right below.
             MainWindowViewModel? main = null;
-            IDialogService? dialogsForSettings = null;
+            IDialogService? dialogsForAgents = null;
             var dialogs = new DialogService(
                 window,
                 createSignIn: () => new SignInViewModel(deviceFlow, accounts, shell),
                 createClone: folderPicker => new CloneViewModel(
                     cloneService, gitHubRepositories, accounts, repositoryStore, repositoryService, settingsStore, folderPicker),
                 createSettings: folderPicker => new SettingsViewModel(
-                    settingsStore, themeService, main!.Account, new AgentsViewModel(agentHost, dialogsForSettings!, shell, commandSetup, home), folderPicker,
-                    flat => main!.Changes.SetFlat(flat)));
-            dialogsForSettings = dialogs;
+                    settingsStore, themeService, main!.Account, folderPicker,
+                    flat => main!.Changes.SetFlat(flat)),
+                createAgents: () => new AgentsViewModel(agentHost, dialogsForAgents!, shell, commandSetup, home));
+            dialogsForAgents = dialogs;
 
             var viewModel = new MainWindowViewModel(
                 repositoryStore,
@@ -156,7 +158,7 @@ public sealed class App : Application
             _ = viewModel.InitializeAsync();
             viewModel.Updates?.Start();
 
-            // Agents: the server runs while Settings > Agents is on, and stops when My Git closes.
+            // Agents: the server runs while agent access is on, and stops when My Git closes.
             _ = agentHost.StartIfEnabledAsync();
             desktop.ShutdownRequested += (_, _) => agentHost.StopForExit();
         }
@@ -169,6 +171,7 @@ public sealed class App : Application
     {
         var menu = new NativeMenu();
         menu.Add(new NativeMenuItem("Settings…") { Command = viewModel.OpenSettingsCommand, Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Meta) });
+        menu.Add(new NativeMenuItem("Agents…") { Command = viewModel.OpenAgentsCommand });
         menu.Add(new NativeMenuItem("Command Palette") { Command = viewModel.OpenPaletteCommand, Gesture = new KeyGesture(Key.P, KeyModifiers.Meta | KeyModifiers.Shift) });
         menu.Add(new NativeMenuItem("Keyboard Shortcuts") { Command = viewModel.ShowShortcutsCommand });
         if (viewModel.Updates is { } updates)

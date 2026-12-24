@@ -10,7 +10,7 @@ using MyGit.Core.Settings;
 namespace MyGit.App.Services;
 
 /// <summary>
-/// Runs the agent server while Settings > Agents is on (from startup, if it was on when My Git closed), and stops it
+/// Runs the agent server while agent access is on (from startup, if it was on when My Git closed), and stops it
 /// when it's turned off or the app closes. Its properties change on the UI thread.
 /// </summary>
 public sealed partial class AgentHost : ObservableObject

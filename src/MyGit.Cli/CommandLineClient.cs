@@ -74,7 +74,7 @@ internal sealed class CommandLineClient(Connection connection, TextReader input,
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or UriFormatException)
         {
-            return await FailAsync($"Can't reach My Git at {connection.Address}. Open it, and turn on Settings > Agents > Agent access.");
+            return await FailAsync($"Can't reach My Git at {connection.Address}. Open it, and turn on agent access in its Agents window.");
         }
     }
 
@@ -118,7 +118,7 @@ internal sealed class CommandLineClient(Connection connection, TextReader input,
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or UriFormatException)
         {
-            return await FailAsync($"Can't reach My Git at {connection.Address}. Open it, and turn on Settings > Agents > Agent access.");
+            return await FailAsync($"Can't reach My Git at {connection.Address}. Open it, and turn on agent access in its Agents window.");
         }
     }
 

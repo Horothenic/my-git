@@ -110,7 +110,7 @@ public sealed class AccessTests
         Assert.Equal(allowed, exception is null);
         if (!allowed)
         {
-            Assert.Contains("Settings > Agents", Assert.IsType<AgentToolException>(exception).Message);
+            Assert.Contains("Agents window", Assert.IsType<AgentToolException>(exception).Message);
         }
     }
 

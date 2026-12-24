@@ -51,7 +51,7 @@ public sealed class AppSettings
     /// <summary>Where the splitters were dragged, by name (e.g. "History.Branches": the branch column's width).</summary>
     public Dictionary<string, double> SplitterSizes { get; set; } = [];
 
-    /// <summary>Agents (Claude Code, Cursor) can connect to My Git while it's open: Settings > Agents. Off until turned on.</summary>
+    /// <summary>Agents (Claude Code, Cursor) can connect to My Git while it's open: the Agents window. Off until turned on.</summary>
     public bool AgentsEnabled { get; set; }
 
     /// <summary>The port agents connect to on this computer (http://127.0.0.1:port).</summary>

@@ -44,10 +44,13 @@ public interface IDialogService
     /// <summary>Shows the Settings window (changes apply as they're made).</summary>
     Task ShowSettingsAsync();
 
+    /// <summary>Shows the Agents window (changes apply as they're made).</summary>
+    Task ShowAgentsAsync();
+
     /// <summary>Shows the list of keyboard shortcuts.</summary>
     Task ShowShortcutsAsync();
 
-    /// <summary>Settings > Agents > Pair an agent: a name and level, then the new token and config to paste.</summary>
+    /// <summary>Agents > Advanced > Pair by hand: a name and level, then the new token and how to use it.</summary>
     Task ShowPairAgentAsync(ViewModels.PairAgentViewModel viewModel);
 
     /// <summary>Asks how far to reset (soft / mixed / hard). Returns null when cancelled.</summary>
