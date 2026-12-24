@@ -72,7 +72,8 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services.AddScoped<AgentCaller>();
         builder.Services.AddScoped<AgentChanges>();
         builder.Services.AddScoped<CommandRunner>();
-        builder.Services.AddSingleton(new AgentApprovals(approver, approvalTimeout));
+        builder.Services.AddSingleton<CommandJobs>();
+        builder.Services.AddScoped(provider => new AgentApprovals(approver, approvalTimeout));
         builder.Services.AddSingleton(gitHub ?? new NoGitHub());
         builder.Services.AddSingleton(provider => new SyncService(git));
         builder.Services.AddSingleton(provider => new RepositoryService(git));
@@ -138,11 +139,12 @@ public sealed class AgentServer : IAsyncDisposable
         return server;
     }
 
-    private static async Task<IResult> RunCommandAsync(HttpContext context, CommandRequest request, CommandRunner runner) =>
-        Results.Json(await runner.RunAsync((PairedAgent)context.Items[AgentCaller.ItemKey]!, request, context.RequestAborted));
+    private static async Task<IResult> RunCommandAsync(HttpContext context, CommandRequest request, CommandJobs jobs) =>
+        Results.Json(await jobs.RunAsync((PairedAgent)context.Items[AgentCaller.ItemKey]!, request, context.RequestAborted));
 
     public async ValueTask DisposeAsync()
     {
+        _app.Services.GetRequiredService<CommandJobs>().Dispose(); // first: calls that wait for a card would hold it up
         await _app.StopAsync();
         await _app.DisposeAsync();
     }

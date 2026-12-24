@@ -6,7 +6,7 @@ internal static class ToolText
     public const string RepositoryArgument = "A name from list_repositories (or its path, when two have the same name).";
     public const string NeedsLocal = " Needs \"Read and local changes\" access.";
     public const string NeedsEverything = " Needs \"Everything\" access.";
-    public const string Asks = " The user is asked in My Git first: the call waits for their answer (up to 2 minutes) and fails if they deny it.";
+    public const string Asks = " The user is asked in My Git first: the call waits for their answer (up to 10 minutes) and fails if they deny it.";
 
     /// <summary>What to do about conflicts, after "… stopped on conflicts. ".</summary>
     public const string HowToResolve = "get_status shows the conflicted files. Resolve and stage them, then call continue_operation; or the user can do it in My Git";

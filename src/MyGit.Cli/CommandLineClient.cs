@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
@@ -7,7 +8,8 @@ using System.Text.Json;
 namespace MyGit.Cli;
 
 /// <summary>One run of mygit: sends the words to My Git, prints the answer, and returns the exit code.</summary>
-internal sealed class CommandLineClient(Connection connection, TextReader input, TextWriter output, TextWriter error)
+/// <param name="isPerson">Someone is at the terminal: wait for the answer instead of saying how to ask again.</param>
+internal sealed class CommandLineClient(Connection connection, TextReader input, TextWriter output, TextWriter error, bool isPerson = false)
 {
     /// <summary>My Git is closed, agent access is off, or this agent isn't paired. My Git's own codes are 0 to 3.</summary>
     public const int NoConnection = 4;
@@ -46,6 +48,16 @@ internal sealed class CommandLineClient(Connection connection, TextReader input,
             }
 
             var answer = JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(), Messages.Default.RunResponse)!;
+            if (isPerson && answer.Waiting is { } number && !arguments.Contains("--wait"))
+            {
+                if (arguments is not ["wait", ..])
+                {
+                    await error.WriteLineAsync(answer.Error?.Split('\n')[0]);
+                }
+
+                return await RunAsync(["wait", number.ToString(CultureInfo.InvariantCulture)], folder);
+            }
+
             await output.WriteAsync(answer.Output);
             if (!string.IsNullOrEmpty(answer.Error))
             {

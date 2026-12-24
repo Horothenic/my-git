@@ -43,7 +43,11 @@ public sealed class CommandRunner(IServiceProvider services, AgentCaller caller,
         {
             return new CommandResponse(CommandExit.Failed, string.Empty, exception.Message);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            return new CommandResponse(CommandExit.Failed, string.Empty, "My Git was closed, or agent access was turned off, before it was done.");
+        }
+        catch (Exception exception)
         {
             return new CommandResponse(CommandExit.Failed, string.Empty, $"Something went wrong in My Git: {exception.Message}");
         }
