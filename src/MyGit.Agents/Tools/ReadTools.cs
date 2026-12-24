@@ -6,8 +6,10 @@ using MyGit.Core.Changes;
 using MyGit.Core.Diffs;
 using MyGit.Core.Git;
 using MyGit.Core.History;
+using MyGit.Core.Operations;
 using MyGit.Core.Repositories;
 using MyGit.Core.Stacks;
+using MyGit.Core.Sync;
 
 namespace MyGit.Agents.Tools;
 
@@ -24,9 +26,12 @@ public sealed class ReadTools(
     DiffService diffs,
     HistoryService history,
     BranchService branches,
-    StackService stacks)
+    StackService stacks,
+    SyncService sync,
+    OperationService operations)
 {
     private const int MaxLogCount = 200;
+    private const int MaxComparedCommits = 100;
 
     [McpServerTool(Name = "list_repositories", ReadOnly = true, Idempotent = true)]
     [Description("The repositories added to My Git, with the branch each is on. Other tools take one of these names as \"repository\".")]
@@ -57,7 +62,7 @@ public sealed class ReadTools(
     }
 
     [McpServerTool(Name = "get_status", ReadOnly = true, Idempotent = true)]
-    [Description("The working tree: the branch, and the files that are staged and unstaged (a file can be in both when only part of it is staged).")]
+    [Description("The working tree: the branch, its upstream and how far ahead and behind it is (as of the last fetch), a rebase, merge, cherry-pick or revert that stopped halfway (operation), and the files that are staged and unstaged (a file can be in both when only part of it is staged; files with conflicts have kind Conflicted).")]
     public Task<StatusResult> GetStatus(
         [Description(ToolText.RepositoryArgument)] string repository,
         CancellationToken cancellationToken) =>
@@ -65,8 +70,12 @@ public sealed class ReadTools(
         {
             var path = Resolve(repository);
             var status = await changes.GetStatusAsync(path, cancellationToken);
-            var branch = await repositoryService.GetCurrentBranchAsync(path, cancellationToken);
-            return new StatusResult(branch, [.. status.Staged.Select(FileResult.From)], [.. status.Unstaged.Select(FileResult.From)]);
+            var tracking = await sync.GetTrackingAsync(path, cancellationToken);
+            var operation = await operations.GetStateAsync(path, cancellationToken);
+            return new StatusResult(
+                tracking.Branch, tracking.Upstream, tracking.Ahead, tracking.Behind,
+                operation.IsActive ? OperationResult.From(operation) : null,
+                [.. status.Staged.Select(FileResult.From)], [.. status.Unstaged.Select(FileResult.From)]);
         });
 
     [McpServerTool(Name = "get_diff", ReadOnly = true, Idempotent = true)]
@@ -87,32 +96,40 @@ public sealed class ReadTools(
         });
 
     [McpServerTool(Name = "get_log", ReadOnly = true, Idempotent = true)]
-    [Description("Recent commits on the current branch (and its upstream), newest first, with the branches and tags on each.")]
+    [Description("Commits, newest first, with the branches and tags on each. By default the current branch's (and its upstream's); pass branch, path or text to look for certain ones.")]
     public Task<IReadOnlyList<CommitResult>> GetLog(
         [Description(ToolText.RepositoryArgument)] string repository,
         [Description("How many commits (default 30, at most 200).")] int count = 30,
         [Description("Commits to skip first, to page back.")] int skip = 0,
-        CancellationToken cancellationToken = default) =>
-        Git(async () =>
-        {
-            var path = Resolve(repository);
-            var commits = await history.GetCommitsAsync(path, Math.Max(0, skip), Math.Clamp(count, 1, MaxLogCount), cancellationToken: cancellationToken);
-            commits = await history.ClassifyRefsAsync(path, commits, cancellationToken);
-            return (IReadOnlyList<CommitResult>)[.. commits.Select(CommitResult.From)];
-        });
-
-    [McpServerTool(Name = "get_commit", ReadOnly = true, Idempotent = true)]
-    [Description("One commit: its full message, author, parents and the files it changed. Pass path for that file's diff in the commit too.")]
-    public Task<CommitDetailsResult> GetCommit(
-        [Description(ToolText.RepositoryArgument)] string repository,
-        [Description("A commit id (full or short), branch or tag.")] string commit,
-        [Description("Optional: a file the commit changed, to include its diff.")] string? path = null,
+        [Description("Optional: a branch, tag or commit id to start from.")] string? branch = null,
+        [Description("Optional: only commits that changed this file (also under its earlier names).")] string? path = null,
+        [Description("Optional: only commits with this text in their message.")] string? text = null,
         CancellationToken cancellationToken = default) =>
         Git(async () =>
         {
             var root = Resolve(repository);
-            var sha = await history.ResolveCommitAsync(root, commit, cancellationToken)
-                ?? throw new AgentToolException($"There's no commit, branch or tag \"{commit}\" here.");
+            skip = Math.Max(0, skip);
+            count = Math.Clamp(count, 1, MaxLogCount);
+            var from = string.IsNullOrWhiteSpace(branch) ? null : await ResolveCommitAsync(root, branch, cancellationToken);
+            var commits = from is null && string.IsNullOrWhiteSpace(path) && string.IsNullOrWhiteSpace(text)
+                ? await history.GetCommitsAsync(root, skip, count, cancellationToken: cancellationToken)
+                : await history.SearchAsync(root, new CommitSearch(from, string.IsNullOrWhiteSpace(path) ? null : path, text), skip, count, cancellationToken);
+            commits = await history.ClassifyRefsAsync(root, commits, cancellationToken);
+            return (IReadOnlyList<CommitResult>)[.. commits.Select(CommitResult.From)];
+        });
+
+    [McpServerTool(Name = "get_commit", ReadOnly = true, Idempotent = true)]
+    [Description("One commit: its full message, author, parents and the files it changed. Pass path for that file's diff in the commit too, or include_diff=true for the whole diff.")]
+    public Task<CommitDetailsResult> GetCommit(
+        [Description(ToolText.RepositoryArgument)] string repository,
+        [Description("A commit id (full or short), branch or tag.")] string commit,
+        [Description("Optional: a file the commit changed, to include its diff.")] string? path = null,
+        [Description("true: include the diff of every file (cut when it's very long).")] bool include_diff = false,
+        CancellationToken cancellationToken = default) =>
+        Git(async () =>
+        {
+            var root = Resolve(repository);
+            var sha = await ResolveCommitAsync(root, commit, cancellationToken);
             var details = await history.GetDetailsAsync(root, sha, cancellationToken);
             string? diff = null;
             if (path is not null)
@@ -121,10 +138,37 @@ public sealed class ReadTools(
                     ?? throw new AgentToolException($"Commit {details.Sha[..7]} didn't change \"{path}\".");
                 diff = FormatDiff(await history.GetFileDiffAsync(root, details, file, cancellationToken));
             }
+            else if (include_diff)
+            {
+                diff = ToolText.CutDiff(await history.GetCommitPatchAsync(root, details, cancellationToken));
+            }
 
             return new CommitDetailsResult(
                 details.Sha, details.Parents, details.Author, details.AuthorEmail, details.AuthoredAt, details.Message,
                 [.. details.Files.Select(FileResult.From)], diff);
+        });
+
+    [McpServerTool(Name = "compare_branches", ReadOnly = true, Idempotent = true)]
+    [Description("What a branch has that another doesn't, as its pull request would show it: the commits, the files and the diff since they split (the diff is cut when it's very long; pass path for one file's).")]
+    public Task<ComparisonResult> CompareBranches(
+        [Description(ToolText.RepositoryArgument)] string repository,
+        [Description("The branch to compare with (e.g. \"origin/main\", or the parent in a stack); a tag or commit id works too.")] string @base,
+        [Description("The branch with the changes. Default: where you are now.")] string? head = null,
+        [Description("Optional: only this file's diff.")] string? path = null,
+        [Description("false: only the commits and files, without the diff.")] bool include_diff = true,
+        CancellationToken cancellationToken = default) =>
+        Git(async () =>
+        {
+            var root = Resolve(repository);
+            var from = await ResolveCommitAsync(root, @base, cancellationToken);
+            var to = await ResolveCommitAsync(root, string.IsNullOrWhiteSpace(head) ? "HEAD" : head, cancellationToken);
+            var comparison = await history.CompareAsync(root, from, to, string.IsNullOrWhiteSpace(path) ? null : path, cancellationToken);
+            var commits = await history.SearchAsync(root, new CommitSearch($"{from}..{to}"), 0, MaxComparedCommits, cancellationToken);
+            return new ComparisonResult(
+                comparison.MergeBase,
+                [.. (await history.ClassifyRefsAsync(root, commits, cancellationToken)).Select(CommitResult.From)],
+                [.. comparison.Files.Select(FileResult.From)],
+                include_diff ? ToolText.CutDiff(comparison.Patch) : null);
         });
 
     [McpServerTool(Name = "list_branches", ReadOnly = true, Idempotent = true)]
@@ -186,6 +230,10 @@ public sealed class ReadTools(
         return text.ToString();
     }
 
+    private async Task<string> ResolveCommitAsync(string root, string revision, CancellationToken cancellationToken) =>
+        await history.ResolveCommitAsync(root, revision, cancellationToken)
+        ?? throw new AgentToolException($"There's no commit, branch or tag \"{revision}\" here.");
+
     private string Resolve(string repository) => repositories.Resolve(repository);
 
     // Every tool checks the level first, and git's own error goes back to the agent as the tool's error.
@@ -196,7 +244,7 @@ public sealed class ReadTools(
         {
             return await run();
         }
-        catch (GitCommandException exception)
+        catch (Exception exception) when (exception is GitCommandException or InvalidOperationException)
         {
             throw new AgentToolException(exception.Message);
         }
@@ -210,7 +258,28 @@ public sealed record FileResult(string Path, string Kind, string? OriginalPath)
     public static FileResult From(FileChange change) => new(change.Path, change.Kind.ToString(), change.OriginalPath);
 }
 
-public sealed record StatusResult(string? Branch, IReadOnlyList<FileResult> Staged, IReadOnlyList<FileResult> Unstaged);
+/// <param name="Ahead">Commits to push; 0 when there's no upstream.</param>
+/// <param name="Behind">Commits to pull.</param>
+/// <param name="Operation">What stopped halfway, or null.</param>
+public sealed record StatusResult(
+    string? Branch,
+    string? Upstream,
+    int Ahead,
+    int Behind,
+    OperationResult? Operation,
+    IReadOnlyList<FileResult> Staged,
+    IReadOnlyList<FileResult> Unstaged);
+
+/// <param name="Kind">"Rebase", "Merge", "CherryPick" or "Revert".</param>
+/// <param name="Commit">The commit it stopped at (its message's first line).</param>
+public sealed record OperationResult(string Kind, string? Branch, string? Onto, int Step, int TotalSteps, string? Commit)
+{
+    public static OperationResult From(OperationState state) =>
+        new(state.Kind.ToString(), state.Branch, state.Onto, state.Step, state.TotalSteps, state.CurrentCommit);
+}
+
+/// <param name="MergeBase">The commit where the two split.</param>
+public sealed record ComparisonResult(string MergeBase, IReadOnlyList<CommitResult> Commits, IReadOnlyList<FileResult> Files, string? Diff);
 
 public sealed record CommitResult(string Sha, IReadOnlyList<string> Parents, string Author, DateTimeOffset Date, string Subject, IReadOnlyList<string> Refs)
 {

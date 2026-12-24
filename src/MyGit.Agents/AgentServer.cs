@@ -77,6 +77,7 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services.AddSingleton(provider => new StashService(git));
         builder.Services.AddSingleton(provider => new HistoryService(git));
         builder.Services.AddSingleton(provider => new BranchService(git));
+        builder.Services.AddSingleton(provider => new OperationService(git));
         builder.Services.AddSingleton(provider => new StackService(git, new RebaseService(git)));
 
         builder.Services

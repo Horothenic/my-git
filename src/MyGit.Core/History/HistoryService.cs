@@ -54,6 +54,63 @@ public sealed class HistoryService
         return result.Succeeded ? ParseLog(result.StandardOutput) : [];
     }
 
+    /// <summary>
+    /// The commits <paramref name="search"/> asks for, newest first. A file's commits go on past its renames.
+    /// </summary>
+    public async Task<IReadOnlyList<CommitSummary>> SearchAsync(
+        string repositoryPath, CommitSearch search, int skip, int count, CancellationToken cancellationToken = default)
+    {
+        // --literal-pathspecs: a file called "[a].txt" is that file, not a pattern.
+        List<string> arguments = ["--no-optional-locks", "--literal-pathspecs", "log", $"--format={LogFormat}", $"--skip={skip}", $"--max-count={count}"];
+        if (!string.IsNullOrWhiteSpace(search.Text))
+        {
+            arguments.AddRange(["--regexp-ignore-case", "--fixed-strings", $"--grep={search.Text.Trim()}"]);
+        }
+
+        if (search.Path is not null)
+        {
+            arguments.Add("--follow");
+        }
+
+        arguments.Add(search.From ?? "HEAD");
+        arguments.Add("--");
+        if (search.Path is not null)
+        {
+            arguments.Add(search.Path);
+        }
+
+        var result = await _git.RunAsync(repositoryPath, arguments, cancellationToken: cancellationToken);
+        return result.Succeeded ? ParseLog(result.StandardOutput) : [];
+    }
+
+    /// <summary>
+    /// What <paramref name="head"/> has that <paramref name="from"/> doesn't: its files and its diff, compared to where
+    /// they split (as a pull request shows it). Both are full commit ids.
+    /// </summary>
+    public async Task<BranchComparison> CompareAsync(
+        string repositoryPath, string from, string head, string? path = null, CancellationToken cancellationToken = default)
+    {
+        var mergeBase = await _git.RunAsync(repositoryPath, ["merge-base", from, head], cancellationToken: cancellationToken);
+        if (!mergeBase.Succeeded)
+        {
+            throw new InvalidOperationException("Those two have no commit in common, so there's nothing to compare.");
+        }
+
+        var split = mergeBase.StandardOutput.Trim();
+        var files = await _git.RunCheckedAsync(repositoryPath, ["diff", "--name-status", "-z", "-M", split, head], cancellationToken: cancellationToken);
+        return new BranchComparison(split, ParseNameStatus(files.StandardOutput), await GetPatchAsync(repositoryPath, split, head, path, cancellationToken));
+    }
+
+    /// <summary>The whole diff of a commit (against its first parent), as git prints it.</summary>
+    public Task<string> GetCommitPatchAsync(string repositoryPath, CommitDetails commit, CancellationToken cancellationToken = default) =>
+        GetPatchAsync(repositoryPath, commit.Parents.Count > 0 ? commit.Parents[0] : EmptyTree, commit.Sha, path: null, cancellationToken);
+
+    private async Task<string> GetPatchAsync(string repositoryPath, string from, string to, string? path, CancellationToken cancellationToken)
+    {
+        string[] arguments = ["--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "-U3", "-M", from, to, "--"];
+        return (await _git.RunCheckedAsync(repositoryPath, path is null ? arguments : [.. arguments, path], cancellationToken: cancellationToken)).StandardOutput;
+    }
+
     /// <summary>Whether the branch you're on has an upstream (whose commits History shows too).</summary>
     public async Task<bool> HasUpstreamAsync(string repositoryPath, CancellationToken cancellationToken = default) =>
         (await _git.RunAsync(repositoryPath, ["rev-parse", "--verify", "-q", "@{u}"], cancellationToken: cancellationToken)).Succeeded;

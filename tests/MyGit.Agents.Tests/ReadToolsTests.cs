@@ -16,7 +16,7 @@ public sealed class ReadToolsTests
 
         var tools = (await client.ListToolsAsync()).ToDictionary(tool => tool.Name);
 
-        string[] reading = ["get_commit", "get_diff", "get_log", "get_status", "list_branches", "list_pull_requests", "list_repositories", "list_stacks", "list_stashes"];
+        string[] reading = ["compare_branches", "get_commit", "get_diff", "get_log", "get_pull_request", "get_status", "list_branches", "list_pull_requests", "list_repositories", "list_stacks", "list_stashes"];
         string[] local = ["add_to_stack", "commit", "create_branch", "create_stack", "fetch", "pop_stash", "pull", "remove_from_stack", "restack", "stack_branch_on_top", "stage", "stash", "switch_branch", "unstage"];
         string[] outward = ["create_pull_request", "create_stack_pull_requests", "push", "push_stack"];
         string[] destructive = ["delete_github_branch", "discard", "merge_pull_request", "merge_stack", "sync_stack"];
@@ -147,6 +147,88 @@ public sealed class ReadToolsTests
 
         var noDiff = Json(await CallAsync(client, "get_commit", new() { ["repository"] = fixture.RepositoryName, ["commit"] = "HEAD" }));
         Assert.Equal(JsonValueKind.Null, noDiff.GetProperty("diff").ValueKind);
+    }
+
+    [Fact]
+    public async Task Get_status_tells_a_merge_that_stopped_on_conflicts()
+    {
+        await using var fixture = await StartAsync();
+        var repository = fixture.Repository;
+        await repository.CommitFileAsync("a.txt", "one\n", "First");
+        await repository.RunAsync("switch", "-c", "other");
+        await repository.CommitFileAsync("a.txt", "other\n", "Other");
+        await repository.RunAsync("switch", "main");
+        await repository.CommitFileAsync("a.txt", "main\n", "Main");
+        var client = await fixture.ConnectAsync();
+        var before = Json(await CallAsync(client, "get_status", new() { ["repository"] = fixture.RepositoryName }));
+        Assert.Equal(JsonValueKind.Null, before.GetProperty("operation").ValueKind);
+        await repository.Git.RunAsync(repository.Path, ["merge", "other"]); // stops, so it "fails"
+
+        var status = Json(await CallAsync(client, "get_status", new() { ["repository"] = fixture.RepositoryName }));
+
+        Assert.Equal("Merge", status.GetProperty("operation").GetProperty("kind").GetString());
+        Assert.Contains("Conflicted", status.GetProperty("unstaged").EnumerateArray().Select(file => file.GetProperty("kind").GetString()));
+    }
+
+    [Fact]
+    public async Task Get_log_finds_commits_by_branch_file_and_text()
+    {
+        await using var fixture = await StartAsync();
+        var repository = fixture.Repository;
+        await repository.CommitFileAsync("a.txt", "one\ntwo\nthree\n", "Add a");
+        await repository.RunAsync("mv", "a.txt", "renamed.txt");
+        await repository.RunAsync("commit", "-m", "Rename a");
+        await repository.CommitFileAsync("b.txt", "b\n", "Add b");
+        await repository.RunAsync("switch", "-c", "feature");
+        await repository.CommitFileAsync("c.txt", "c\n", "Fix the Login");
+        await repository.RunAsync("switch", "main");
+        var client = await fixture.ConnectAsync();
+
+        async Task<List<string?>> LogAsync(string key, string value) =>
+            [.. Json(await CallAsync(client, "get_log", new() { ["repository"] = fixture.RepositoryName, [key] = value }))
+                .EnumerateArray().Select(commit => commit.GetProperty("subject").GetString())];
+
+        Assert.Equal(["Rename a", "Add a"], await LogAsync("path", "renamed.txt"));
+        Assert.Equal(["Add b"], await LogAsync("text", "ADD B"));
+        Assert.Equal("Fix the Login", (await LogAsync("branch", "feature"))[0]);
+        Assert.True((await CallAsync(client, "get_log", new() { ["repository"] = fixture.RepositoryName, ["branch"] = "--all" })).IsError);
+    }
+
+    [Fact]
+    public async Task Compare_branches_shows_what_a_pull_request_would()
+    {
+        await using var fixture = await StartAsync();
+        var repository = fixture.Repository;
+        await repository.CommitFileAsync("a.txt", "one\n", "First");
+        await repository.RunAsync("switch", "-c", "feature");
+        await repository.CommitFileAsync("b.txt", "bee\n", "Add b");
+        await repository.CommitFileAsync("c.txt", "sea\n", "Add c");
+        await repository.RunAsync("switch", "main");
+        await repository.CommitFileAsync("a.txt", "two\n", "Main goes on");
+        var client = await fixture.ConnectAsync();
+
+        var all = Json(await CallAsync(client, "compare_branches", new() { ["repository"] = fixture.RepositoryName, ["base"] = "main", ["head"] = "feature" }));
+
+        Assert.Equal(["Add b", "Add c"], all.GetProperty("commits").EnumerateArray().Select(commit => commit.GetProperty("subject").GetString()).Order());
+        Assert.Equal(["b.txt", "c.txt"], all.GetProperty("files").EnumerateArray().Select(file => file.GetProperty("path").GetString()));
+        Assert.Contains("+bee", all.GetProperty("diff").GetString());
+        Assert.DoesNotContain("a.txt", all.GetProperty("diff").GetString()); // main's own change isn't the branch's
+
+        var one = Json(await CallAsync(client, "compare_branches", new() { ["repository"] = fixture.RepositoryName, ["base"] = "main", ["head"] = "feature", ["path"] = "c.txt" }));
+        Assert.DoesNotContain("+bee", one.GetProperty("diff").GetString());
+        Assert.Contains("+sea", one.GetProperty("diff").GetString());
+    }
+
+    [Fact]
+    public async Task Get_commit_can_include_the_whole_diff()
+    {
+        await using var fixture = await StartAsync();
+        await fixture.Repository.CommitFileAsync("a.txt", "one\n", "First");
+        var client = await fixture.ConnectAsync();
+
+        var commit = Json(await CallAsync(client, "get_commit", new() { ["repository"] = fixture.RepositoryName, ["commit"] = "HEAD", ["include_diff"] = true }));
+
+        Assert.Contains("+one", commit.GetProperty("diff").GetString());
     }
 
     [Fact]

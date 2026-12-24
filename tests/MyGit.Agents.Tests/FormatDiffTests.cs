@@ -21,6 +21,17 @@ public sealed class FormatDiffTests
     }
 
     [Fact]
+    public void A_very_long_diff_is_cut_at_a_whole_line_and_says_so()
+    {
+        Assert.Equal("+one\n+two\n", ToolText.CutDiff("+one\n+two\n", max: 10));
+
+        var cut = ToolText.CutDiff("+one\n+two\n+three\n", max: 12);
+
+        Assert.StartsWith("+one\n+two\n[Cut here", cut);
+        Assert.DoesNotContain("three", cut);
+    }
+
+    [Fact]
     public void Binary_and_empty_diffs_say_so()
     {
         Assert.Equal("img.png: binary file, no text diff.", ReadTools.FormatDiff(FileDiff.Binary("img.png")));
