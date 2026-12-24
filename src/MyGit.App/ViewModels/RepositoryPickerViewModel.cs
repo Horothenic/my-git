@@ -41,6 +41,9 @@ public sealed partial class RepositoryPickerViewModel : ObservableObject
     /// <summary>Raised with a message the main window should show to the user.</summary>
     public event Action<string>? MessageRaised;
 
+    /// <summary>Raised with a repository's folder, to show it in Explorer (Finder on a Mac).</summary>
+    public event Action<string>? ShowInFilesRequested;
+
     /// <summary>The rows shown, after applying <see cref="FilterText"/>.</summary>
     public ObservableCollection<RepositoryItemViewModel> Items { get; } = [];
 
@@ -222,7 +225,7 @@ public sealed partial class RepositoryPickerViewModel : ObservableObject
         _allItems.Clear();
         foreach (var info in _store.Repositories)
         {
-            var item = new RepositoryItemViewModel(info, Open, Remove);
+            var item = new RepositoryItemViewModel(info, Open, Remove, row => ShowInFilesRequested?.Invoke(row.Path));
             item.IsCurrent = string.Equals(info.Path, currentPath, StringComparison.OrdinalIgnoreCase);
             item.ShortcutText = _allItems.Count < 9 ? Hotkeys.Show($"Ctrl+{_allItems.Count + 1}") : string.Empty;
             _allItems.Add(item);

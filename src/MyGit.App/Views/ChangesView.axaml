@@ -91,7 +91,7 @@
             </Button>
             <Button Classes="header-button danger-icon" Command="{Binding DiscardAllCommand}" AutomationProperties.Name="Discard all"
                     ToolTip.ShowOnDisabled="True"
-                    ToolTip.Tip="Discard everything: staged and unstaged changes, new files and hidden ones (new files go to the Recycle Bin)">
+                    ToolTip.Tip="{x:Static services:PlatformText.DiscardAllTip}">
               <mi:MaterialIcon Kind="DeleteSweepOutline" Width="14" Height="14" />
             </Button>
           </StackPanel>
@@ -113,7 +113,7 @@
               <MenuItem x:Name="UnstagedStashItem" Header="Stash…" />
               <Separator />
               <MenuItem x:Name="UnstagedOpenItem" Header="Open in editor" />
-              <MenuItem x:Name="UnstagedExplorerItem" Header="Show in Explorer" />
+              <MenuItem x:Name="UnstagedExplorerItem" Header="{x:Static services:PlatformText.ShowInFiles}" />
               <MenuItem x:Name="UnstagedCopyItem" Header="Copy path" />
             </ContextMenu>
           </TreeView.ContextMenu>
@@ -151,7 +151,7 @@
                 <MenuItem x:Name="StagedUnstageItem" Header="Unstage" InputGesture="Enter" />
                 <Separator />
                 <MenuItem x:Name="StagedOpenItem" Header="Open in editor" />
-                <MenuItem x:Name="StagedExplorerItem" Header="Show in Explorer" />
+                <MenuItem x:Name="StagedExplorerItem" Header="{x:Static services:PlatformText.ShowInFiles}" />
                 <MenuItem x:Name="StagedCopyItem" Header="Copy path" />
               </ContextMenu>
             </TreeView.ContextMenu>

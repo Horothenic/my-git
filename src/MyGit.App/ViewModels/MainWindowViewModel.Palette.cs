@@ -27,7 +27,7 @@ public sealed partial class MainWindowViewModel
         ("F5", "Refresh"),
         ("Enter", "Stage or unstage the selected files"),
         ("Ctrl+A", "Select every file in the list"),
-        ("Delete", "Discard the selected unstaged files"),
+        ("Delete", "Discard the selected unstaged files, or the picked diff lines"),
         ("H", "Hide or unhide the selected files"),
         ("Ctrl+H", "Show hidden files"),
         ("Ctrl+Enter", "Commit"),
@@ -77,6 +77,7 @@ public sealed partial class MainWindowViewModel
     public void UseShell(IShellService shell)
     {
         _shell = shell;
+        RepositoryPicker.ShowInFilesRequested += shell.ShowInExplorer;
         OnPropertyChanged(nameof(OpenInEditorText));
         OnPropertyChanged(nameof(OpenInTerminalText));
     }
@@ -196,7 +197,7 @@ public sealed partial class MainWindowViewModel
             new("Sync stack after a merge…", MaterialIconKind.SourceMerge, Stacks.SyncStackCommand),
             new(OpenInEditorText, MaterialIconKind.CodeBraces, OpenInEditorCommand),
             new(OpenInTerminalText, MaterialIconKind.Console, OpenInTerminalCommand),
-            new("Show in Explorer", MaterialIconKind.FolderOpenOutline, ShowRepositoryInExplorerCommand),
+            new(PlatformText.ShowInFiles, MaterialIconKind.FolderOpenOutline, ShowRepositoryInExplorerCommand),
             new("Open on GitHub", MaterialIconKind.Github, OpenOnGitHubCommand),
             new("Clone a repository…", MaterialIconKind.CloudDownloadOutline, CloneCommand),
             new("Add a local repository…", MaterialIconKind.FolderPlusOutline, RepositoryPicker.AddLocalCommand),

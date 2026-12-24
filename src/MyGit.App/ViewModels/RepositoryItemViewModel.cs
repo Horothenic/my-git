@@ -11,15 +11,18 @@ public sealed partial class RepositoryItemViewModel : ObservableObject
 {
     private readonly Action<RepositoryItemViewModel> _open;
     private readonly Action<RepositoryItemViewModel> _remove;
+    private readonly Action<RepositoryItemViewModel> _showInFiles;
 
     public RepositoryItemViewModel(
         RepositoryInfo info,
         Action<RepositoryItemViewModel> open,
-        Action<RepositoryItemViewModel> remove)
+        Action<RepositoryItemViewModel> remove,
+        Action<RepositoryItemViewModel> showInFiles)
     {
         Info = info;
         _open = open;
         _remove = remove;
+        _showInFiles = showInFiles;
     }
 
     public RepositoryInfo Info { get; }
@@ -56,7 +59,7 @@ public sealed partial class RepositoryItemViewModel : ObservableObject
     {
         if (!IsMissing)
         {
-            System.Diagnostics.Process.Start("explorer.exe", Info.Path);
+            _showInFiles(this);
         }
     }
 }
