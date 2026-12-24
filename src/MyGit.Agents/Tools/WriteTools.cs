@@ -496,14 +496,18 @@ public sealed class WriteTools(
             throw new AgentToolException("Pass the files' paths (from get_status), or all=true.");
         }
 
-        var missing = paths.Where(file => !available.Contains(file)).ToList();
+        // A folder stands for what changed in it ("." is all of it).
+        var chosen = paths.SelectMany(file => file == "."
+            ? available
+            : available.Contains(file) ? [file] : available.Where(item => item.StartsWith(file.TrimEnd('/') + "/", StringComparison.Ordinal)).DefaultIfEmpty(file)).ToList();
+        var missing = chosen.Where(file => !available.Contains(file)).ToList();
         if (missing.Count > 0)
         {
             throw new AgentToolException(
                 $"{string.Join(", ", missing)} {(missing.Count == 1 ? "has" : "have")} no {(staged ? "staged" : "unstaged")} changes. get_status lists the files that do.");
         }
 
-        return paths.Distinct(StringComparer.Ordinal).ToList();
+        return chosen.Distinct(StringComparer.Ordinal).ToList();
     }
 
     // Undo for stash and discard: pops that stash, wherever it is in the list now.
