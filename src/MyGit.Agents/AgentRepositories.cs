@@ -24,8 +24,14 @@ public sealed class AgentRepositories
     public RepositoryInfo Find(string repository)
     {
         var all = All;
-        var match = all.FirstOrDefault(info => string.Equals(info.Name, repository, StringComparison.OrdinalIgnoreCase))
-            ?? all.FirstOrDefault(info => SamePath(info.Path, repository));
+        var named = all.Where(info => string.Equals(info.Name, repository, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (named.Count > 1)
+        {
+            throw new AgentToolException(
+                $"{named.Count} repositories in My Git are called \"{repository}\". Pass the path instead: {string.Join(", ", named.Select(info => info.Path))}.");
+        }
+
+        var match = named.FirstOrDefault() ?? all.FirstOrDefault(info => SamePath(info.Path, repository));
         if (match is null)
         {
             var names = all.Count == 0 ? "none have been added" : string.Join(", ", all.Select(info => info.Name));

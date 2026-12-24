@@ -9,7 +9,7 @@ public enum AgentLevel
     /// <summary>Also change this computer's repositories: stage, commit, branch, switch, stash.</summary>
     Local = 1,
 
-    /// <summary>Also act on GitHub (push, delete there, pull requests); each of those still asks in the app first.</summary>
+    /// <summary>Also act on GitHub (push, delete there, pull requests); the critical ones still ask in the app first.</summary>
     Outward = 2,
 }
 

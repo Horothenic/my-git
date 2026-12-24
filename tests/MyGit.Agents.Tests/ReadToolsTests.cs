@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MyGit.Core.Repositories;
 using MyGit.Core.Tests;
 using static MyGit.Agents.Tests.AgentServerFixture;
 
@@ -236,6 +237,20 @@ public sealed class ReadToolsTests
             Assert.Contains("isn't one of the repositories in My Git", Text(result));
             Assert.Contains(fixture.RepositoryName, Text(result));
         }
+    }
+
+    [Fact]
+    public void Two_repositories_with_the_same_name_are_told_apart_by_path()
+    {
+        var one = RepositoryInfo.FromPath(Path.Combine(Path.GetTempPath(), "one", "game"));
+        var two = RepositoryInfo.FromPath(Path.Combine(Path.GetTempPath(), "two", "game"));
+        var repositories = new AgentRepositories(() => [one, two]);
+
+        var problem = Assert.Throws<AgentToolException>(() => repositories.Find("game")).Message;
+
+        Assert.Contains(one.Path, problem);
+        Assert.Contains(two.Path, problem);
+        Assert.Equal(two.Path, repositories.Find(two.Path).Path);
     }
 
     [Fact]

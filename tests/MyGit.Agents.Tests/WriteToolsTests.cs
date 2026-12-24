@@ -354,6 +354,22 @@ public sealed class WriteToolsTests
     }
 
     [Fact]
+    public async Task Pop_stash_that_clashes_says_so_and_keeps_the_stash()
+    {
+        var (fixture, client) = await StartAsync();
+        await using var _ = fixture;
+        await WriteAsync(fixture, "a.txt", "stashed\n");
+        await OkAsync(client, "stash", On(fixture));
+        await fixture.Repository.CommitFileAsync("a.txt", "committed\n", "Second");
+
+        // The files did change, so it's told as what happened, not as an error.
+        Assert.Contains("clashes with the files as they are now", await OkAsync(client, "pop_stash", On(fixture)));
+
+        Assert.StartsWith("UU a.txt", await GitAsync(fixture, "status", "--porcelain"));
+        Assert.NotEqual("", await GitAsync(fixture, "stash", "list"));
+    }
+
+    [Fact]
     public async Task Each_change_is_logged_newest_first_and_undoes_only_once()
     {
         var (fixture, client) = await StartAsync();

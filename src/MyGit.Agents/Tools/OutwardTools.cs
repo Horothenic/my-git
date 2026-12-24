@@ -6,6 +6,7 @@ using MyGit.Core.Git;
 using MyGit.Core.Repositories;
 using MyGit.Core.Stacks;
 using MyGit.Core.Sync;
+using static MyGit.Agents.Tools.ToolText;
 
 namespace MyGit.Agents.Tools;
 
@@ -27,15 +28,12 @@ public sealed class OutwardTools(
     StackService stacks,
     BranchService branches)
 {
-    private const string NeedsLocal = " Needs \"Read and local changes\" access.";
-    private const string NeedsEverything = " Needs \"Everything\" access.";
-    private const string Asks = " The user is asked in My Git first: the call waits for their answer (up to 2 minutes) and fails if they deny it.";
     private const int MaxLines = 10;
 
     [McpServerTool(Name = "fetch", Destructive = false, Idempotent = true)]
     [Description("Downloads new commits and branches from GitHub (nothing in the files changes), so status, log and list_branches are up to date." + NeedsLocal)]
     public Task<string> Fetch(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         CancellationToken cancellationToken = default) =>
         agentChanges.RunAsync(repository, "fetch", AgentLevel.Local, async info =>
         {
@@ -46,7 +44,7 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "pull", Destructive = false)]
     [Description("Brings the current branch up to date with its GitHub branch. Uncommitted changes are put aside and back. If it stops on conflicts, the user resolves them in My Git (or aborts)." + NeedsLocal)]
     public Task<string> Pull(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("\"rebase\" (default): your commits go on top; \"merge\": a merge commit; \"ff-only\": only if nothing of yours is in the way.")] string mode = "rebase",
         CancellationToken cancellationToken = default) =>
         agentChanges.RunAsync(repository, "pull", AgentLevel.Local, async info =>
@@ -64,8 +62,7 @@ public sealed class OutwardTools(
             {
                 PullOutcome.NoUpstream => throw new AgentToolException("This branch isn't on GitHub yet, so there's nothing to pull."),
                 PullOutcome.NotFastForward => throw new AgentToolException("Your branch and GitHub's both have new commits: pull with mode rebase or merge."),
-                PullOutcome.Conflict => throw new AgentToolException(
-                    "The pull stopped on conflicts. The user can resolve them in My Git (or abort); get_status shows the conflicted files."),
+                PullOutcome.Conflict => new ChangeDone($"The pull stopped on conflicts. {HowToResolve}"),
                 PullOutcome.StashConflict => new ChangeDone(
                     $"Pulled {Plural(result.CommitsPulled, "commit")} from {result.Upstream}; your uncommitted changes clash with them, so they stayed in the stash"),
                 _ => new ChangeDone(result.CommitsPulled == 0
@@ -77,7 +74,7 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "push", Destructive = false)]
     [Description("Pushes the current branch to GitHub (a new branch is published and tracked). Never forces unless force=true, which replaces GitHub's commits (with lease) and asks the user first; pushing to the default branch (main) asks too." + NeedsEverything)]
     public Task<string> Push(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("true: replace commits on GitHub that aren't here (after an amend or rebase). The user is asked.")] bool force = false,
         CancellationToken cancellationToken = default) =>
         agentChanges.RunAsync(repository, "push", AgentLevel.Outward, async info =>
@@ -89,11 +86,11 @@ public sealed class OutwardTools(
             }
 
             var upstream = tracking.Upstream ?? $"origin/{branch}";
-            var goingUp = await LinesAsync(info.Path, tracking.Upstream is null
+            var goingUp = await git.LinesAsync(info.Path, tracking.Upstream is null
                 ? ["log", "--format=%h %s", "HEAD", "--not", "--remotes"]
                 : ["log", "--format=%h %s", "@{u}..HEAD"], cancellationToken);
             var replaced = force && tracking.Upstream is not null
-                ? await LinesAsync(info.Path, ["log", "--format=%h %s", "HEAD..@{u}"], cancellationToken)
+                ? await git.LinesAsync(info.Path, ["log", "--format=%h %s", "HEAD..@{u}"], cancellationToken)
                 : [];
             force = replaced.Count > 0; // nothing to replace: a plain push
 
@@ -143,12 +140,12 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "push_stack", Destructive = false)]
     [Description("Pushes every branch of a stack (list_stacks) in one go, as My Git's Stacks tab does: new ones are published, the rest pushed with lease (after a restack that replaces their old commits). All go or none does." + Asks + NeedsEverything)]
     public Task<string> PushStack(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Any branch in the stack. Default: the current branch.")] string? branch = null,
         CancellationToken cancellationToken = default) =>
         agentChanges.RunAsync(repository, "push_stack", AgentLevel.Outward, async info =>
         {
-            var stack = await FindStackAsync(info.Path, branch, cancellationToken);
+            var stack = await stacks.FindStackAsync(repositoryService, info.Path, branch, cancellationToken);
             var lines = new List<string>();
             var replacing = false;
             var changing = 0;
@@ -162,8 +159,8 @@ public sealed class OutwardTools(
                     continue;
                 }
 
-                var up = await CountAsync(info.Path, $"{remote}..refs/heads/{entry.Name}", cancellationToken);
-                var gone = await CountAsync(info.Path, $"refs/heads/{entry.Name}..{remote}", cancellationToken);
+                var up = await git.CountAsync(info.Path, $"{remote}..refs/heads/{entry.Name}", cancellationToken);
+                var gone = await git.CountAsync(info.Path, $"refs/heads/{entry.Name}..{remote}", cancellationToken);
                 replacing |= gone > 0;
                 changing += up > 0 || gone > 0 ? 1 : 0;
                 lines.Add(up == 0 && gone == 0
@@ -197,7 +194,7 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "list_pull_requests", ReadOnly = true, Idempotent = true)]
     [Description("The repository's pull requests on GitHub (from its own branches, most recently updated first): number, title, head → base, state and link.")]
     public async Task<IReadOnlyList<AgentPullRequest>> ListPullRequests(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("true: open and draft ones only (default).")] bool open_only = true,
         CancellationToken cancellationToken = default)
     {
@@ -209,7 +206,7 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "create_pull_request", Destructive = false)]
     [Description("Opens a pull request on GitHub for a branch that's pushed (push first). The base defaults to the branch it's stacked on, else the default branch." + NeedsEverything)]
     public Task<string> CreatePullRequest(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("The pull request's title.")] string title,
         [Description("Its description (Markdown).")] string body = "",
         [Description("Where it merges into. Default: its stack parent, else the default branch.")] string? @base = null,
@@ -232,7 +229,7 @@ public sealed class OutwardTools(
                 throw new AgentToolException($"{head} isn't on GitHub yet. Push it first (push).");
             }
 
-            if (await CountAsync(info.Path, $"{upstream.StandardOutput.Trim()}..refs/heads/{head}", cancellationToken) is var notPushed and > 0)
+            if (await git.CountAsync(info.Path, $"{upstream.StandardOutput.Trim()}..refs/heads/{head}", cancellationToken) is var notPushed and > 0)
             {
                 throw new AgentToolException($"{Plural(notPushed, "commit")} of {head} {IsAre(notPushed)} on GitHub yet. Push first (push).");
             }
@@ -247,7 +244,7 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "merge_pull_request", Destructive = true)]
     [Description("Merges an open pull request on GitHub (list_pull_requests)." + Asks + NeedsEverything)]
     public Task<string> MergePullRequest(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("The pull request's number.")] int number,
         [Description("\"merge\" (default), \"squash\" or \"rebase\".")] string method = "merge",
         CancellationToken cancellationToken = default) =>
@@ -277,14 +274,14 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "merge_stack", Destructive = true)]
     [Description("Merges a stack's pull requests on GitHub, bottom first, each pointed at the default branch before it's merged. Every branch needs an open (not draft) pull request. Stops at the first one GitHub refuses." + Asks + NeedsEverything)]
     public Task<string> MergeStack(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("Any branch in the stack. Default: the current branch.")] string? branch = null,
         [Description("\"merge\" (default), \"squash\" or \"rebase\".")] string method = "merge",
         CancellationToken cancellationToken = default) =>
         agentChanges.RunAsync(repository, "merge_stack", AgentLevel.Outward, async info =>
         {
             method = Method(method);
-            var stack = await FindStackAsync(info.Path, branch, cancellationToken);
+            var stack = await stacks.FindStackAsync(repositoryService, info.Path, branch, cancellationToken);
             var open = (await gitHub.ListPullRequestsAsync(info.Path, cancellationToken)).Where(IsOpen).ToList();
             var pullRequests = new List<AgentPullRequest>();
             foreach (var entry in stack.Branches)
@@ -332,7 +329,7 @@ public sealed class OutwardTools(
     [McpServerTool(Name = "delete_github_branch", Destructive = true)]
     [Description("Deletes a branch on GitHub (e.g. \"origin/old-fix\"); a local branch with the same name stays. Never the default branch." + Asks + NeedsEverything)]
     public Task<string> DeleteGitHubBranch(
-        [Description("A name from list_repositories.")] string repository,
+        [Description(ToolText.RepositoryArgument)] string repository,
         [Description("The GitHub branch, like \"origin/old-fix\" (from list_branches).")] string branch,
         CancellationToken cancellationToken = default) =>
         agentChanges.RunAsync(repository, "delete_github_branch", AgentLevel.Outward, async info =>
@@ -352,8 +349,8 @@ public sealed class OutwardTools(
             }
 
             var sha = tip.StandardOutput.Trim();
-            var last = await LinesAsync(info.Path, ["log", "-1", "--format=%h %s", sha], cancellationToken);
-            var notOnTrunk = await CountAsync(info.Path, $"refs/remotes/origin/{trunk}..{sha}", cancellationToken);
+            var last = await git.LinesAsync(info.Path, ["log", "-1", "--format=%h %s", sha], cancellationToken);
+            var notOnTrunk = await git.CountAsync(info.Path, $"refs/remotes/origin/{trunk}..{sha}", cancellationToken);
             var shown = await RefSnapshot.TakeAsync(git, info.Path, [$"refs/remotes/{remoteBranch}"], cancellationToken);
             await approvals.RequireAsync(new ApprovalRequest(
                 caller.Agent, info.Name, ApprovalKind.DeleteOnGitHub, $"delete {remoteBranch} on GitHub", $"{info.Name} on GitHub",
@@ -369,27 +366,6 @@ public sealed class OutwardTools(
             });
         }, subject: branch);
 
-    private async Task<Stack> FindStackAsync(string path, string? branch, CancellationToken cancellationToken)
-    {
-        var name = string.IsNullOrWhiteSpace(branch)
-            ? await repositoryService.GetCurrentBranchAsync(path, cancellationToken) ?? throw new AgentToolException("You're not on a branch; pass branch.")
-            : branch.Trim();
-        return (await stacks.GetStacksAsync(path, cancellationToken)).FirstOrDefault(stack => stack.Contains(name))
-            ?? throw new AgentToolException($"{name} isn't in a stack. list_stacks lists them.");
-    }
-
-    private async Task<IReadOnlyList<string>> LinesAsync(string path, string[] arguments, CancellationToken cancellationToken)
-    {
-        var result = await git.RunAsync(path, arguments, cancellationToken: cancellationToken);
-        return result.Succeeded ? result.OutputLines : [];
-    }
-
-    private async Task<int> CountAsync(string path, string range, CancellationToken cancellationToken)
-    {
-        var result = await git.RunAsync(path, ["rev-list", "--count", range], cancellationToken: cancellationToken);
-        return result.Succeeded && int.TryParse(result.StandardOutput.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var count) ? count : 0;
-    }
-
     private static IReadOnlyList<string> Capped(IEnumerable<string> lines)
     {
         var all = lines.ToList();
@@ -398,14 +374,9 @@ public sealed class OutwardTools(
 
     private static string IsAre(int count) => count == 1 ? "isn't" : "aren't";
 
-    private static bool IsOpen(AgentPullRequest pullRequest) => pullRequest.State is "open" or "draft";
-
     private static string Method(string method) => method.Trim().ToLowerInvariant() switch
     {
         var known when known is "merge" or "squash" or "rebase" => known,
         _ => throw new AgentToolException($"\"{method}\" isn't a merge method: use merge, squash or rebase."),
     };
-
-    private static string Plural(int count, string word) =>
-        count == 1 ? $"1 {word}" : $"{count} {(word.EndsWith("ch", StringComparison.Ordinal) ? word + "es" : word + "s")}";
 }
