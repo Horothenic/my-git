@@ -98,6 +98,17 @@ public sealed class CommandTests
     }
 
     [Fact]
+    public async Task An_option_for_git_is_never_passed_on()
+    {
+        await using var fixture = await AgentServerFixture.StartAsync(AgentLevel.Local);
+        await fixture.Repository.CommitFileAsync("a.txt", "one\n", "First");
+        var target = Path.Combine(fixture.Repository.Path, "written.txt");
+
+        Assert.Equal(CommandExit.Failed, (await fixture.RunAsync("branch", "create", "new", $"--from=--output={target}")).ExitCode);
+        Assert.False(File.Exists(target));
+    }
+
+    [Fact]
     public async Task Help_lists_the_commands_and_explains_one()
     {
         await using var fixture = await AgentServerFixture.StartAsync();

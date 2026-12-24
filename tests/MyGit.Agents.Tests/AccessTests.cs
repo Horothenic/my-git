@@ -1,94 +1,65 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using Microsoft.AspNetCore.Http;
 
 namespace MyGit.Agents.Tests;
 
 /// <summary>Who gets in: tokens, revoking, levels, and where the server listens.</summary>
 public sealed class AccessTests
 {
-    private const string InitializeRequest =
-        """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""";
-
     [Theory]
     [InlineData(null)]
     [InlineData("mga_not-a-paired-token")]
     [InlineData("something-else")]
-    public async Task Without_a_paired_token_every_request_is_refused_before_MCP(string? token)
+    public async Task Without_a_paired_token_no_command_runs(string? token)
+    {
+        await using var fixture = await AgentServerFixture.StartAsync(AgentLevel.Outward);
+
+        using var response = await PostAsync(fixture, "/v1/run", token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains("mygit pair", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task An_agent_still_set_up_with_MCP_hears_what_to_do()
     {
         await using var fixture = await AgentServerFixture.StartAsync();
+
+        using var old = await PostAsync(fixture, "/mcp", fixture.Token);
+        using var other = await PostAsync(fixture, "/register", token: null);
+
+        Assert.Equal(HttpStatusCode.Gone, old.StatusCode);
+        Assert.Contains("mygit command", await old.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, other.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> PostAsync(AgentServerFixture fixture, string path, string? token)
+    {
         using var http = new HttpClient();
-        using var request = new HttpRequestMessage(HttpMethod.Post, fixture.Server.Address)
+        using var request = new HttpRequestMessage(HttpMethod.Post, fixture.Server.Address + path)
         {
-            Content = new StringContent(InitializeRequest, Encoding.UTF8, "application/json"),
+            Content = new StringContent("""{"arguments":["repos"]}""", Encoding.UTF8, "application/json"),
         };
-        request.Headers.Accept.ParseAdd("application/json, text/event-stream");
         if (token is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         }
 
-        using var response = await http.SendAsync(request);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Contains("Settings > Agents", await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task Without_a_paired_token_no_command_runs()
-    {
-        await using var fixture = await AgentServerFixture.StartAsync(AgentLevel.Outward);
-        using var http = new HttpClient();
-
-        using var response = await http.PostAsync(
-            $"http://127.0.0.1:{fixture.Server.Port}/v1/run", new StringContent("""{"arguments":["repos"]}""", Encoding.UTF8, "application/json"));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
-
-    // A 401 on these tells a client to sign in with OAuth, which My Git doesn't have: it then never sends its token.
-    [Theory]
-    [InlineData("GET", "/.well-known/oauth-protected-resource")]
-    [InlineData("GET", "/.well-known/oauth-protected-resource/mcp")]
-    [InlineData("GET", "/.well-known/oauth-authorization-server")]
-    [InlineData("POST", "/register")]
-    public async Task OAuth_paths_are_not_found_so_clients_keep_using_their_token(string method, string path)
-    {
-        await using var fixture = await AgentServerFixture.StartAsync();
-        using var http = new HttpClient();
-        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(new Uri(fixture.Server.Address), path))
-        {
-            Content = method == "POST" ? new StringContent("{}", Encoding.UTF8, "application/json") : null,
-        };
-
-        using var response = await http.SendAsync(request);
-
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Contains("no OAuth", await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task A_paired_token_gets_in()
-    {
-        await using var fixture = await AgentServerFixture.StartAsync();
-
-        var client = await fixture.ConnectAsync();
-
-        Assert.Equal("My Git", client.ServerInfo?.Name);
+        return await http.SendAsync(request);
     }
 
     [Fact]
     public async Task A_revoked_token_stops_working_at_once()
     {
         await using var fixture = await AgentServerFixture.StartAsync();
-        var client = await fixture.ConnectAsync();
-        await client.ListToolsAsync();
+        using var before = await PostAsync(fixture, "/v1/run", fixture.Token);
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
 
         fixture.Store.Revoke(fixture.Store.Agents.Single().Id);
 
-        await Assert.ThrowsAnyAsync<Exception>(async () => await client.ListToolsAsync());
-        await Assert.ThrowsAnyAsync<Exception>(async () => await fixture.ConnectAsync());
+        using var after = await PostAsync(fixture, "/v1/run", fixture.Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
     }
 
     [Fact]
@@ -104,13 +75,11 @@ public sealed class AccessTests
             }
         };
 
-        var client = await fixture.ConnectAsync();
-        await client.ListToolsAsync();
+        await fixture.RunAsync("repos");
 
         lock (seen)
         {
-            Assert.NotEmpty(seen);
-            Assert.All(seen, name => Assert.Equal("test agent", name));
+            Assert.Equal(["test agent"], seen);
         }
     }
 
@@ -119,9 +88,8 @@ public sealed class AccessTests
     {
         await using var fixture = await AgentServerFixture.StartAsync();
 
-        Assert.StartsWith("http://127.0.0.1:", fixture.Server.Address);
-        Assert.EndsWith("/mcp", fixture.Server.Address);
         Assert.NotEqual(0, fixture.Server.Port);
+        Assert.Equal($"http://127.0.0.1:{fixture.Server.Port}", fixture.Server.Address);
     }
 
     [Theory]
@@ -135,9 +103,7 @@ public sealed class AccessTests
     public void A_level_allows_itself_and_the_ones_below(AgentLevel has, AgentLevel needs, bool allowed)
     {
         var agent = new PairedAgent("id", "agent", has, "hash", DateTimeOffset.Now);
-        var context = new DefaultHttpContext();
-        context.Items[AgentCaller.ItemKey] = agent;
-        var caller = new AgentCaller(new HttpContextAccessor { HttpContext = context });
+        var caller = new AgentCaller { Agent = agent };
 
         var exception = Record.Exception(() => caller.Require(needs));
 
@@ -149,9 +115,9 @@ public sealed class AccessTests
     }
 
     [Fact]
-    public void Without_a_paired_agent_on_the_request_nothing_is_allowed()
+    public void Without_a_paired_agent_nothing_is_allowed()
     {
-        var caller = new AgentCaller(new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
+        var caller = new AgentCaller();
 
         Assert.Throws<AgentToolException>(() => caller.Require(AgentLevel.Read));
     }

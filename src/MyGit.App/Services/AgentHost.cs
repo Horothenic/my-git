@@ -51,7 +51,7 @@ public sealed partial class AgentHost : ObservableObject
 
     public int Port => _settings.Settings.AgentsPort;
 
-    public string Address => $"http://127.0.0.1:{Port}{AgentServer.Route}";
+    public string Address => $"http://127.0.0.1:{Port}";
 
     /// <summary>When each agent (by id) last made a call, since My Git started.</summary>
     public Dictionary<string, DateTimeOffset> LastSeen { get; } = [];
@@ -76,7 +76,7 @@ public sealed partial class AgentHost : ObservableObject
         }
     }
 
-    /// <summary>Listens on another port from now on. Agents paired before need the new address.</summary>
+    /// <summary>Listens on another port from now on. mygit reads the port from the settings, so agents on this computer keep working.</summary>
     public async Task SetPortAsync(int port)
     {
         _settings.Settings.AgentsPort = port;

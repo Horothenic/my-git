@@ -1,4 +1,3 @@
-using ModelContextProtocol.Client;
 using MyGit.Core.Tests;
 using static MyGit.Agents.Tests.AgentServerFixture;
 
@@ -8,7 +7,6 @@ namespace MyGit.Agents.Tests;
 public sealed class OperationToolsTests : IAsyncLifetime
 {
     private AgentServerFixture _fixture = null!;
-    private McpClient _client = null!;
     private FakeApprover _approver = new(answer: true);
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -34,7 +32,6 @@ public sealed class OperationToolsTests : IAsyncLifetime
         await repository.CommitFileAsync("a.txt", "main\n", "Main work");
         await repository.RunAsync("switch", "feature");
         Assert.False((await repository.Git.RunAsync(repository.Path, [command, "main"])).Succeeded);
-        _client = await _fixture.ConnectAsync();
     }
 
     private Task<string> OkAsync(string tool, string? key = null, object? value = null) => CallAsync(tool, isError: false, key, value);
@@ -49,8 +46,8 @@ public sealed class OperationToolsTests : IAsyncLifetime
             arguments[key] = value;
         }
 
-        var result = await AgentServerFixture.CallAsync(_client, tool, arguments);
-        Assert.True((result.IsError ?? false) == isError, $"{tool}: {Text(result)}");
+        var result = await _fixture.CallAsync(tool, arguments);
+        Assert.True((result.ExitCode != 0) == isError, $"{tool}: {Text(result)}");
         return Text(result);
     }
 

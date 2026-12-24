@@ -1,8 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using ModelContextProtocol.Client;
-using ModelContextProtocol.Protocol;
 using MyGit.Agents.Commands;
 using MyGit.Agents.Setup;
 using MyGit.Core.Repositories;
@@ -12,12 +10,11 @@ namespace MyGit.Agents.Tests;
 
 /// <summary>
 /// A running agent server (on a free port) over one throwaway repository, an agent store in the temp folder, and a
-/// paired agent's token. <see cref="ConnectAsync"/> connects a real MCP client, as Claude Code or Cursor would.
+/// paired agent's token. Everything goes through real command lines, as the mygit program sends them.
 /// </summary>
 public sealed class AgentServerFixture : IAsyncDisposable
 {
     private readonly string _storeFolder;
-    private readonly List<McpClient> _clients = [];
 
     private AgentServerFixture(TempRepository repository, string storeFolder, AgentStore store, AgentServer server, string token, AgentActivityLog activity)
     {
@@ -61,19 +58,6 @@ public sealed class AgentServerFixture : IAsyncDisposable
         return new AgentServerFixture(repository, storeFolder, store, server, token, activity);
     }
 
-    public async Task<McpClient> ConnectAsync(string? token = null)
-    {
-        var transport = new HttpClientTransport(new HttpClientTransportOptions
-        {
-            Endpoint = new Uri(Server.Address),
-            TransportMode = HttpTransportMode.StreamableHttp,
-            AdditionalHeaders = new Dictionary<string, string> { ["Authorization"] = $"Bearer {token ?? Token}" },
-        });
-        var client = await McpClient.CreateAsync(transport);
-        _clients.Add(client);
-        return client;
-    }
-
     /// <summary>What the mygit command does: sends the words typed after it, from the repository's folder.</summary>
     public Task<CommandResponse> RunAsync(params string[] arguments) => RunInAsync(Repository.Path, arguments);
 
@@ -91,26 +75,60 @@ public sealed class AgentServerFixture : IAsyncDisposable
         return (await response.Content.ReadFromJsonAsync<CommandResponse>())!;
     }
 
-    /// <summary>Calls a tool on this fixture's repository and returns the result (an error result doesn't throw).</summary>
-    public static async Task<CallToolResult> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments) =>
-        await client.CallToolAsync(tool, arguments);
-
-    public static string Text(CallToolResult result) =>
-        string.Concat(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-
-    public static JsonElement Json(CallToolResult result)
+    /// <summary>
+    /// Runs the command behind an action (its name in the activity list, "create_branch") with its method's parameters,
+    /// written out as a command line: mygit branch create --repo … --json --from main -- new-branch.
+    /// </summary>
+    public Task<CommandResponse> CallAsync(string action, Dictionary<string, object?> parameters)
     {
-        Assert.True(result.IsError is not true, Text(result));
-        return JsonDocument.Parse(Text(result)).RootElement;
+        var command = AgentCommand.All.Single(item => item.Method.Equals(action.Replace("_", string.Empty), StringComparison.OrdinalIgnoreCase));
+        List<string> words = [.. command.Name.Split(' '), "--json"];
+        List<string> places = [];
+        foreach (var (name, value) in parameters)
+        {
+            if (name == "repository")
+            {
+                words.AddRange(["--repo", (string)value!]);
+            }
+            else if (command.Arguments.Any(argument => argument.Info.Name == name))
+            {
+                places.AddRange(value as string[] ?? [$"{value}"]);
+            }
+            else
+            {
+                var option = command.Options.Single(option => option.Info.Name == name);
+                words.AddRange(value switch
+                {
+                    bool on => on == option.TurnsOff ? [] : [$"--{option.Name}"],
+                    string[] several => several.SelectMany(one => new[] { $"--{option.Name}", one }),
+                    _ => [$"--{option.Name}", $"{value}"],
+                });
+            }
+        }
+
+        return RunAsync([.. words, "--", .. places]);
+    }
+
+    /// <summary>What it said: the error, or the result (as compact JSON when it's data).</summary>
+    public static string Text(CommandResponse response)
+    {
+        if (response.ExitCode != CommandExit.Done)
+        {
+            return response.Error;
+        }
+
+        var result = JsonDocument.Parse(response.Output).RootElement;
+        return result.ValueKind == JsonValueKind.Object && result.TryGetProperty("result", out var said) ? said.GetString()! : JsonSerializer.Serialize(result);
+    }
+
+    public static JsonElement Json(CommandResponse response)
+    {
+        Assert.True(response.ExitCode == CommandExit.Done, response.Error);
+        return JsonDocument.Parse(response.Output).RootElement;
     }
 
     public async ValueTask DisposeAsync()
     {
-        foreach (var client in _clients)
-        {
-            await client.DisposeAsync();
-        }
-
         await Server.DisposeAsync();
         Repository.Dispose();
         TempRepository.DeleteFolder(_storeFolder);

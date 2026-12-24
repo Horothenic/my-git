@@ -34,7 +34,7 @@ public static class CommandText
         }).Append('\n');
         if (status.Operation is { } operation)
         {
-            text.Append($"{operation.Kind} stopped{(operation.TotalSteps > 0 ? $" at {operation.Step} of {operation.TotalSteps}" : string.Empty)}{(operation.Commit is { } commit ? $": {commit}" : string.Empty)}\n");
+            text.Append($"{(operation.Kind == "CherryPick" ? "Cherry-pick" : operation.Kind)} stopped{(operation.TotalSteps > 0 ? $" at {operation.Step} of {operation.TotalSteps}" : string.Empty)}{(operation.Commit is { } commit ? $": {commit}" : string.Empty)}\n");
             text.Append("Resolve the conflicts and stage them, then: mygit continue. Or cancel it: mygit abort\n");
         }
 

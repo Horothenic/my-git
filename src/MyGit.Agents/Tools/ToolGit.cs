@@ -30,6 +30,6 @@ internal static class ToolGit
             ? await repositories.GetCurrentBranchAsync(path, cancellationToken) ?? throw new AgentToolException("You're not on a branch; pass the branch.")
             : branch.Trim();
         return (await stacks.GetStacksAsync(path, cancellationToken)).FirstOrDefault(stack => stack.Contains(name))
-            ?? throw new AgentToolException($"{name} isn't in a stack. list_stacks lists them.");
+            ?? throw new AgentToolException($"{name} isn't in a stack. mygit stack list shows the stacks.");
     }
 }

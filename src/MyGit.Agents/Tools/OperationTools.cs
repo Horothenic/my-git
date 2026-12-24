@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using ModelContextProtocol.Server;
 using MyGit.Agents.Commands;
 using MyGit.Core.Changes;
 using MyGit.Core.Git;
@@ -13,7 +12,6 @@ namespace MyGit.Agents.Tools;
 /// are resolved just happens; leaving a commit out and aborting ask first, because they can throw away conflicts the
 /// user resolved by hand, and nothing brings those back.
 /// </summary>
-[McpServerToolType]
 public sealed class OperationTools(
     AgentCaller caller,
     AgentChanges agentChanges,
@@ -24,11 +22,10 @@ public sealed class OperationTools(
     RebaseService rebase)
 {
     [AgentCommand("continue", "Go on with a rebase, merge, cherry-pick or revert")]
-    [McpServerTool(Name = "continue_operation", Destructive = false)]
-    [Description("Goes on with the rebase, merge, cherry-pick or revert that stopped (get_status shows it as operation), once every conflicted file is resolved and staged. skip=true leaves the commit it stopped at out instead; for that the user is asked in My Git first." + NeedsLocal)]
+    [Description("Goes on with the rebase, merge, cherry-pick or revert that stopped (mygit status shows it), once every conflicted file is resolved and staged. --skip leaves the commit it stopped at out instead; for that the user is asked in My Git first." + NeedsLocal)]
     public Task<string> ContinueOperation(
         [Description(ToolText.RepositoryArgument)] string repository,
-        [Description("true: leave out the commit it stopped at, and go on with the rest (not for a merge).")] bool skip = false,
+        [Description("Leave out the commit it stopped at, and go on with the rest (not for a merge).")] bool skip = false,
         CancellationToken cancellationToken = default) =>
         agentChanges.RunAsync(repository, "continue_operation", AgentLevel.Local, async info =>
         {
@@ -56,7 +53,7 @@ public sealed class OperationTools(
             if (outcome == ContinueOutcome.StoppedAgain)
             {
                 return new ChangeDone((await operations.GetStateAsync(info.Path, cancellationToken)).IsEditStop
-                    ? $"{Capital(Name(state))} went on and stopped so a commit can be changed; call continue_operation when that's done"
+                    ? $"{Capital(Name(state))} went on and stopped so a commit can be changed; when that's done: mygit continue"
                     : $"{Capital(Name(state))} went on and stopped on the next conflicts. {HowToResolve}");
             }
 
@@ -64,7 +61,6 @@ public sealed class OperationTools(
         });
 
     [AgentCommand("abort", "Cancel a rebase, merge, cherry-pick or revert that stopped")]
-    [McpServerTool(Name = "abort_operation", Destructive = true)]
     [Description("Cancels the rebase, merge, cherry-pick or revert that stopped: everything goes back to how it was before it, and conflicts resolved so far are lost." + Asks + NeedsLocal)]
     public Task<string> AbortOperation(
         [Description(ToolText.RepositoryArgument)] string repository,
@@ -92,7 +88,7 @@ public sealed class OperationTools(
     {
         if (await operations.GetStateAsync(path, cancellationToken) != shown)
         {
-            throw new AgentToolException("It moved on while the user was being asked, so nothing was done. get_status shows where it is now.");
+            throw new AgentToolException("It moved on while the user was being asked, so nothing was done. mygit status shows where it is now.");
         }
     }
 
@@ -122,7 +118,7 @@ public sealed class OperationTools(
     private async Task<string> BringStashBackAsync(string path, CancellationToken cancellationToken) =>
         await rebase.RestorePendingStashAsync(path, cancellationToken)
             ? string.Empty
-            : "; the uncommitted changes put aside before it clash with the files as they are now (get_status shows which)";
+            : "; the uncommitted changes put aside before it clash with the files as they are now (mygit status shows which)";
 
     private static string Name(OperationState state) => state.Kind switch
     {

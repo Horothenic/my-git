@@ -22,14 +22,12 @@ using MyGit.Core.Sync;
 namespace MyGit.Agents;
 
 /// <summary>
-/// The MCP server agents connect to: http://127.0.0.1:{port}/mcp, only on this computer (other computers reach it
+/// What the mygit command talks to: http://127.0.0.1:{port}, only on this computer (other computers reach it
 /// through an SSH tunnel or <c>tailscale serve</c>). Every request needs "Authorization: Bearer {token}" from a paired
-/// agent; anything else gets 401 before MCP sees it. Idle, it's a socket waiting: no work, no timers.
+/// agent; anything else gets 401 before anything runs (but "mygit pair", which asks the user). Idle, it's a socket waiting: no work, no timers.
 /// </summary>
 public sealed class AgentServer : IAsyncDisposable
 {
-    public const string Route = "/mcp";
-
     /// <summary>Where the mygit command sends what was typed (<see cref="CommandRequest"/>).</summary>
     public const string CommandRoute = "/v1/run";
 
@@ -50,7 +48,7 @@ public sealed class AgentServer : IAsyncDisposable
     /// <summary>The port it listens on (the one asked for, or the one picked when 0 was asked).</summary>
     public int Port { get; private set; }
 
-    public string Address => $"http://127.0.0.1:{Port}{Route}";
+    public string Address => $"http://127.0.0.1:{Port}";
 
     /// <summary>A paired agent made a call (for the "connected" dot in Settings). Raised on a server thread.</summary>
     public event Action<PairedAgent>? AgentSeen;
@@ -72,7 +70,6 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.WebHost.UseKestrel(options => options.Listen(IPAddress.Loopback, port));
 
-        builder.Services.AddHttpContextAccessor();
         builder.Services.AddSingleton(git);
         builder.Services.AddSingleton(agents);
         builder.Services.AddSingleton(repositories);
@@ -97,19 +94,10 @@ public sealed class AgentServer : IAsyncDisposable
         builder.Services.AddSingleton(provider => new StackService(git, new RebaseService(git)));
         builder.Services.AddSingleton(provider => new PartialChangesService(git, new ChangesService(git), new DiffService(git)));
 
-        builder.Services
-            .AddMcpServer(options => options.ServerInfo = new() { Name = "My Git", Version = (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(AgentServer).Assembly).GetName().Version?.ToString(3) ?? "0.0.0" })
-            .WithHttpTransport(options => options.Stateless = true)
-            .WithTools<ReadTools>()
-            .WithTools<WriteTools>()
-            .WithTools<OutwardTools>()
-            .WithTools<StackTools>()
-            .WithTools<OperationTools>();
-
         var app = builder.Build();
         var server = new AgentServer(app, port);
 
-        // The token check, before MCP: no token, or one that isn't paired (or was revoked), is refused.
+        // The token check, before anything runs: no token, or one that isn't paired (or was revoked), is refused.
         app.Use(async (context, next) =>
         {
             if (context.Request.Path == PairRoute)
@@ -126,13 +114,14 @@ public sealed class AgentServer : IAsyncDisposable
                 return;
             }
 
-            // Only these exist. Anything else, like OAuth's discovery and registration paths, is "not found", not
-            // "unauthorized": a 401 there tells an MCP client to sign in with OAuth (which My Git doesn't have), and
-            // it then fails with "Dynamic Client Registration rejected" instead of sending its token.
-            if (!context.Request.Path.StartsWithSegments(Route) && context.Request.Path != CommandRoute)
+            if (context.Request.Path != CommandRoute)
             {
-                context.Response.StatusCode = StatusCodes.Status404NotFound;
-                await context.Response.WriteAsync("My Git has no OAuth: send the token from Settings > Agents as \"Authorization: Bearer <token>\" to /mcp.");
+                // Agents used to connect here with MCP. One that still does hears what to do instead of just failing.
+                var isOldAgent = context.Request.Path.StartsWithSegments("/mcp");
+                context.Response.StatusCode = isOldAgent ? StatusCodes.Status410Gone : StatusCodes.Status404NotFound;
+                await context.Response.WriteAsync(isOldAgent
+                    ? "My Git doesn't use MCP anymore. Remove this server, install the mygit command in My Git (Settings > Agents), and use that."
+                    : "Nothing here. Agents work through the mygit command.");
                 return;
             }
 
@@ -141,7 +130,7 @@ public sealed class AgentServer : IAsyncDisposable
             if (agents.FindByToken(token) is not { } agent)
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                await context.Response.WriteAsync("Pair this agent in My Git (Settings > Agents) and send its token as \"Authorization: Bearer <token>\".");
+                await context.Response.WriteAsync("This isn't a paired agent (Settings > Agents in My Git). Pair it with: mygit pair");
                 return;
             }
 
@@ -150,7 +139,6 @@ public sealed class AgentServer : IAsyncDisposable
             await next(context);
         });
 
-        app.MapMcp(Route);
         app.MapPost(CommandRoute, (Delegate)RunCommandAsync);
         app.MapPost(PairRoute, (Delegate)PairAsync);
         await app.StartAsync(cancellationToken);
