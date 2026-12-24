@@ -7,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
-using Avalonia.Media;
 using Avalonia.Threading;
 
 namespace MyGit.App.Views;
@@ -20,8 +19,6 @@ namespace MyGit.App.Views;
 public sealed class DialogHost : Panel
 {
     private const double Gap = 40; // the card keeps this much window around it
-
-    private static readonly IBrush Dim = new SolidColorBrush(Color.Parse("#73000000"));
 
     private TopLevel? _topLevel;
 
@@ -68,10 +65,10 @@ public sealed class DialogHost : Panel
 
         var overlay = new Panel
         {
-            Background = Dim,
             Opacity = 0,
             Transitions = [new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120) }],
         };
+        overlay.Classes.Add("scrim");
         overlay.Children.Add(frame);
 
         card.Host = this;
@@ -99,18 +96,6 @@ public sealed class DialogHost : Panel
         }, DispatcherPriority.Loaded);
 
         return done.Task;
-    }
-
-    /// <summary>Esc from the window: cancels the top card. False when none is open.</summary>
-    public bool CancelTop()
-    {
-        if (Cards.LastOrDefault() is not { } top)
-        {
-            return false;
-        }
-
-        top.Cancel();
-        return true;
     }
 
     private void Clamp(CardView card)

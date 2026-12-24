@@ -256,13 +256,11 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
-  <!-- Placeholder for features that land in a later phase -->
-  <Style Selector="Border.placeholder">
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Margin" Value="16" />
+  <!-- What dims the window under a popup or a card -->
+  <Style Selector="Panel.scrim">
+    <Setter Property="Background" Value="{DynamicResource ScrimBrush}" />
   </Style>
+
   <!-- ===== Changes tab ===== -->
 
   <!-- Header bar above each file list and the diff -->
@@ -737,23 +735,9 @@
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
   </Style>
 
-  <!-- Green "Committed …" strip under the commit box -->
-  <Style Selector="Border.commit-done">
-    <Setter Property="Background" Value="{DynamicResource DiffAddedBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="12,6" />
-  </Style>
-
-  <!-- Branch dropdown: the selected row, and the small buttons under it -->
+  <!-- Branch dropdown: the selected row -->
   <Style Selector="Button.list-row.selected">
     <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
-  </Style>
-  <Style Selector="Button.row-action">
-    <Setter Property="Padding" Value="10,2" />
-    <Setter Property="MinHeight" Value="24" />
-    <Setter Property="CornerRadius" Value="5" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
   </Style>
 
   <!-- Branch picker rows: room for long names (they wrap instead of being cut) -->
@@ -858,25 +842,6 @@
   </Style>
   <Style Selector="Border.pr-badge TextBlock">
     <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
-  </Style>
-
-  <!-- Status bar at the bottom: a stopped rebase / merge / cherry-pick / revert, and messages -->
-  <Style Selector="Border.status-bar">
-    <Setter Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}" />
-    <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="10,2" />
-    <Setter Property="MinHeight" Value="28" />
-  </Style>
-  <Style Selector="Border.status-bar.success">
-    <Setter Property="Background" Value="{DynamicResource DiffAddedBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}" />
-  </Style>
-  <Style Selector="Button.status-button">
-    <Setter Property="Padding" Value="10,1" />
-    <Setter Property="MinHeight" Value="22" />
-    <Setter Property="FontSize" Value="{StaticResource FontSizeCaption}" />
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- Built-in conflict resolver (VS Code style) -->
@@ -1035,12 +1000,6 @@
   </Style>
   <Style Selector="TextBlock.branch-item-name">
     <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
-  </Style>
-  <Style Selector="TextBlock.branch-item-badge">
-    <Setter Property="FontSize" Value="9" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
-    <Setter Property="Margin" Value="0,0,4,0" />
   </Style>
   <Style Selector="Button.pin-button">
     <Setter Property="Background" Value="Transparent" />

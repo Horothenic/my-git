@@ -26,7 +26,6 @@ namespace MyGit.Agents;
 /// </summary>
 public sealed class AgentServer : IAsyncDisposable
 {
-    public const int DefaultPort = 47100;
     public const string Route = "/mcp";
 
     private readonly WebApplication _app;
