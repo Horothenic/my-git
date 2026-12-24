@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using ModelContextProtocol.Server;
+using MyGit.Agents.Commands;
 using MyGit.Core.Branches;
 using MyGit.Core.Git;
 using MyGit.Core.History;
@@ -28,6 +29,7 @@ public sealed class StackTools(
     BranchService branches)
 {
 
+    [AgentCommand("stack create", "Make a stack out of branches", Arguments = "branches")]
     [McpServerTool(Name = "create_stack", Destructive = false)]
     [Description("Makes a stack out of existing local branches, each built on the one before (like New stack in My Git's Stacks tab). Pass branches bottom first, or top=<branch> to take the branches below it in its history. Nothing about the branches changes; restack if they don't sit on each other yet." + NeedsLocal)]
     public Task<string> CreateStack(
@@ -85,6 +87,7 @@ public sealed class StackTools(
             });
         });
 
+    [AgentCommand("stack on-top", "Create a branch on top of another", Arguments = "name")]
     [McpServerTool(Name = "stack_branch_on_top", Destructive = false)]
     [Description("Creates a new branch on top of a branch (default: the current one) and switches to it, like Stack on top in My Git. On the default branch it starts a new stack; on a branch that isn't in a stack, that branch becomes the bottom of one. Uncommitted changes come along." + NeedsLocal)]
     public Task<string> StackBranchOnTop(
@@ -137,6 +140,7 @@ public sealed class StackTools(
             });
         });
 
+    [AgentCommand("stack add", "Put a branch on a stack's top", Arguments = "branch")]
     [McpServerTool(Name = "add_to_stack", Destructive = false)]
     [Description("Puts an existing local branch that isn't in a stack on top of a stack. Nothing about the branch changes; if it doesn't start from the stack's top yet, restack moves it there." + NeedsLocal)]
     public Task<string> AddToStack(
@@ -161,6 +165,7 @@ public sealed class StackTools(
             });
         });
 
+    [AgentCommand("stack remove", "Take a branch out of its stack", Arguments = "branch")]
     [McpServerTool(Name = "remove_from_stack", Destructive = false)]
     [Description("Takes a branch out of its stack (the branch itself stays, with its commits). A branch above it then sits on the one below it." + NeedsLocal)]
     public Task<string> RemoveFromStack(
@@ -194,6 +199,7 @@ public sealed class StackTools(
                 });
         });
 
+    [AgentCommand("stack restack", "Move the branches back on top of each other", Arguments = "branch")]
     [McpServerTool(Name = "restack", Destructive = false)]
     [Description("Moves a stack's branches back on top of each other after a lower branch (or the default branch it's on) changed, like Restack in My Git: each branch's own commits are replayed on the new version of the one below. If it stops on conflicts, the user resolves them in My Git and presses Continue; then call restack again for the rest. Push afterwards with push_stack." + NeedsLocal)]
     public Task<string> Restack(
@@ -259,6 +265,7 @@ public sealed class StackTools(
             });
         }, subject: branch);
 
+    [AgentCommand("stack prs", "Open the stack's pull requests", Arguments = "branch")]
     [McpServerTool(Name = "create_stack_pull_requests", Destructive = false)]
     [Description("Opens a pull request for every branch of a stack that doesn't have one, bottom first, each into the branch below (like Create PRs in My Git), adds the stack list to every description, and links them as a stack on GitHub. Titles and descriptions come from each branch's commits. Every branch must be pushed as it is here (push_stack first)." + NeedsEverything)]
     public Task<string> CreateStackPullRequests(
@@ -322,6 +329,7 @@ public sealed class StackTools(
                 : $"Opened {string.Join(", ", created.Select(number => $"#{number}"))} for the stack {stack.Name}{linked}");
         }, subject: branch);
 
+    [AgentCommand("stack sync", "Clean up a stack after its bottom was merged", Arguments = "branch")]
     [McpServerTool(Name = "sync_stack", Destructive = true)]
     [Description("After a stack's bottom pull request(s) were merged on GitHub, like Sync stack in My Git: deletes the merged branches here and on GitHub, rebases the rest onto the default branch without their commits, pushes them (with lease), and points the new bottom's pull request at the default branch. A conflict stops it; the user resolves it in My Git, then call restack and push_stack." + Asks + NeedsEverything)]
     public Task<string> SyncStack(

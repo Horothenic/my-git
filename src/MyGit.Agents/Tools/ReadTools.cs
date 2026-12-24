@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Text;
 using ModelContextProtocol.Server;
+using MyGit.Agents.Commands;
 using MyGit.Core.Branches;
 using MyGit.Core.Changes;
 using MyGit.Core.Diffs;
@@ -33,6 +34,7 @@ public sealed class ReadTools(
     private const int MaxLogCount = 200;
     private const int MaxComparedCommits = 100;
 
+    [AgentCommand("repos", "The repositories in My Git, and the branch each is on")]
     [McpServerTool(Name = "list_repositories", ReadOnly = true, Idempotent = true)]
     [Description("The repositories added to My Git, with the branch each is on. Other tools take one of these names as \"repository\".")]
     public async Task<IReadOnlyList<RepositoryResult>> ListRepositories(CancellationToken cancellationToken)
@@ -61,6 +63,7 @@ public sealed class ReadTools(
         return results;
     }
 
+    [AgentCommand("status", "The branch, ahead and behind, what stopped halfway, and the changed files")]
     [McpServerTool(Name = "get_status", ReadOnly = true, Idempotent = true)]
     [Description("The working tree: the branch, its upstream and how far ahead and behind it is (as of the last fetch), a rebase, merge, cherry-pick or revert that stopped halfway (operation), and the files that are staged and unstaged (a file can be in both when only part of it is staged; files with conflicts have kind Conflicted).")]
     public Task<StatusResult> GetStatus(
@@ -185,6 +188,7 @@ public sealed class ReadTools(
                 [.. list.Remote.Select(branch => branch.Name)]);
         });
 
+    [AgentCommand("stack list", "The stacks, with their branches bottom first")]
     [McpServerTool(Name = "list_stacks", ReadOnly = true, Idempotent = true)]
     [Description("The stacks of branches in My Git: each one's trunk and its branches bottom first, each with its parent, commit count and whether it needs a restack.")]
     public Task<IReadOnlyList<StackResult>> ListStacks(
