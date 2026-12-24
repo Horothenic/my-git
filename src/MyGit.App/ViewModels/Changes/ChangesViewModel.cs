@@ -966,8 +966,8 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
                     MessageRaised?.Invoke("Your current changes are in the way of that stash. Commit or stash them first. Nothing was changed.");
                     break;
                 case Core.Stashes.StashApplyOutcome.Conflict:
-                    MessageRaised?.Invoke("The stash was applied, but some files have conflicts to resolve. The stash is kept, just in case. " +
-                                          "A conflict screen comes in a later version.");
+                    MessageRaised?.Invoke("The stash was applied, but some files clash with it: they're under Conflicts in the Changes tab. " +
+                                          "The stash is kept, just in case.");
                     break;
             }
         });
