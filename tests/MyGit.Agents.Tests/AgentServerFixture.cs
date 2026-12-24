@@ -1,6 +1,9 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using MyGit.Agents.Commands;
 using MyGit.Core.Repositories;
 using MyGit.Core.Tests;
 
@@ -67,6 +70,23 @@ public sealed class AgentServerFixture : IAsyncDisposable
         var client = await McpClient.CreateAsync(transport);
         _clients.Add(client);
         return client;
+    }
+
+    /// <summary>What the mygit command does: sends the words typed after it, from the repository's folder.</summary>
+    public Task<CommandResponse> RunAsync(params string[] arguments) => RunInAsync(Repository.Path, arguments);
+
+    /// <summary><see cref="RunAsync"/> from another folder.</summary>
+    public async Task<CommandResponse> RunInAsync(string folder, params string[] arguments)
+    {
+        using var http = new HttpClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{Server.Port}{AgentServer.CommandRoute}")
+        {
+            Content = JsonContent.Create(new CommandRequest(arguments, folder)),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token);
+        using var response = await http.SendAsync(request);
+        Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        return (await response.Content.ReadFromJsonAsync<CommandResponse>())!;
     }
 
     /// <summary>Calls a tool on this fixture's repository and returns the result (an error result doesn't throw).</summary>
