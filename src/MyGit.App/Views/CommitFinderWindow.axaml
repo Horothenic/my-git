@@ -1,0 +1,46 @@
+<card:CardView xmlns="https://github.com/avaloniaui"
+        xmlns:card="using:MyGit.App.Views"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MyGit.App.ViewModels.History"
+        x:Class="MyGit.App.Views.CommitFinderWindow"
+        x:DataType="vm:CommitFinderViewModel"
+        Title="{Binding Title}"
+        Width="1000" Height="680">
+
+  <!-- Find a commit, or a file's history: search, ↑ ↓, Enter shows it in the History tab -->
+  <DockPanel Margin="20,16">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,10">
+      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeHeading}" TextTrimming="CharacterEllipsis" />
+      <TextBlock Classes="caption" Text="{Binding Subtitle}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Text="{Binding Query}" PlaceholderText="{Binding Placeholder}" />
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button Content="Close" Command="{Binding CancelCommand}" />
+        <Button Classes="accent default" Content="Show in History" Command="{Binding ShowInHistoryCommand}" />
+      </StackPanel>
+      <TextBlock Classes="caption" Text="{Binding Note}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+
+    <!-- What the selected commit changed in the file. Visibility on a wrapper: inside, DataContext is the diff. -->
+    <Border DockPanel.Dock="Bottom" Height="320" Margin="0,8,0,0" IsVisible="{Binding IsForFile}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" ClipToBounds="True">
+      <card:DiffView DataContext="{Binding Diff}" />
+    </Border>
+
+    <ListBox x:Name="CommitList" Classes="commits" Margin="0,8,0,0" ItemsSource="{Binding Commits}" SelectedItem="{Binding Selected}">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:FoundCommitViewModel">
+          <Grid ColumnDefinitions="70,*,150,110" Height="26" ColumnSpacing="8">
+            <TextBlock Classes="caption" Text="{Binding ShortSha}" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Author}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="3" Classes="caption" Text="{Binding DateText}" VerticalAlignment="Center" />
+          </Grid>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</card:CardView>

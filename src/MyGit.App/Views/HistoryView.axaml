@@ -18,7 +18,13 @@
     <!-- ===== Branch column: yours, the pinned ones (each its own line in the graph), the rest ===== -->
     <DockPanel Grid.Column="0" Background="{DynamicResource PanelBackgroundBrush}">
       <Border DockPanel.Dock="Top" Classes="list-header">
-        <TextBox x:Name="BranchFilterBox" Classes="branch-filter" PlaceholderText="Filter branches" Text="{Binding BranchFilter}" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="pin-button" Margin="6,0,0,0" Command="{Binding FindCommitCommand}"
+                  ToolTip.Tip="Find a commit by its message or id" AutomationProperties.Name="Find a commit">
+            <mi:MaterialIcon Kind="Magnify" Width="16" Height="16" />
+          </Button>
+          <TextBox x:Name="BranchFilterBox" Classes="branch-filter" PlaceholderText="Filter branches" Text="{Binding BranchFilter}" />
+        </DockPanel>
       </Border>
       <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="6,6,6,10" Spacing="2">
@@ -174,7 +180,12 @@
           </StackPanel>
         </Border>
 
-        <ListBox Classes="commit-files" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+        <ListBox x:Name="FileList" Classes="commit-files" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+          <ListBox.ContextMenu>
+            <ContextMenu>
+              <MenuItem x:Name="FileHistoryItem" Header="History of this file…" />
+            </ContextMenu>
+          </ListBox.ContextMenu>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="changes:FileChange">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" ToolTip.Tip="{Binding Path}">

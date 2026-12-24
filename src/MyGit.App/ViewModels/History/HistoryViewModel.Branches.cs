@@ -202,7 +202,12 @@ public sealed partial class HistoryViewModel
             return null;
         }
 
-        var sha = tip.StandardOutput.Trim();
+        return await FindRowAsync(tip.StandardOutput.Trim());
+    }
+
+    // A commit's row, loading more of the history until it's there; null when the graph doesn't have it.
+    private async Task<CommitRowViewModel?> FindRowAsync(string sha)
+    {
         for (var tries = 0; tries < 40; tries++)
         {
             if (Commits.FirstOrDefault(commit => commit.Sha == sha) is { } row)

@@ -1042,6 +1042,11 @@ public sealed partial class ChangesViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasStashes));
     }
 
+    /// <summary>Raised to show the commits that changed a file: its path (the one it had in the last commit).</summary>
+    public event Action<string>? FileHistoryRequested;
+
+    public void ShowFileHistory(FileTreeNodeViewModel node) => FileHistoryRequested?.Invoke(node.Change?.OriginalPath ?? node.Path);
+
     public void OpenInEditor(FileTreeNodeViewModel node) => _shell.OpenInEditor(FullPath(node));
 
     /// <summary>Folder tree (false) or flat list (true), from Settings.</summary>

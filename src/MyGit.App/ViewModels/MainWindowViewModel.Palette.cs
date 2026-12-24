@@ -176,6 +176,7 @@ public sealed partial class MainWindowViewModel
             new("Refresh", MaterialIconKind.Refresh, RefreshCommand, Shortcut: "F5"),
             new("Go to Changes", MaterialIconKind.FileEditOutline, SelectTabCommand, "0", Shortcut: "Alt+1"),
             new("Go to History", MaterialIconKind.History, SelectTabCommand, "1", Shortcut: "Alt+2"),
+            new("Find a commit…", MaterialIconKind.Magnify, History.FindCommitCommand),
             new("Go to Stacks", MaterialIconKind.LayersOutline, SelectTabCommand, "2", Shortcut: "Alt+3"),
             new("New branch…", MaterialIconKind.SourceBranchPlus, Branches.NewBranchCommand, Shortcut: "Ctrl+Shift+N"),
             new("Commit", MaterialIconKind.SourceCommit, Changes.CommitCommand, Shortcut: "Ctrl+Enter"),

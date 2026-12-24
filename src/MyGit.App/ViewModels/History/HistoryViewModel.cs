@@ -22,6 +22,7 @@ public sealed partial class HistoryViewModel : ObservableObject
     private readonly HistoryService _history;
     private readonly CommitActionsService _actions;
     private readonly IGitRunner _git;
+    private readonly DiffService _diffs;
     private readonly IDialogService _dialogs;
     private readonly IShellService _shell;
     private readonly HistoryBranchService _branchService;
@@ -49,6 +50,7 @@ public sealed partial class HistoryViewModel : ObservableObject
         _pinStore = pinStore;
         _actions = actions;
         _git = git;
+        _diffs = diffs;
         _dialogs = dialogs;
         _shell = shell;
         Diff = new DiffViewModel(diffs) { EmptyText = "Select a file to see what this commit changed in it." };
