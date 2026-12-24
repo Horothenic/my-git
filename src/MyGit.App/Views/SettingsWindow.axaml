@@ -68,7 +68,10 @@
     </Grid>
 
     <TextBlock Classes="section" Text="GITHUB" />
-    <Grid Classes="settings" ColumnDefinitions="160,*">
+    <Grid Classes="settings" ColumnDefinitions="160,*" RowDefinitions="Auto,8,Auto">
+      <TextBlock Grid.Row="2" Text="Fetch" />
+      <CheckBox Grid.Row="2" Grid.Column="1" IsChecked="{Binding FetchInBackground}"
+                Content="Fetch every 10 minutes while My Git is open" />
       <TextBlock Text="Account" />
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
         <TextBlock Text="{Binding Account.DisplayName}" VerticalAlignment="Center" />

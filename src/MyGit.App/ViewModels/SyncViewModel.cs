@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyGit.App.Services;
@@ -21,6 +22,7 @@ public enum SyncOperation
 /// </summary>
 public sealed partial class SyncViewModel : ObservableObject
 {
+    private static readonly TimeSpan BackgroundFetchEvery = TimeSpan.FromMinutes(10);
 
     private readonly SyncService _sync;
     private readonly IDialogService _dialogs;
@@ -149,6 +151,56 @@ public sealed partial class SyncViewModel : ObservableObject
             ? "from GitHub"
             : CommitsToPull == 0 ? $"Up to date with {Tracking.Upstream}" : $"{Plural(CommitsToPull)} to pull from {Tracking.Upstream}"));
     });
+
+    /// <summary>
+    /// Fetches every ten minutes while <paramref name="isOn"/> says so (Settings), so the counts and pull requests are
+    /// up to date without pressing Fetch. Nothing in your files changes.
+    /// </summary>
+    public void StartBackgroundFetch(Func<bool> isOn)
+    {
+        var timer = new DispatcherTimer { Interval = BackgroundFetchEvery };
+        timer.Tick += async (_, _) =>
+        {
+            if (isOn())
+            {
+                await FetchQuietlyAsync();
+            }
+        };
+        timer.Start();
+    }
+
+    // Like Fetch, but nobody asked for it: no note when it's done, and no error when GitHub can't be reached (the next
+    // one may work, and pressing Fetch says what's wrong).
+    private async Task FetchQuietlyAsync()
+    {
+        if (_repositoryPath is not { } repository || !CanFetch)
+        {
+            return;
+        }
+
+        Running = SyncOperation.Fetch;
+        try
+        {
+            await _sync.FetchAsync(repository);
+            if (_repositoryPath == repository)
+            {
+                await RefreshAsync(repository);
+            }
+        }
+        catch (GitCommandException)
+        {
+            return;
+        }
+        finally
+        {
+            Running = SyncOperation.None;
+        }
+
+        if (RemoteUpdated is { } remoteUpdated)
+        {
+            await remoteUpdated();
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(CanPull))]
     private Task PullAsync() => PullWithAsync(PullMode.Rebase);

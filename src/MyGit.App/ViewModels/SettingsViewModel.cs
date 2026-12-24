@@ -58,6 +58,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SelectedTerminal = Terminals.FirstOrDefault(option => option.Id == settings.Settings.Terminal) ?? Terminals[0];
         SelectedMergeTool = MergeTools.FirstOrDefault(option => option.Id == settings.Settings.MergeTool) ?? MergeTools[0];
         AutoStashByDefault = settings.Settings.AutoStashByDefault;
+        FetchInBackground = settings.Settings.FetchInBackground;
         CloneFolder = settings.Settings.LastCloneFolder ?? DefaultCloneFolder;
         _loading = false;
     }
@@ -109,6 +110,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool AutoStashByDefault { get; set; }
 
     [ObservableProperty]
+    public partial bool FetchInBackground { get; set; }
+
+    [ObservableProperty]
     public partial string CloneFolder { get; set; } = string.Empty;
 
     private static string DefaultCloneFolder =>
@@ -137,6 +141,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnSelectedMergeToolChanged(SettingOption? value) => Save(settings => settings.MergeTool = value?.Id);
 
     partial void OnAutoStashByDefaultChanged(bool value) => Save(settings => settings.AutoStashByDefault = value);
+
+    partial void OnFetchInBackgroundChanged(bool value) => Save(settings => settings.FetchInBackground = value);
 
     [RelayCommand]
     private async Task ChangeCloneFolderAsync()
