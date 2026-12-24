@@ -855,7 +855,7 @@
       </Border>
     </Border>
 
-    <!-- ===== The agent button's list: what agents changed since My Git started, each with Undo ===== -->
+    <!-- ===== The agent button's list: what agents changed, with Undo for what they changed since My Git started ===== -->
     <Border x:Name="AgentActivityOverlay" Background="Transparent" IsVisible="False"
             controls:PopupFade.IsOpen="{Binding AgentActivity.IsListOpen, FallbackValue=False}">
       <Border Classes="palette" Width="440" MaxHeight="520" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,54,0">

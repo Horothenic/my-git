@@ -18,6 +18,7 @@ public sealed partial class AgentActivityRowViewModel : ObservableObject
         _entry = entry;
         _owner = owner;
         CanUndo = entry.CanUndo;
+        WasUndone = entry.WasUndone;
     }
 
     public string AgentName => _entry.Agent.Name;
@@ -31,7 +32,16 @@ public sealed partial class AgentActivityRowViewModel : ObservableObject
 
     public bool IsRefused => !_entry.Succeeded;
 
-    public string TimeText => _entry.HappenedAt.LocalDateTime.ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+    /// <summary>The time, with the day when it wasn't today.</summary>
+    public string TimeText
+    {
+        get
+        {
+            var culture = System.Globalization.CultureInfo.CurrentCulture;
+            var at = _entry.HappenedAt.LocalDateTime;
+            return at.Date == DateTime.Today ? at.ToString("t", culture) : $"{at.ToString("d MMM", culture)}, {at.ToString("t", culture)}";
+        }
+    }
 
     /// <summary>"Claude Code · my-git · 10:42".</summary>
     public string Byline => $"{AgentName} · {Repository} · {TimeText}";
@@ -76,8 +86,8 @@ public sealed partial class AgentActivityRowViewModel : ObservableObject
 }
 
 /// <summary>
-/// The agent button next to the bell (while agents can connect) and its list: what agents changed since My Git
-/// started, newest first, each with Undo. The number counts changes since the list was last opened.
+/// The agent button next to the bell (while agents can connect) and its list: what agents changed, newest first, with
+/// Undo for what they changed since My Git started. The number counts changes since the list was last opened.
 /// </summary>
 public sealed partial class AgentActivityViewModel : ObservableObject
 {
@@ -111,7 +121,10 @@ public sealed partial class AgentActivityViewModel : ObservableObject
     public bool HasEntries => Entries.Count > 0;
 
     /// <summary>The button shows while agents can connect, or once they've changed something.</summary>
-    public bool IsShown => _host.IsRunning || HasEntries;
+    public bool IsShown => _host.IsRunning || _changedNow;
+
+    // An agent changed something since My Git started.
+    private bool _changedNow;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUnseen))]
@@ -150,6 +163,7 @@ public sealed partial class AgentActivityViewModel : ObservableObject
 
     private void OnAdded(AgentActivity entry)
     {
+        _changedNow = true;
         Entries.Insert(0, new AgentActivityRowViewModel(entry, this));
         while (Entries.Count > AgentActivityLog.Capacity)
         {

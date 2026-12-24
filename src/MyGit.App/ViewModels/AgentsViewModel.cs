@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MyGit.Agents;
@@ -64,6 +66,9 @@ public sealed partial class PairedAgentRowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private Task RenameAsync() => _owner.RenameAsync(this);
+
+    [RelayCommand]
     private Task RevokeAsync() => _owner.RevokeAsync(this);
 }
 
@@ -84,6 +89,7 @@ public sealed partial class AgentsViewModel : ObservableObject
         _shell = shell;
         _loading = true;
         IsEnabled = host.IsRunning || host.Problem is not null;
+        PortText = PortNow;
         _loading = false;
         Reload();
         host.AgentSeen += OnAgentSeen;
@@ -95,6 +101,12 @@ public sealed partial class AgentsViewModel : ObservableObject
     public partial bool IsEnabled { get; set; }
 
     public string Address => _host.Address;
+
+    /// <summary>The port in the address, as typed; it changes when the box loses the focus.</summary>
+    [ObservableProperty]
+    public partial string? PortText { get; set; }
+
+    private string PortNow => _host.Port.ToString(CultureInfo.InvariantCulture);
 
     public string StatusText => _host.Problem
         ?? (IsEnabled ? "On while My Git is open" : "Off: no agent can connect");
@@ -111,6 +123,33 @@ public sealed partial class AgentsViewModel : ObservableObject
         {
             _ = ToggleAsync(value);
         }
+    }
+
+    // Ports below 1024 belong to the system. Anything that isn't a port goes back to the one in use.
+    partial void OnPortTextChanged(string? value)
+    {
+        if (_loading || value == PortNow)
+        {
+            return;
+        }
+
+        if (int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port is >= 1024 and <= 65535 && port != _host.Port)
+        {
+            _ = SetPortAsync(port);
+        }
+        else
+        {
+            // Not from inside the change: the box is still handing over what was typed.
+            Dispatcher.UIThread.Post(() => PortText = PortNow);
+        }
+    }
+
+    private async Task SetPortAsync(int port)
+    {
+        await _host.SetPortAsync(port);
+        OnPropertyChanged(nameof(Address));
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(HasProblem));
     }
 
     private async Task ToggleAsync(bool enabled)
@@ -131,6 +170,21 @@ public sealed partial class AgentsViewModel : ObservableObject
     }
 
     internal void SetLevel(PairedAgentRowViewModel row, AgentLevel level) => _host.Agents.SetLevel(row.Agent.Id, level);
+
+    internal async Task RenameAsync(PairedAgentRowViewModel row)
+    {
+        var answer = await _dialogs.AskNameAsync(new NameDialogOptions(
+            $"Rename {row.Name}",
+            "Only the name changes: it keeps its token and what it can do.",
+            row.Name,
+            "Rename",
+            name => Task.FromResult(string.IsNullOrWhiteSpace(name) ? "Type a name." : null)));
+        if (answer is not null)
+        {
+            _host.Agents.Rename(row.Agent.Id, answer.Name);
+            Reload();
+        }
+    }
 
     internal async Task RevokeAsync(PairedAgentRowViewModel row)
     {
