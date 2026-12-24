@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using MyGit.App.ViewModels.History;
+using MyGit.Core.Changes;
 
 namespace MyGit.App.Views;
 
@@ -52,6 +53,16 @@ public sealed partial class HistoryView : UserControl
         CheckoutItem.Click += (_, _) => WithCommit((vm, commit) => vm.CheckoutAsync(commit));
         CopyShaItem.Click += (_, _) => WithCommit((vm, commit) => vm.CopyShaAsync(commit));
         CopyMessageItem.Click += (_, _) => WithCommit((vm, commit) => vm.CopyMessageAsync(commit));
+
+        // A file of the commit: right-click selects it first, too.
+        FileList.AddHandler(PointerPressedEvent, OnFilePressed, RoutingStrategies.Tunnel);
+        FileHistoryItem.Click += (_, _) =>
+        {
+            if (ViewModel is { SelectedFile: { } file } viewModel)
+            {
+                _ = viewModel.ShowFileHistoryAsync(file.Path);
+            }
+        };
 
         // Load the next page when the last rows come into view.
         CommitList.ContainerPrepared += (_, e) =>
@@ -144,6 +155,15 @@ public sealed partial class HistoryView : UserControl
         if ((e.Source as Control)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is CommitRowViewModel row)
         {
             viewModel.SelectedCommit = row;
+        }
+    }
+
+    private void OnFilePressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(FileList).Properties.IsRightButtonPressed && ViewModel is { } viewModel
+            && (e.Source as Control)?.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is FileChange file)
+        {
+            viewModel.SelectedFile = file;
         }
     }
 

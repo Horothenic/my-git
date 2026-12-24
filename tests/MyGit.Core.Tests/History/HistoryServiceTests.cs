@@ -124,6 +124,23 @@ public sealed class HistoryServiceTests
     }
 
     [Fact]
+    public async Task A_files_history_knows_its_earlier_names()
+    {
+        using var repository = await TempRepository.CreateAsync();
+        await repository.CommitFileAsync("año 1.txt", "one\ntwo\nthree\n", "First");
+        await repository.RunAsync("mv", "año 1.txt", "new.txt");
+        await repository.RunAsync("commit", "-m", "Rename");
+        await repository.CommitFileAsync("other.txt", "1", "Something else");
+        await repository.CommitFileAsync("new.txt", "one\ntwo\nthree\nfour\n", "Add a line");
+
+        var commits = await _history.SearchAsync(repository.Path, new CommitSearch(Path: "new.txt"), 0, 10);
+        var names = await _history.GetFileNamesAsync(repository.Path, "new.txt");
+
+        Assert.Equal(["Add a line", "Rename", "First"], commits.Select(commit => commit.Subject));
+        Assert.Equal(["new.txt", "new.txt", "año 1.txt"], commits.Select(commit => names[commit.Sha]));
+    }
+
+    [Fact]
     public async Task ValidateNames_RejectsBadAndExistingNames()
     {
         using var repository = await TempRepository.CreateAsync();

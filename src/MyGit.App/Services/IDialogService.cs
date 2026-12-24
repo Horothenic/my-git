@@ -23,6 +23,9 @@ public interface IDialogService
     /// <summary>Asks for a name (branch, tag). Returns null when cancelled.</summary>
     Task<NameDialogResult?> AskNameAsync(NameDialogOptions options);
 
+    /// <summary>Shows "Find a commit" or a file's history; the view model says which commit to go to, if any.</summary>
+    Task ShowCommitFinderAsync(ViewModels.History.CommitFinderViewModel viewModel);
+
     /// <summary>Shows a branch picker; returns the chosen branch, or null when cancelled.</summary>
     Task<string?> PickBranchAsync(ViewModels.PickBranchViewModel viewModel);
 

@@ -112,6 +112,9 @@ public sealed class DialogService : IDialogService
         return window.Result;
     }
 
+    public Task ShowCommitFinderAsync(ViewModels.History.CommitFinderViewModel viewModel) =>
+        _host.ShowAsync(new CommitFinderWindow { DataContext = viewModel });
+
     public async Task<string?> PickBranchAsync(ViewModels.PickBranchViewModel viewModel)
     {
         var window = new PickBranchWindow { DataContext = viewModel };

@@ -140,7 +140,8 @@ public sealed class CommitRowViewModel
 
     public string DateToolTip { get; }
 
-    private static string Describe(DateTimeOffset when)
+    /// <summary>"5 min ago", "yesterday", then the date.</summary>
+    internal static string Describe(DateTimeOffset when)
     {
         var age = DateTimeOffset.Now - when;
         return age switch

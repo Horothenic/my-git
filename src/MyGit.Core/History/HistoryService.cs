@@ -84,6 +84,29 @@ public sealed class HistoryService
     }
 
     /// <summary>
+    /// What a file was called in each commit that changed it (by commit id), for commits from before it was renamed.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, string>> GetFileNamesAsync(string repositoryPath, string path, CancellationToken cancellationToken = default)
+    {
+        var result = await _git.RunAsync(
+            repositoryPath,
+            ["-c", "core.quotepath=false", "--no-optional-locks", "--literal-pathspecs", "log", "--follow", "--name-only", "--format=%x1e%H", "HEAD", "--", path],
+            cancellationToken: cancellationToken);
+
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var record in result.Succeeded ? result.StandardOutput.Split('\x1e', StringSplitOptions.RemoveEmptyEntries) : [])
+        {
+            // The commit id, an empty line, the file's name then.
+            if (record.Split('\n', StringSplitOptions.RemoveEmptyEntries) is [var sha, .., var name])
+            {
+                names[sha.Trim()] = name.TrimEnd('\r');
+            }
+        }
+
+        return names;
+    }
+
+    /// <summary>
     /// What <paramref name="head"/> has that <paramref name="from"/> doesn't: its files and its diff, compared to where
     /// they split (as a pull request shows it). Both are full commit ids.
     /// </summary>
