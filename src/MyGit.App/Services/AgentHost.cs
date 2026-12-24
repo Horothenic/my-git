@@ -29,8 +29,8 @@ public sealed partial class AgentHost : ObservableObject
 
     public AgentStore Agents { get; }
 
-    /// <summary>What agents changed since My Git started (kept while the server stops and starts again).</summary>
-    public AgentActivityLog Activity { get; } = new();
+    /// <summary>What agents changed (kept while the server stops and starts again, and saved for the next time).</summary>
+    public AgentActivityLog Activity { get; } = new(AgentActivityLog.DefaultFilePath);
 
     /// <summary>Shows the approval cards (set before the server starts).</summary>
     public IAgentApprover? Approver { get; set; }
@@ -69,6 +69,18 @@ public sealed partial class AgentHost : ObservableObject
         else
         {
             await StopAsync();
+        }
+    }
+
+    /// <summary>Listens on another port from now on. Agents paired before need the new address.</summary>
+    public async Task SetPortAsync(int port)
+    {
+        _settings.Settings.AgentsPort = port;
+        _settings.Save();
+        if (_settings.Settings.AgentsEnabled)
+        {
+            await StopAsync();
+            await StartAsync();
         }
     }
 
@@ -120,7 +132,7 @@ public sealed partial class AgentHost : ObservableObject
         {
             _server = null;
             IsRunning = false;
-            Problem = $"Port {Port} is in use by another program, so agents can't connect.";
+            Problem = $"Port {Port} is in use by another program, so agents can't connect. Change it below.";
         }
     }
 }

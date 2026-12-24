@@ -95,6 +95,9 @@
         <Button Command="{Binding Agents.CopyAddressCommand}" ToolTip.Tip="Copy the address" Padding="6,4">
           <mi:MaterialIcon Kind="ContentCopy" Width="13" Height="13" />
         </Button>
+        <TextBlock Text="Port" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <TextBox Text="{Binding Agents.PortText, UpdateSourceTrigger=LostFocus}" Width="70" MaxLength="5"
+                 ToolTip.Tip="1024 to 65535. Agents you already paired need the new address after you change it." />
       </StackPanel>
 
       <TextBlock Grid.Row="4" Text="Paired agents" VerticalAlignment="Top" Margin="0,4,0,0" />
@@ -107,6 +110,9 @@
                 <DockPanel Margin="10,5">
                   <Button DockPanel.Dock="Right" Command="{Binding RevokeCommand}" ToolTip.Tip="Revoke: its token stops working" Padding="6,4" Margin="8,0,0,0">
                     <mi:MaterialIcon Kind="TrashCanOutline" Width="14" Height="14" />
+                  </Button>
+                  <Button DockPanel.Dock="Right" Command="{Binding RenameCommand}" ToolTip.Tip="Rename" Padding="6,4" Margin="8,0,0,0">
+                    <mi:MaterialIcon Kind="PencilOutline" Width="14" Height="14" />
                   </Button>
                   <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}" Width="200" Margin="8,0,0,0" />
                   <DockPanel VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding SeenText}">
